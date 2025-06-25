@@ -9,183 +9,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="56122419-d8a7-4916-b782-f0a8a04e9c6a" name="Changes" comment="hello">
-      <change afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKs/.idea/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKs/.idea/.name" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKs/.idea/encodings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKs/.idea/indexLayout.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKsServer/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKsServer/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/BarbarosKs.GameServer.csproj" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/Program.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/Properties/launchSettings.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/Worker.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/appsettings.Development.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/appsettings.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/BarbarosKs.GameServer.csproj.nuget.dgspec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/BarbarosKs.GameServer.csproj.nuget.g.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/BarbarosKs.GameServer.csproj.nuget.g.targets" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/.NETCoreApp,Version=v8.0.AssemblyAttributes.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/BarbarosKs.GameServer.AssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/BarbarosKs.GameServer.AssemblyInfoInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/BarbarosKs.GameServer.GeneratedMSBuildEditorConfig.editorconfig" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/BarbarosKs.GameServer.GlobalUsings.g.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/BarbarosKs.GameServer.assets.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/Debug/net8.0/BarbarosKs.GameServer.csproj.AssemblyReference.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/project.assets.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/project.nuget.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/project.packagespec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/rider.project.model.nuget.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.GameServer/obj/rider.project.restore.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/Class1.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/Data/GameDbContext.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.Infrastructure.deps.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.Infrastructure.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.Infrastructure.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.core.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.core.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/BarbarosKs.Infrastructure.csproj.nuget.dgspec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/BarbarosKs.Infrastructure.csproj.nuget.g.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/BarbarosKs.Infrastructure.csproj.nuget.g.targets" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/.NETCoreApp,Version=v8.0.AssemblyAttributes.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/Barbaros.3BE6061F.Up2Date" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.AssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.AssemblyInfoInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.GlobalUsings.g.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.assets.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.csproj.AssemblyReference.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.csproj.CoreCompileInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.csproj.FileListAbsolute.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/ref/BarbarosKs.Infrastructure.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/Debug/net8.0/refint/BarbarosKs.Infrastructure.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/project.assets.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/project.nuget.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/project.packagespec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/rider.project.model.nuget.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.Infrastructure/obj/rider.project.restore.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/BarbarosKs.WebAPI.csproj" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/BarbarosKs.WebAPI.http" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/Controllers/PlayersController.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/Program.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/Properties/launchSettings.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/appsettings.Development.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/appsettings.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.Infrastructure.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.Infrastructure.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.WebAPI" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.WebAPI.deps.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.WebAPI.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.WebAPI.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.WebAPI.runtimeconfig.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.core.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.core.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/Microsoft.AspNetCore.OpenApi.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/Microsoft.OpenApi.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/Swashbuckle.AspNetCore.Swagger.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/Swashbuckle.AspNetCore.SwaggerGen.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/Swashbuckle.AspNetCore.SwaggerUI.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/appsettings.Development.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/bin/Debug/net8.0/appsettings.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/BarbarosKs.WebAPI.csproj.nuget.dgspec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/BarbarosKs.WebAPI.csproj.nuget.g.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/BarbarosKs.WebAPI.csproj.nuget.g.targets" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/.NETCoreApp,Version=v8.0.AssemblyAttributes.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/Barbaros.82ECCD22.Up2Date" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.AssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.AssemblyInfoInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.GeneratedMSBuildEditorConfig.editorconfig" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.GlobalUsings.g.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.MvcApplicationPartsAssemblyInfo.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.MvcApplicationPartsAssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.assets.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.csproj.AssemblyReference.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.csproj.CoreCompileInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.csproj.FileListAbsolute.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.genruntimeconfig.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/apphost" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/ref/BarbarosKs.WebAPI.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/refint/BarbarosKs.WebAPI.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/staticwebassets.build.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/staticwebassets/msbuild.build.BarbarosKs.WebAPI.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/staticwebassets/msbuild.buildMultiTargeting.BarbarosKs.WebAPI.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/Debug/net8.0/staticwebassets/msbuild.buildTransitive.BarbarosKs.WebAPI.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/project.assets.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/project.nuget.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/project.packagespec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/rider.project.model.nuget.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.WebAPI/obj/rider.project.restore.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/BarbarosKs.core.csproj" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/Class1.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/DTOs/PlayerDto.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/DTOs/RegisterRequestDto.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/Entities/Player.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/bin/Debug/net8.0/BarbarosKs.core.deps.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/bin/Debug/net8.0/BarbarosKs.core.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/bin/Debug/net8.0/BarbarosKs.core.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/BarbarosKs.core.csproj.nuget.dgspec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/BarbarosKs.core.csproj.nuget.g.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/BarbarosKs.core.csproj.nuget.g.targets" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/.NETCoreApp,Version=v8.0.AssemblyAttributes.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.AssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.AssemblyInfoInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.GeneratedMSBuildEditorConfig.editorconfig" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.GlobalUsings.g.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.assets.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.csproj.CoreCompileInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.csproj.FileListAbsolute.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/BarbarosKs.core.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/ref/BarbarosKs.core.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/Debug/net8.0/refint/BarbarosKs.core.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/project.assets.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/project.nuget.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/project.packagespec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/rider.project.model.nuget.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.core/obj/rider.project.restore.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs.sln" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/BarbarosKs.csproj" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/Program.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/bin/Debug/net8.0/BarbarosKs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/bin/Debug/net8.0/BarbarosKs.deps.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/bin/Debug/net8.0/BarbarosKs.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/bin/Debug/net8.0/BarbarosKs.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/bin/Debug/net8.0/BarbarosKs.runtimeconfig.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/BarbarosKs.csproj.nuget.dgspec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/BarbarosKs.csproj.nuget.g.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/BarbarosKs.csproj.nuget.g.targets" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/BarbarosKsServer.csproj.nuget.dgspec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/BarbarosKsServer.csproj.nuget.g.props" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/BarbarosKsServer.csproj.nuget.g.targets" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/.NETCoreApp,Version=v8.0.AssemblyAttributes.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.AssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.AssemblyInfoInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.GeneratedMSBuildEditorConfig.editorconfig" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.GlobalUsings.g.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.assets.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.csproj.CoreCompileInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.csproj.FileListAbsolute.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.genruntimeconfig.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKs.pdb" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKsServer.AssemblyInfo.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKsServer.AssemblyInfoInputs.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKsServer.GeneratedMSBuildEditorConfig.editorconfig" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKsServer.GlobalUsings.g.cs" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/BarbarosKsServer.assets.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/apphost" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/ref/BarbarosKs.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/Debug/net8.0/refint/BarbarosKs.dll" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/project.assets.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/project.nuget.cache" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/project.packagespec.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/rider.project.model.nuget.info" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/BarbarosKs/obj/rider.project.restore.info" afterDir="false" />
+    <list default="true" id="56122419-d8a7-4916-b782-f0a8a04e9c6a" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/.idea.BarbarosKsServer/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/.idea.BarbarosKsServer/.idea/workspace.xml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -210,23 +35,23 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    ".NET Project.BarbarosKsServer.executor": "Run",
-    ".NET Project.Services\\BarbarosKs.WebAPI.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager": "true",
-    "git-widget-placeholder": "main",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "org.jetbrains.plugins.github.ui.GithubSettingsConfigurable",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;.NET Project.BarbarosKsServer.executor&quot;: &quot;Run&quot;,
+    &quot;.NET Project.Services\\BarbarosKs.WebAPI.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;org.jetbrains.plugins.github.ui.GithubSettingsConfigurable&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager" selected=".NET Project.Services\BarbarosKs.WebAPI">
     <configuration name="BarbarosKsServer" type="DotNetProject" factoryName=".NET Project">
       <option name="EXE_PATH" value="" />
@@ -317,8 +142,17 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1750848510700</updated>
-      <workItem from="1750848512172" duration="3949000" />
+      <workItem from="1750848512172" duration="4304000" />
     </task>
+    <task id="LOCAL-00001" summary="hello">
+      <option name="closed" value="true" />
+      <created>1750853056950</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1750853056950</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

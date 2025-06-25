@@ -12,3 +12,12 @@
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.pdb
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.genruntimeconfig.cache
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/ref/BarbarosKs.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/Microsoft.Extensions.Logging.Abstractions.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/Microsoft.IdentityModel.Abstractions.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/Microsoft.IdentityModel.JsonWebTokens.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/Microsoft.IdentityModel.Logging.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/Microsoft.IdentityModel.Tokens.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/System.IdentityModel.Tokens.Jwt.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.csproj.AssemblyReference.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.csproj.Up2Date
