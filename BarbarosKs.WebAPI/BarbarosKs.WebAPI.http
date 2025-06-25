@@ -1,0 +1,6 @@
+@BarbarosKs.WebAPI_HostAddress = http://localhost:5042
+
+GET {{BarbarosKs.WebAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,15 @@
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.Infrastructure.deps.json
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.Infrastructure.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.Infrastructure.pdb
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.core.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/bin/Debug/net8.0/BarbarosKs.core.pdb
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.csproj.AssemblyReference.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.AssemblyInfoInputs.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.AssemblyInfo.cs
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.csproj.CoreCompileInputs.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/Barbaros.3BE6061F.Up2Date
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/refint/BarbarosKs.Infrastructure.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/BarbarosKs.Infrastructure.pdb
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/Debug/net8.0/ref/BarbarosKs.Infrastructure.dll

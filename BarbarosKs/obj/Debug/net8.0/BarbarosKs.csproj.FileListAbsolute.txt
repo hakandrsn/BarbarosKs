@@ -1,0 +1,14 @@
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/BarbarosKs
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/BarbarosKs.deps.json
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/BarbarosKs.runtimeconfig.json
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/BarbarosKs.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/bin/Debug/net8.0/BarbarosKs.pdb
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.GeneratedMSBuildEditorConfig.editorconfig
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.AssemblyInfoInputs.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.AssemblyInfo.cs
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.csproj.CoreCompileInputs.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/refint/BarbarosKs.dll
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.pdb
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/BarbarosKs.genruntimeconfig.cache
+/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/obj/Debug/net8.0/ref/BarbarosKs.dll
