@@ -1,6 +1,5 @@
 using System.Text;
 using BarbarosKs.Application.Interfaces;
-using BarbarosKs.core.Services;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -11,8 +10,8 @@ using Microsoft.OpenApi.Models;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-
 builder.Services.AddControllers();
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -77,15 +76,14 @@ builder.Services.AddCors(options =>
 
 // Veritabanı bağlantısı
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-
-
 builder.Services.AddDbContext<GameDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// Servis kayıtları
+// Servis kayıtları - Bu kısım app.Build() öncesinde olmalı!
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
-builder.Services.AddControllers();
+
+// App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

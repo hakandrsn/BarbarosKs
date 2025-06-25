@@ -1,6 +1,5 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.DTOs;
-using BarbarosKs.core.Services;
 using BarbarosKs.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -38,7 +37,7 @@ public class PlayersController : ControllerBase
         if (string.IsNullOrEmpty(currentUserId)) return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
 
         // Oyuncuyu bul
-        var player = await _context.Account.FindAsync(id);
+        var player = await _context.Accounts.FindAsync(id);
         if (player == null) return NotFound(new { message = "Oyuncu bulunamadı." });
 
         // Entity'i DTO'ya map'le
@@ -101,7 +100,7 @@ public class PlayersController : ControllerBase
                 return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
 
             // Kullanıcıyı getir
-            var player = await _context.Account.FindAsync(Guid.Parse(currentUserId));
+            var player = await _context.Accounts.FindAsync(Guid.Parse(currentUserId));
             if (player == null) return NotFound(new { message = "Oyuncu bulunamadı." });
 
             // Kullanıcının aktif gemisini getir

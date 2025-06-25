@@ -1,6 +1,5 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.DTOs;
-using BarbarosKs.core.Services;
 using BarbarosKs.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,25 +11,84 @@ namespace BarbarosKs.WebAPI.Controllers;
 public class AuthController(IAuthService authService, ITokenService tokenService, ILogger<AuthController> logger)
     : ControllerBase
 {
+    
+    [HttpGet("health")]
+    public IActionResult Health()
+    {
+        return Ok(new { status = "Healthy", version = "1.0.0" });
+    }
+    
+    [HttpGet("test-token")]
+    public async Task<ObjectResult> TestToken()
+    {
+        try
+        {
+            // Dummy user oluştur
+            var user = await authService.RegisterAsync("asdasdgasd@asd.com", "asdscbasejfgrns12.!");
+            // Token oluşturmayı test et
+            var token = tokenService.GenerateJwtToken(user);
+            var refreshToken = tokenService.GenerateRefreshToken();
+
+            return Ok(new { 
+                success = true, 
+                token = token, 
+                refreshToken = refreshToken,
+                message = "Token oluşturma başarılı"
+            });
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Token test hatası: {Message}", ex.Message);
+            return StatusCode(500, new { 
+                success = false, 
+                message = ex.Message,
+                stackTrace = ex.StackTrace 
+            });
+        }
+    }
+
+
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequestDto request)
     {
         try
         {
+            logger.LogInformation("Register isteği alındı: {Email}", request?.Email);
+
+            // Null kontrolü
+            if (request == null)
+            {
+                logger.LogWarning("Register request null geldi");
+                return BadRequest(new AuthResponseDto
+                {
+                    Success = false,
+                    Message = "Geçersiz istek."
+                });
+            }
+
             // Şifrelerin eşleşip eşleşmediğini kontrol et
             if (request.Password != request.ConfirmPassword)
+            {
+                logger.LogWarning("Şifreler eşleşmiyor: {Email}", request.Email);
                 return BadRequest(new AuthResponseDto
                 {
                     Success = false,
                     Message = "Şifreler eşleşmiyor."
                 });
+            }
+
+            logger.LogInformation("AuthService.RegisterAsync çağrılıyor: {Email}", request.Email);
 
             // Kullanıcıyı kaydet
             var user = await authService.RegisterAsync(request.Email, request.Password);
 
+            logger.LogInformation("Kullanıcı kaydedildi: {UserId}", user?.Id);
+
             // JWT token oluştur
             var token = tokenService.GenerateJwtToken(user);
             var refreshToken = tokenService.GenerateRefreshToken();
+
+            logger.LogInformation("Token oluşturuldu başarılı");
 
             return Ok(new AuthResponseDto
             {
@@ -41,7 +99,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                 Expiration = DateTime.UtcNow.AddDays(7),
                 User = new AccountDto
                 {
-                    Id = user.Id,
+                    Id = user!.Id,
                     Email = user.Email,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginDate
@@ -50,6 +108,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
         }
         catch (InvalidOperationException ex)
         {
+            logger.LogError(ex, "InvalidOperationException: {Message}", ex.Message);
             return BadRequest(new AuthResponseDto
             {
                 Success = false,
@@ -58,15 +117,15 @@ public class AuthController(IAuthService authService, ITokenService tokenService
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Kayıt işlemi sırasında hata oluştu.");
+            logger.LogError(ex, "Register sırasında beklenmeyen hata: {Message} - StackTrace: {StackTrace}",
+                ex.Message, ex.StackTrace);
             return StatusCode(500, new AuthResponseDto
             {
                 Success = false,
-                Message = "Kayıt işlemi sırasında bir hata oluştu."
+                Message = $"Kayıt işlemi sırasında bir hata oluştu: {ex.Message}"
             });
         }
     }
-
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequestDto request)
     {
@@ -90,7 +149,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                 Expiration = DateTime.UtcNow.AddDays(7),
                 User = new AccountDto
                 {
-                    Id = user.Id,
+                    Id = user!.Id,
                     Email = user.Email,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginDate
@@ -138,7 +197,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                 Expiration = DateTime.UtcNow.AddDays(7),
                 User = new AccountDto
                 {
-                    Id = user.Id,
+                    Id = user!.Id,
                     Email = user.Email,
                     CreatedAt = user.CreatedAt,
                     LastLoginAt = user.LastLoginDate
@@ -176,7 +235,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
 
             return Ok(new AccountDto
             {
-                Id = user.Id,
+                Id = user!.Id,
                 Email = user.Email,
                 CreatedAt = user.CreatedAt,
                 LastLoginAt = user.LastLoginDate

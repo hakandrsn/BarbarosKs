@@ -20,6 +20,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BarbarosKs.Application", "B
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Presentation", "Presentation", "{15F28DC5-347A-40EE-B786-32440C0360D1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tests", "Tests\Tests.csproj", "{3BB2DB42-99C6-4A6F-AA33-9346CFF18FC3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -50,6 +52,10 @@ Global
 		{F32EFF3E-28F5-4D17-9481-5E8DCD84E46F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F32EFF3E-28F5-4D17-9481-5E8DCD84E46F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F32EFF3E-28F5-4D17-9481-5E8DCD84E46F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3BB2DB42-99C6-4A6F-AA33-9346CFF18FC3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3BB2DB42-99C6-4A6F-AA33-9346CFF18FC3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3BB2DB42-99C6-4A6F-AA33-9346CFF18FC3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3BB2DB42-99C6-4A6F-AA33-9346CFF18FC3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{362D664E-D1C4-4EEF-81F4-4045A542AA84} = {76B3BBC9-8A86-488C-AEDE-5C9C6BFCC712}

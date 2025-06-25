@@ -556,7 +556,7 @@ public class Ship
             ShipId = Id,
             ItemId = item.Id,
             Item = item,
-            SlotType = slotType
+            SlotType = slotType,
         };
 
         Equipment.Add(equipmentSlot);

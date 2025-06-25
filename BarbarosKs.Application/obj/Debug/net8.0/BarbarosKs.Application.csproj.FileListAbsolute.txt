@@ -1,0 +1,16 @@
+C:\dev\Barbaros\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Application.deps.json
+C:\dev\Barbaros\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Application.dll
+C:\dev\Barbaros\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Application.pdb
+C:\dev\Barbaros\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Domain.dll
+C:\dev\Barbaros\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Domain.pdb
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.csproj.AssemblyReference.cache
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.GeneratedMSBuildEditorConfig.editorconfig
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.AssemblyInfoInputs.cache
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.AssemblyInfo.cs
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.csproj.CoreCompileInputs.cache
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.sourcelink.json
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\Barbaros.42354B58.Up2Date
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.dll
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\refint\BarbarosKs.Application.dll
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\BarbarosKs.Application.pdb
+C:\dev\Barbaros\BarbarosKs.Application\obj\Debug\net8.0\ref\BarbarosKs.Application.dll

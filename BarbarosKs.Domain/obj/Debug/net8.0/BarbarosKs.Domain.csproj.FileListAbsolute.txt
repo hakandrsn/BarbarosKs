@@ -1,0 +1,12 @@
+C:\dev\Barbaros\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.deps.json
+C:\dev\Barbaros\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.dll
+C:\dev\Barbaros\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.pdb
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.GeneratedMSBuildEditorConfig.editorconfig
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.AssemblyInfoInputs.cache
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.AssemblyInfo.cs
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.csproj.CoreCompileInputs.cache
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.sourcelink.json
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.dll
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\refint\BarbarosKs.Domain.dll
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.pdb
+C:\dev\Barbaros\BarbarosKs.Domain\obj\Debug\net8.0\ref\BarbarosKs.Domain.dll

@@ -1,6 +1,6 @@
 using BarbarosKs.Domain.Entities;
 
-namespace BarbarosKs.core.Services;
+namespace BarbarosKs.Application.Interfaces;
 
 public interface ITokenService
 {

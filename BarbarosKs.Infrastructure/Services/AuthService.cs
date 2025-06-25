@@ -10,7 +10,7 @@ public class AuthService(GameDbContext context) : IAuthService
     public async Task<Account?> RegisterAsync(string email, string password)
     {
         // E-posta adresi zaten kullanılıyor mu kontrol et
-        if (await context.Account.AnyAsync(x => x.Email == email))
+        if (await context.Accounts.AnyAsync(x => x.Email == email))
             throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
 
         // Şifreyi hash'le
@@ -20,7 +20,7 @@ public class AuthService(GameDbContext context) : IAuthService
         var account = new Account(email, passwordHash);
 
         // Hesabı veritabanına ekle
-        await context.Account.AddAsync(account);
+        await context.Accounts.AddAsync(account);
         await context.SaveChangesAsync();
 
         return account;
@@ -29,7 +29,7 @@ public class AuthService(GameDbContext context) : IAuthService
     public async Task<Account?> LoginAsync(string email, string password)
     {
         // E-posta adresine göre hesabı bul
-        var account = await context.Account.FirstOrDefaultAsync(x => x != null && x.Email == email);
+        var account = await context.Accounts.FirstOrDefaultAsync(x => x != null && x.Email == email);
 
         // Hesap bulunamadıysa null dön
         if (account == null)
@@ -58,11 +58,11 @@ public class AuthService(GameDbContext context) : IAuthService
 
     public async Task<Account?> GetAccountByIdAsync(Guid userId)
     {
-        return await context.Account.FindAsync(userId);
+        return await context.Accounts.FindAsync(userId);
     }
 
     public async Task<Account?> GetAccountByEmailAsync(string? email)
     {
-        return await context.Account.FirstOrDefaultAsync(x => x!.Email == email);
+        return await context.Accounts.FirstOrDefaultAsync(x => x!.Email == email);
     }
 }

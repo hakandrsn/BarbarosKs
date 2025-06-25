@@ -403,13 +403,13 @@ public class Player
         if (achievement == null)
             throw new ArgumentNullException(nameof(achievement));
 
-        if (Achievements.Any(a => a.AchievementId == achievement.Id))
+        if (Achievements.Any(a => a.AchievementKey == achievement.Id))
             return; // Zaten açılmış
 
         var playerAchievement = new PlayerAchievement
         {
             PlayerId = Id,
-            AchievementId = achievement.Id,
+            AchievementKey = achievement.Id,
             Achievement = achievement,
             UnlockedAt = DateTime.UtcNow
         };

@@ -8,13 +8,14 @@ public class EquipmentSlot
 {
     [Key] public Guid Id { get; set; } = Guid.NewGuid();
 
-    [Required] public Guid ShipId { get; set; } // Hangi gemiye ait
-
+    [Required] public Guid ShipId { get; init; }
     [ForeignKey(nameof(ShipId))] public Ship Ship { get; set; }
 
-    [Required] public int ItemId { get; set; } // Hangi item şablonu takılı
+    [Required] public EquipmentSlotType SlotType { get; set; }
 
-    [ForeignKey(nameof(ItemId))] public Item Item { get; set; }
+    public int? ItemId { get; set; }
+    [ForeignKey(nameof(ItemId))] public Item? Item { get; set; }
 
-    [Required] public EquipmentSlotType SlotType { get; set; } // Hangi yuvaya takılı
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
