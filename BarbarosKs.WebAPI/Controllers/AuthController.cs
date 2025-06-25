@@ -1,5 +1,7 @@
+using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.DTOs;
 using BarbarosKs.core.Services;
+using BarbarosKs.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,13 +19,11 @@ public class AuthController(IAuthService authService, ITokenService tokenService
         {
             // Şifrelerin eşleşip eşleşmediğini kontrol et
             if (request.Password != request.ConfirmPassword)
-            {
                 return BadRequest(new AuthResponseDto
                 {
                     Success = false,
                     Message = "Şifreler eşleşmiyor."
                 });
-            }
 
             // Kullanıcıyı kaydet
             var user = await authService.RegisterAsync(request.Email, request.Password);
@@ -116,13 +116,11 @@ public class AuthController(IAuthService authService, ITokenService tokenService
             // Token'dan e-posta adresini çıkar
             var email = tokenService.GetEmailFromToken(request.Token);
             if (string.IsNullOrEmpty(email))
-            {
                 return Unauthorized(new AuthResponseDto
                 {
                     Success = false,
                     Message = "Geçersiz token."
                 });
-            }
 
             // E-posta adresine göre kullanıcıyı bul
             var user = await authService.GetAccountByEmailAsync(email);
@@ -167,13 +165,11 @@ public class AuthController(IAuthService authService, ITokenService tokenService
             // Kullanıcı ID'sini al
             var userId = User.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(userId))
-            {
                 return Unauthorized(new AuthResponseDto
                 {
                     Success = false,
                     Message = "Kimlik doğrulama başarısız."
                 });
-            }
 
             // Kullanıcıyı bul
             var user = await authService.GetAccountByIdAsync(Guid.Parse(userId));

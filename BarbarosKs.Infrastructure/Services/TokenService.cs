@@ -2,8 +2,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using BarbarosKs.core.Entities;
 using BarbarosKs.core.Services;
+using BarbarosKs.Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
@@ -17,24 +17,22 @@ public class TokenService : ITokenService
     public TokenService(IConfiguration configuration)
     {
         _configuration = configuration;
-        _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key bulunamadı")));
+        _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ??
+                                                               throw new InvalidOperationException(
+                                                                   "JWT Key bulunamadı")));
     }
 
-    public string GenerateJwtToken(Account user)
+    public string GenerateJwtToken(Account? user)
     {
         var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            new Claim("uid", user.Id.ToString())
+            new(JwtRegisteredClaimNames.Sub, user!.Id.ToString()),
+            new(JwtRegisteredClaimNames.Email, user.Email),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new("uid", user.Id.ToString())
         };
+        claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role.Name)));
 
-        // Kullanıcının rolleri varsa eklenebilir
-        // foreach (var role in user.Roles)
-        // {
-        //     claims.Add(new Claim(ClaimTypes.Role, role.Name));
-        // }
 
         var creds = new SigningCredentials(_key, SecurityAlgorithms.HmacSha512Signature);
         var tokenDescriptor = new SecurityTokenDescriptor
@@ -73,7 +71,7 @@ public class TokenService : ITokenService
                 ValidateLifetime = true,
                 // Zaman toleransı
                 ClockSkew = TimeSpan.Zero
-            }, out SecurityToken validatedToken);
+            }, out var validatedToken);
 
             var jwtToken = (JwtSecurityToken)validatedToken;
             var userId = Guid.Parse(jwtToken.Claims.First(x => x.Type == "uid").Value);
@@ -95,7 +93,7 @@ public class TokenService : ITokenService
         return Convert.ToBase64String(randomNumber);
     }
 
-    public string GetEmailFromToken(string token)
+    public string? GetEmailFromToken(string token)
     {
         if (string.IsNullOrEmpty(token))
             return null;

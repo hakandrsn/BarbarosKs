@@ -2,18 +2,16 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
-using BarbarosKs.core.DTOs;
-using Microsoft.Extensions.Configuration;
 
 namespace BarbarosKs.GameServer;
 
 public class Worker : BackgroundService
 {
-    private readonly ILogger<Worker> _logger;
-    private readonly HttpListener _httpListener;
-    private readonly GameConnectionHandler _connectionHandler;
     private readonly IConfiguration _configuration;
-    private readonly Dictionary<string, PlayerSession> _playerSessions = new Dictionary<string, PlayerSession>();
+    private readonly GameConnectionHandler _connectionHandler;
+    private readonly HttpListener _httpListener;
+    private readonly ILogger<Worker> _logger;
+    private readonly Dictionary<string, PlayerSession> _playerSessions = new();
 
     public Worker(ILogger<Worker> logger, GameConnectionHandler connectionHandler, IConfiguration configuration)
     {
@@ -22,22 +20,21 @@ public class Worker : BackgroundService
         _configuration = configuration;
         _httpListener = new HttpListener();
 
-        int port = _configuration.GetValue<int>("Server:Port", 8081);
+        var port = _configuration.GetValue("Server:Port", 8081);
         _httpListener.Prefixes.Add($"http://localhost:{port}/"); // Konfigürasyondan port numarasını al
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _httpListener.Start();
-        _logger.LogInformation("Game Server http://localhost:{Port}/ adresinde başlatıldı.", 
-            _configuration.GetValue<int>("Server:Port", 8081));
+        _logger.LogInformation("Game Server http://localhost:{Port}/ adresinde başlatıldı.",
+            _configuration.GetValue("Server:Port", 8081));
 
         while (!stoppingToken.IsCancellationRequested)
-        {
             try
             {
                 // Yeni bir istemci bağlantısı bekle
-                HttpListenerContext listenerContext = await _httpListener.GetContextAsync();
+                var listenerContext = await _httpListener.GetContextAsync();
                 if (listenerContext.Request.IsWebSocketRequest)
                 {
                     // Eğer bir WebSocket isteği ise, bağlantıyı işlemesi için yeni bir task başlat
@@ -56,7 +53,6 @@ public class Worker : BackgroundService
                 // Kısa bir bekleme süresi ekleyerek sürekli hata durumunda CPU kullanımını azalt
                 await Task.Delay(1000, stoppingToken);
             }
-        }
 
         _httpListener.Stop();
         _logger.LogInformation("Game Server durduruldu.");
@@ -65,18 +61,19 @@ public class Worker : BackgroundService
     private async Task ProcessWebSocketRequest(HttpListenerContext context, CancellationToken stoppingToken)
     {
         WebSocket webSocket = null;
-        string sessionId = Guid.NewGuid().ToString();
+        var sessionId = Guid.NewGuid().ToString();
 
         try
         {
-            HttpListenerWebSocketContext webSocketContext = await context.AcceptWebSocketAsync(subProtocol: null);
+            var webSocketContext = await context.AcceptWebSocketAsync(null);
             webSocket = webSocketContext.WebSocket;
             _logger.LogInformation("Yeni bir WebSocket bağlantısı kuruldu. SessionId: {SessionId}", sessionId);
 
             // İlk önce oyuncunun kimlik doğrulamasını yap
             if (!await AuthenticatePlayer(webSocket, sessionId, stoppingToken))
             {
-                _logger.LogWarning("Kimlik doğrulama başarısız. Bağlantı kapatılıyor. SessionId: {SessionId}", sessionId);
+                _logger.LogWarning("Kimlik doğrulama başarısız. Bağlantı kapatılıyor. SessionId: {SessionId}",
+                    sessionId);
                 return;
             }
 
@@ -84,16 +81,15 @@ public class Worker : BackgroundService
             var buffer = new byte[1024 * 4];
             while (webSocket.State == WebSocketState.Open && !stoppingToken.IsCancellationRequested)
             {
-                WebSocketReceiveResult result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stoppingToken);
+                var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stoppingToken);
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
-                    await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Bağlantı kapatıldı.", stoppingToken);
+                    await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Bağlantı kapatıldı.",
+                        stoppingToken);
                     break;
                 }
-                else
-                {
-                    await ProcessGameMessage(webSocket, buffer, result.Count, sessionId, stoppingToken);
-                }
+
+                await ProcessGameMessage(webSocket, buffer, result.Count, sessionId, stoppingToken);
             }
         }
         catch (Exception ex)
@@ -105,7 +101,7 @@ public class Worker : BackgroundService
             // Oyuncu bağlantısını temizle
             if (_playerSessions.ContainsKey(sessionId))
             {
-                _logger.LogInformation("Oyuncu bağlantısı sonlandı. SessionId: {SessionId}, PlayerId: {PlayerId}", 
+                _logger.LogInformation("Oyuncu bağlantısı sonlandı. SessionId: {SessionId}, PlayerId: {PlayerId}",
                     sessionId, _playerSessions[sessionId].PlayerId);
                 _playerSessions.Remove(sessionId);
             }
@@ -116,16 +112,15 @@ public class Worker : BackgroundService
 
             // WebSocket'i kapat
             if (webSocket != null && webSocket.State != WebSocketState.Closed)
-            {
                 try
                 {
-                    await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Bağlantı sonlandı.", CancellationToken.None);
+                    await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Bağlantı sonlandı.",
+                        CancellationToken.None);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "WebSocket kapatma hatası. SessionId: {SessionId}", sessionId);
                 }
-            }
         }
     }
 
@@ -150,7 +145,8 @@ public class Worker : BackgroundService
             if (playerDto == null)
             {
                 _logger.LogWarning("Token doğrulaması başarısız. SessionId: {SessionId}", sessionId);
-                await SendMessageAsync(webSocket, new { type = "auth_response", success = false, message = "Geçersiz token" }, stoppingToken);
+                await SendMessageAsync(webSocket,
+                    new { type = "auth_response", success = false, message = "Geçersiz token" }, stoppingToken);
                 return false;
             }
 
@@ -165,8 +161,10 @@ public class Worker : BackgroundService
             };
 
             // Başarılı kimlik doğrulama yanıtı gönder
-            await SendMessageAsync(webSocket, new { type = "auth_response", success = true, player = playerDto }, stoppingToken);
-            _logger.LogInformation("Oyuncu kimliği doğrulandı. SessionId: {SessionId}, PlayerId: {PlayerId}", sessionId, playerDto.Id);
+            await SendMessageAsync(webSocket, new { type = "auth_response", success = true, player = playerDto },
+                stoppingToken);
+            _logger.LogInformation("Oyuncu kimliği doğrulandı. SessionId: {SessionId}, PlayerId: {PlayerId}", sessionId,
+                playerDto.Id);
 
             return true;
         }
@@ -177,7 +175,8 @@ public class Worker : BackgroundService
         }
     }
 
-    private async Task ProcessGameMessage(WebSocket webSocket, byte[] buffer, int count, string sessionId, CancellationToken stoppingToken)
+    private async Task ProcessGameMessage(WebSocket webSocket, byte[] buffer, int count, string sessionId,
+        CancellationToken stoppingToken)
     {
         try
         {
@@ -207,17 +206,20 @@ public class Worker : BackgroundService
             switch (gameMessage.type)
             {
                 case "ping":
-                    await SendMessageAsync(webSocket, new { type = "pong", timestamp = DateTime.UtcNow }, stoppingToken);
+                    await SendMessageAsync(webSocket, new { type = "pong", timestamp = DateTime.UtcNow },
+                        stoppingToken);
                     break;
 
                 case "get_ships":
                     // Burada oyuncunun gemilerini getirme işlemi yapılabilir
                     // Örnek olarak boş bir liste dönüyoruz
-                    await SendMessageAsync(webSocket, new { type = "ships_list", ships = new List<object>() }, stoppingToken);
+                    await SendMessageAsync(webSocket, new { type = "ships_list", ships = new List<object>() },
+                        stoppingToken);
                     break;
 
                 default:
-                    _logger.LogWarning("Bilinmeyen mesaj tipi: {MessageType}, SessionId: {SessionId}", gameMessage.type, sessionId);
+                    _logger.LogWarning("Bilinmeyen mesaj tipi: {MessageType}, SessionId: {SessionId}", gameMessage.type,
+                        sessionId);
                     break;
             }
         }
@@ -237,7 +239,7 @@ public class Worker : BackgroundService
     private async Task<T> ReceiveMessageAsync<T>(WebSocket webSocket, CancellationToken stoppingToken) where T : class
     {
         var buffer = new byte[1024 * 4];
-        WebSocketReceiveResult result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stoppingToken);
+        var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), stoppingToken);
 
         if (result.MessageType == WebSocketMessageType.Close)
             return null;
@@ -259,19 +261,16 @@ public class Worker : BackgroundService
 
         // Tüm bağlantıları kapat
         foreach (var session in _playerSessions.Values)
-        {
             try
             {
                 if (session.WebSocket.State == WebSocketState.Open)
-                {
-                    await session.WebSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Sunucu kapatılıyor", stoppingToken);
-                }
+                    await session.WebSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Sunucu kapatılıyor",
+                        stoppingToken);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Oturum kapatma hatası. SessionId: {SessionId}", session.SessionId);
             }
-        }
 
         _playerSessions.Clear();
         await base.StopAsync(stoppingToken);

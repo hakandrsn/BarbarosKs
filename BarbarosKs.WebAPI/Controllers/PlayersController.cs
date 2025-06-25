@@ -1,10 +1,10 @@
+using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.DTOs;
 using BarbarosKs.core.Services;
 using BarbarosKs.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
 
 namespace BarbarosKs.WebAPI.Controllers;
 
@@ -13,10 +13,10 @@ namespace BarbarosKs.WebAPI.Controllers;
 [Authorize] // Tüm metodlar için yetkilendirme gerektirir
 public class PlayersController : ControllerBase
 {
-    private readonly GameDbContext _context;
     private readonly IAuthService _authService;
-    private readonly ITokenService _tokenService;
+    private readonly GameDbContext _context;
     private readonly ILogger<PlayersController> _logger;
+    private readonly ITokenService _tokenService;
 
     public PlayersController(
         GameDbContext context,
@@ -35,17 +35,11 @@ public class PlayersController : ControllerBase
     {
         // Kullanıcının kendi bilgilerini mi yoksa başka bir kullanıcının bilgilerini mi istediğini kontrol et
         var currentUserId = User.FindFirst("uid")?.Value;
-        if (string.IsNullOrEmpty(currentUserId))
-        {
-            return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
-        }
+        if (string.IsNullOrEmpty(currentUserId)) return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
 
         // Oyuncuyu bul
         var player = await _context.Account.FindAsync(id);
-        if (player == null)
-        {
-            return NotFound(new { message = "Oyuncu bulunamadı." });
-        }
+        if (player == null) return NotFound(new { message = "Oyuncu bulunamadı." });
 
         // Entity'i DTO'ya map'le
         var playerDto = new AccountDto
@@ -67,9 +61,7 @@ public class PlayersController : ControllerBase
             // Mevcut kullanıcının ID'sini al
             var currentUserId = User.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(currentUserId))
-            {
                 return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
-            }
 
             // Kullanıcının gemilerini getir
             var playerShips = await _context.Ships
@@ -85,7 +77,7 @@ public class PlayersController : ControllerBase
                 IsActive = s.IsActive,
                 CurrentPosition = s.CurrentPosition,
                 IsInCombat = s.IsInCombat,
-                HullPercentage = (int)((s.CurrentHullDurability / s.BaseHullDurability) * 100),
+                HullPercentage = s.CurrentHullDurability / s.BaseHullDurability * 100,
                 Gold = s.Gold
             }).ToList();
 
@@ -106,16 +98,11 @@ public class PlayersController : ControllerBase
             // Mevcut kullanıcının ID'sini al
             var currentUserId = User.FindFirst("uid")?.Value;
             if (string.IsNullOrEmpty(currentUserId))
-            {
                 return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
-            }
 
             // Kullanıcıyı getir
             var player = await _context.Account.FindAsync(Guid.Parse(currentUserId));
-            if (player == null)
-            {
-                return NotFound(new { message = "Oyuncu bulunamadı." });
-            }
+            if (player == null) return NotFound(new { message = "Oyuncu bulunamadı." });
 
             // Kullanıcının aktif gemisini getir
             var activeShip = await _context.Ships
@@ -133,17 +120,19 @@ public class PlayersController : ControllerBase
             return Ok(new
             {
                 Profile = profileDto,
-                ActiveShip = activeShip != null ? new ShipSummaryDto
-                {
-                    Id = activeShip.Id,
-                    Name = activeShip.Name,
-                    Level = activeShip.Level,
-                    IsActive = activeShip.IsActive,
-                    CurrentPosition = activeShip.CurrentPosition,
-                    IsInCombat = activeShip.IsInCombat,
-                    HullPercentage = (int)((activeShip.CurrentHullDurability / activeShip.BaseHullDurability) * 100),
-                    Gold = activeShip.Gold
-                } : null
+                ActiveShip = activeShip != null
+                    ? new ShipSummaryDto
+                    {
+                        Id = activeShip.Id,
+                        Name = activeShip.Name,
+                        Level = activeShip.Level,
+                        IsActive = activeShip.IsActive,
+                        CurrentPosition = activeShip.CurrentPosition,
+                        IsInCombat = activeShip.IsInCombat,
+                        HullPercentage = activeShip.CurrentHullDurability / activeShip.BaseHullDurability * 100,
+                        Gold = activeShip.Gold
+                    }
+                    : null
             });
         }
         catch (Exception ex)

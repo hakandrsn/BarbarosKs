@@ -1,26 +1,17 @@
-using BarbarosKs.core.Entities;
-using BarbarosKs.core.Services;
+using BarbarosKs.Application.Interfaces;
+using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace BarbarosKs.Infrastructure.Services;
 
-public class AuthService : IAuthService
+public class AuthService(GameDbContext context) : IAuthService
 {
-    private readonly GameDbContext _context;
-
-    public AuthService(GameDbContext context)
-    {
-        _context = context;
-    }
-
-    public async Task<Account> RegisterAsync(string email, string password)
+    public async Task<Account?> RegisterAsync(string email, string password)
     {
         // E-posta adresi zaten kullanılıyor mu kontrol et
-        if (await _context.Account.AnyAsync(x => x.Email == email))
-        {
+        if (await context.Account.AnyAsync(x => x.Email == email))
             throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
-        }
 
         // Şifreyi hash'le
         var passwordHash = HashPassword(password);
@@ -29,16 +20,16 @@ public class AuthService : IAuthService
         var account = new Account(email, passwordHash);
 
         // Hesabı veritabanına ekle
-        await _context.Account.AddAsync(account);
-        await _context.SaveChangesAsync();
+        await context.Account.AddAsync(account);
+        await context.SaveChangesAsync();
 
         return account;
     }
 
-    public async Task<Account> LoginAsync(string email, string password)
+    public async Task<Account?> LoginAsync(string email, string password)
     {
         // E-posta adresine göre hesabı bul
-        var account = await _context.Account.FirstOrDefaultAsync(x => x.Email == email);
+        var account = await context.Account.FirstOrDefaultAsync(x => x != null && x.Email == email);
 
         // Hesap bulunamadıysa null dön
         if (account == null)
@@ -50,14 +41,14 @@ public class AuthService : IAuthService
 
         // Son giriş tarihini güncelle - IP ve User-Agent bilgilerini gerçek bir uygulamada almalısınız
         account.RecordLogin("127.0.0.1", "API Login", true);
-        await _context.SaveChangesAsync();
+        await context.SaveChangesAsync();
 
         return account;
     }
 
     public string HashPassword(string password)
     {
-        return BCrypt.Net.BCrypt.HashPassword(password, workFactor: 12);
+        return BCrypt.Net.BCrypt.HashPassword(password, 12);
     }
 
     public bool VerifyPassword(string password, string hashedPassword)
@@ -65,13 +56,13 @@ public class AuthService : IAuthService
         return BCrypt.Net.BCrypt.Verify(password, hashedPassword);
     }
 
-    public async Task<Account> GetAccountByIdAsync(Guid userId)
+    public async Task<Account?> GetAccountByIdAsync(Guid userId)
     {
-        return await _context.Account.FindAsync(userId);
+        return await context.Account.FindAsync(userId);
     }
 
-    public async Task<Account> GetAccountByEmailAsync(string email)
+    public async Task<Account?> GetAccountByEmailAsync(string? email)
     {
-        return await _context.Account.FirstOrDefaultAsync(x => x.Email == email);
+        return await context.Account.FirstOrDefaultAsync(x => x!.Email == email);
     }
 }

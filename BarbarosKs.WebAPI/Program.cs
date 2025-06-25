@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
-using BarbarosKs.Infrastructure.Data;
 using System.Text;
+using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.Services;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
@@ -71,19 +70,22 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAll", policy =>
     {
         policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+            .AllowAnyMethod()
+            .AllowAnyHeader();
     });
 });
 
 // Veritabanı bağlantısı
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+
 builder.Services.AddDbContext<GameDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 // Servis kayıtları
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
-
+builder.Services.AddControllers();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

@@ -1,10 +1,7 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using BarbarosKs.core.DTOs;
 using BarbarosKs.GameServer;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -14,8 +11,8 @@ builder.Services.AddHttpClient();
 builder.Services.AddSingleton<GameConnectionHandler>();
 
 // Konfigürasyon ayarları
-builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+builder.Configuration.AddJsonFile("appsettings.json", false, true);
+builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", true, true);
 builder.Configuration.AddEnvironmentVariables();
 
 var host = builder.Build();
@@ -23,11 +20,12 @@ host.Run();
 
 public class GameConnectionHandler
 {
-    private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
+    private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<GameConnectionHandler> _logger;
 
-    public GameConnectionHandler(IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger<GameConnectionHandler> logger)
+    public GameConnectionHandler(IHttpClientFactory httpClientFactory, IConfiguration configuration,
+        ILogger<GameConnectionHandler> logger)
     {
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
@@ -39,11 +37,12 @@ public class GameConnectionHandler
         try
         {
             var client = _httpClientFactory.CreateClient();
-            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", jwtToken);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwtToken);
 
             // WebAPI'ın adresini konfigürasyondan al
             var apiUrl = _configuration.GetValue<string>("WebApi:BaseUrl") ?? "http://localhost:5001";
-            var response = await client.GetAsync($"{apiUrl}/api/auth/me"); // "me" endpoint'i token'a göre oyuncuyu döndürür
+            var response =
+                await client.GetAsync($"{apiUrl}/api/auth/me"); // "me" endpoint'i token'a göre oyuncuyu döndürür
 
             if (response.IsSuccessStatusCode)
             {

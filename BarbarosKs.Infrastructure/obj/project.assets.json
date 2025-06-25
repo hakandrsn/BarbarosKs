@@ -1051,14 +1051,27 @@
           "buildTransitive/net6.0/_._": {}
         }
       },
-      "BarbarosKs.core/1.0.0": {
+      "BarbarosKs.Application/1.0.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v8.0",
+        "dependencies": {
+          "BarbarosKs.Domain": "1.0.0"
+        },
+        "compile": {
+          "bin/placeholder/BarbarosKs.Application.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/BarbarosKs.Application.dll": {}
+        }
+      },
+      "BarbarosKs.Domain/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v8.0",
         "compile": {
-          "bin/placeholder/BarbarosKs.core.dll": {}
+          "bin/placeholder/BarbarosKs.Domain.dll": {}
         },
         "runtime": {
-          "bin/placeholder/BarbarosKs.core.dll": {}
+          "bin/placeholder/BarbarosKs.Domain.dll": {}
         }
       }
     }
@@ -3134,16 +3147,21 @@
         "useSharedDesignerContext.txt"
       ]
     },
-    "BarbarosKs.core/1.0.0": {
+    "BarbarosKs.Application/1.0.0": {
       "type": "project",
-      "path": "../BarbarosKs.core/BarbarosKs.core.csproj",
-      "msbuildProject": "../BarbarosKs.core/BarbarosKs.core.csproj"
+      "path": "../BarbarosKs.Application/BarbarosKs.Application.csproj",
+      "msbuildProject": "../BarbarosKs.Application/BarbarosKs.Application.csproj"
+    },
+    "BarbarosKs.Domain/1.0.0": {
+      "type": "project",
+      "path": "../BarbarosKs.Domain/BarbarosKs.Domain.csproj",
+      "msbuildProject": "../BarbarosKs.Domain/BarbarosKs.Domain.csproj"
     }
   },
   "projectFileDependencyGroups": {
     "net8.0": [
       "BCrypt.Net-Next >= 4.0.3",
-      "BarbarosKs.core >= 1.0.0",
+      "BarbarosKs.Application >= 1.0.0",
       "Microsoft.EntityFrameworkCore >= 9.0.6",
       "Microsoft.EntityFrameworkCore.Design >= 9.0.6",
       "Microsoft.IdentityModel.Tokens >= 8.12.1",
@@ -3176,8 +3194,8 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.core/BarbarosKs.core.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.core/BarbarosKs.core.csproj"
+            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj": {
+              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj"
             }
           }
         }

@@ -1,0 +1,88 @@
+{
+  "abilities": [
+    {
+      "ability_key": "q",
+      "ability_name": "Open Your Eyes",
+      "description": "Increases cannon accuracy for a specific duration.",
+      "effect": {
+        "potency": {
+          "min": "+5%",
+          "max": "+25%",
+          "type": "accuracy"
+        },
+        "duration": {
+          "min": "10s",
+          "max": "23s"
+        },
+        "increase_per_level": "+0.02",
+        "cooldown_reduction_per_level": -0.4
+      },
+      "base_cooldown": "1m20s",
+      "max_level_cooldown": "40s",
+      "ability_power_ratio": "0"
+    },
+    {
+      "ability_key": "w",
+      "ability_name": "Row the Oars",
+      "description": "Sudden speed burst.",
+      "effect": {
+        "potency": {
+          "min": "+20",
+          "max": "+90",
+          "type": "speed"
+        },
+        "duration": {
+          "min": "4s",
+          "max": "11s"
+        },
+        "increase_per_level": "+0.7",
+        "cooldown_reduction_per_level": -0.2
+      },
+      "base_cooldown": "90s",
+      "max_level_cooldown": "20s",
+      "ability_power_ratio": "0"
+    },
+    {
+      "ability_key": "e",
+      "ability_name": "Defensive Maneuver",
+      "description": "Chance to block an enemy's attack.",
+      "effect": {
+        "potency": {
+          "min": "10%",
+          "max": "80%",
+          "type": "evasion chance"
+        },
+        "duration": {
+          "min": "4s",
+          "max": "6s"
+        },
+        "increase_per_level": "+0.7",
+        "cooldown_reduction_per_level": -0.5
+      },
+      "base_cooldown": "60s",
+      "max_level_cooldown": "25s",
+      "ability_power_ratio": "0"
+    },
+    {
+      "ability_key": "r",
+      "ability_name": "Arrow Rain",
+      "description": "The crew collectively fires arrows into a target area.",
+      "effect": {
+        "potency": {
+          "min": "+80",
+          "max": "+1680",
+          "type": "damage"
+        },
+        "duration": {
+          "min": "4s",
+          "max": "11s"
+        },
+        "increase_per_level": "+16",
+        "cooldown_reduction_per_level": -0.2
+      },
+      "base_cooldown": "45s",
+      "max_level_cooldown": "15s",
+      "ability_power_ratio": "1.1x"
+    }
+  ]
+}

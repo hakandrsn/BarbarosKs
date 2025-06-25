@@ -1,0 +1,105 @@
+{
+  "stats": {
+    "max_level": 100,
+    "statistics": [
+      {
+        "statistic_name": "Attack Power",
+        "base_value": 5,
+        "increase_per_level": 0.02,
+        "max_value": 25,
+        "description": ""
+      },
+      {
+        "statistic_name": "Hull Durability (HD)",
+        "base_value": 200,
+        "increase_per_level": 32,
+        "max_value": 3400,
+        "description": "The ship's health points. Decreases as it takes damage."
+      },
+      {
+        "statistic_name": "Armor (A)",
+        "base_value": "7%",
+        "increase_per_level": "+0.08%",
+        "max_value": "15%",
+        "description": "Incoming damage reduction rate."
+      },
+      {
+        "statistic_name": "Speed (S)",
+        "base_value": 100,
+        "increase_per_level": 0.5,
+        "max_value": 150,
+        "description": ""
+      },
+      {
+        "statistic_name": "Maneuverability (M)",
+        "base_value": 50,
+        "increase_per_level": 0.5,
+        "max_value": 100,
+        "description": ""
+      },
+      {
+        "statistic_name": "Cannon Power (CP)",
+        "base_value": 1,
+        "increase_per_level": "+0.005",
+        "max_value": 1.5,
+        "description": "Base attack power multiplier for cannons."
+      },
+      {
+        "statistic_name": "Accuracy (ACC)",
+        "base_value": "70%",
+        "increase_per_level": "+0.2",
+        "max_value": "90%",
+        "description": ""
+      },
+      {
+        "statistic_name": "Critical Hit Chance (CHC)",
+        "base_value": "5%",
+        "increase_per_level": "+0.03%",
+        "max_value": "8%",
+        "description": ""
+      },
+      {
+        "statistic_name": "Critical Hit Damage (CHD)",
+        "base_value": "1.1x",
+        "increase_per_level": "+0.005",
+        "max_value": "1.6x",
+        "description": ""
+      },
+      {
+        "statistic_name": "Ability Power (AP)",
+        "base_value": "1x",
+        "increase_per_level": "+0.004",
+        "max_value": "1.4x",
+        "description": "Multiplier for the base effect or damage of abilities."
+      },
+      {
+        "statistic_name": "Cooldown Reduction (CDR)",
+        "base_value": "0%",
+        "increase_per_level": "+0.2",
+        "max_value": "20%",
+        "description": ""
+      },
+      {
+        "statistic_name": "Trade Capacity (TC)",
+        "base_value": 200,
+        "increase_per_level": 5,
+        "max_value": 700,
+        "description": ""
+      },
+      {
+        "statistic_name": "Exploration Range (ER)",
+        "base_value": 50,
+        "increase_per_level": 0.25,
+        "max_value": 75,
+        "description": ""
+      },
+      {
+        "statistic_name": "Evasion Chance",
+        "base_value": "1%",
+        "increase_per_level": "+0.01",
+        "max_value": "2%",
+        "description": "Chance to evade incoming attacks."
+      }
+    ]
+  }
+}
