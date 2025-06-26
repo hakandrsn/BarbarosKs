@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj": {}
+    "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj": {}
   },
   "projects": {
-    "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj": {
+    "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
+        "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
         "projectName": "BarbarosKs.Application",
-        "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
+        "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
         "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
-        "outputPath": "C:\\dev\\Barbaros\\BarbarosKs.Application\\obj\\",
+        "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -26,8 +26,8 @@
           "net8.0": {
             "targetAlias": "net8.0",
             "projectReferences": {
-              "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
-                "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
+              "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
+                "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
               }
             }
           }
@@ -66,14 +66,14 @@
         }
       }
     },
-    "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
+    "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj",
+        "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj",
         "projectName": "BarbarosKs.Domain",
-        "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj",
+        "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj",
         "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
-        "outputPath": "C:\\dev\\Barbaros\\BarbarosKs.Domain\\obj\\",
+        "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -124,14 +124,14 @@
         }
       }
     },
-    "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj": {
+    "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
+        "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
         "projectName": "BarbarosKs.GameServer",
-        "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
+        "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
         "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
-        "outputPath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\obj\\",
+        "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -146,11 +146,11 @@
           "net8.0": {
             "targetAlias": "net8.0",
             "projectReferences": {
-              "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj": {
-                "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj"
+              "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj": {
+                "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj"
               },
-              "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
-                "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
+              "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
+                "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
               }
             }
           }
@@ -170,10 +170,6 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "dependencies": {
-            "Microsoft.Extensions.Configuration": {
-              "target": "Package",
-              "version": "[8.0.0, )"
-            },
             "Microsoft.Extensions.Hosting": {
               "target": "Package",
               "version": "[8.0.1, )"
@@ -181,10 +177,6 @@
             "Microsoft.Extensions.Http": {
               "target": "Package",
               "version": "[9.0.6, )"
-            },
-            "Microsoft.Extensions.Logging": {
-              "target": "Package",
-              "version": "[8.0.0, )"
             },
             "Newtonsoft.Json": {
               "target": "Package",

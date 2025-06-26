@@ -3831,11 +3831,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\dev\\Barbaros\\BarbarosKs.WebAPI\\BarbarosKs.WebAPI.csproj",
+      "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.WebAPI\\BarbarosKs.WebAPI.csproj",
       "projectName": "BarbarosKs.WebAPI",
-      "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.WebAPI\\BarbarosKs.WebAPI.csproj",
+      "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.WebAPI\\BarbarosKs.WebAPI.csproj",
       "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
-      "outputPath": "C:\\dev\\Barbaros\\BarbarosKs.WebAPI\\obj\\",
+      "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.WebAPI\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -3850,8 +3850,8 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "C:\\dev\\Barbaros\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj": {
-              "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj"
             }
           }
         }

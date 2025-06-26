@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "zBkLMiK3zFE=",
+  "dgSpecHash": "zIMoXtlyPPQ=",
   "success": false,
-  "projectFilePath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
+  "projectFilePath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\hakan\\.nuget\\packages\\castle.core\\5.1.1\\castle.core.5.1.1.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.codecoverage\\17.8.0\\microsoft.codecoverage.17.8.0.nupkg.sha512",
@@ -129,8 +129,8 @@
       "code": "NU1605",
       "level": "Error",
       "message": "Warning As Error: Detected package downgrade: Microsoft.Extensions.Hosting.Abstractions from 8.0.1 to 8.0.0. Reference the package directly from the project to select a different version. \r\n Tests -> BarbarosKs.GameServer -> Microsoft.Extensions.Hosting 8.0.1 -> Microsoft.Extensions.Hosting.Abstractions (>= 8.0.1) \r\n Tests -> Microsoft.Extensions.Hosting.Abstractions (>= 8.0.0)",
-      "projectPath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
-      "filePath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
+      "projectPath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
+      "filePath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
       "libraryId": "Microsoft.Extensions.Hosting.Abstractions",
       "targetGraphs": [
         "net8.0"
@@ -140,8 +140,8 @@
       "code": "NU1605",
       "level": "Error",
       "message": "Warning As Error: Detected package downgrade: Microsoft.Extensions.Logging.Abstractions from 8.0.2 to 8.0.0. Reference the package directly from the project to select a different version. \r\n Tests -> BarbarosKs.GameServer -> Microsoft.Extensions.Hosting 8.0.1 -> Microsoft.Extensions.Logging.Abstractions (>= 8.0.2) \r\n Tests -> Microsoft.Extensions.Logging.Abstractions (>= 8.0.0)",
-      "projectPath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
-      "filePath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
+      "projectPath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
+      "filePath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
       "libraryId": "Microsoft.Extensions.Logging.Abstractions",
       "targetGraphs": [
         "net8.0"
@@ -151,8 +151,8 @@
       "code": "NU1605",
       "level": "Error",
       "message": "Warning As Error: Detected package downgrade: Microsoft.Extensions.Logging from 8.0.1 to 8.0.0. Reference the package directly from the project to select a different version. \r\n Tests -> BarbarosKs.GameServer -> Microsoft.Extensions.Hosting 8.0.1 -> Microsoft.Extensions.Logging (>= 8.0.1) \r\n Tests -> BarbarosKs.GameServer -> Microsoft.Extensions.Logging (>= 8.0.0)",
-      "projectPath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
-      "filePath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
+      "projectPath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
+      "filePath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
       "libraryId": "Microsoft.Extensions.Logging",
       "targetGraphs": [
         "net8.0"
@@ -162,8 +162,8 @@
       "code": "NU1605",
       "level": "Error",
       "message": "Warning As Error: Detected package downgrade: Microsoft.Extensions.Configuration from 9.0.6 to 8.0.0. Reference the package directly from the project to select a different version. \r\n Tests -> BarbarosKs.GameServer -> Microsoft.Extensions.Hosting 8.0.1 -> Microsoft.Extensions.Diagnostics 9.0.6 -> Microsoft.Extensions.Configuration (>= 9.0.6) \r\n Tests -> BarbarosKs.GameServer -> Microsoft.Extensions.Configuration (>= 8.0.0)",
-      "projectPath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
-      "filePath": "C:\\dev\\Barbaros\\Tests\\Tests.csproj",
+      "projectPath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
+      "filePath": "C:\\dev\\Barbaros\\src\\Tests\\Tests.csproj",
       "libraryId": "Microsoft.Extensions.Configuration",
       "targetGraphs": [
         "net8.0"

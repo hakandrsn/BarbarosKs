@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "eco8E22pnHQ=",
+  "dgSpecHash": "3Xe/Os/rggE=",
   "success": true,
-  "projectFilePath": "C:\\dev\\Barbaros\\BarbarosKs\\BarbarosKs.csproj",
+  "projectFilePath": "C:\\dev\\Barbaros\\src\\BarbarosKs\\BarbarosKs.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\8.0.0\\microsoft.extensions.dependencyinjection.abstractions.8.0.0.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\8.0.0\\microsoft.extensions.logging.abstractions.8.0.0.nupkg.sha512",

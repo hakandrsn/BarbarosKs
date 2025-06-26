@@ -32,11 +32,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
+      "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
       "projectName": "BarbarosKs.Application",
-      "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
+      "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
       "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
-      "outputPath": "C:\\dev\\Barbaros\\BarbarosKs.Application\\obj\\",
+      "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -51,8 +51,8 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
-              "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
             }
           }
         }

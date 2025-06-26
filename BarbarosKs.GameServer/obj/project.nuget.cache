@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "dgSpecHash": "fE9qqq/1kA0=",
-  "success": false,
-  "projectFilePath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
+  "dgSpecHash": "XxzmhRlObAc=",
+  "success": true,
+  "projectFilePath": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
   "expectedPackageFiles": [
-    "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration\\8.0.0\\microsoft.extensions.configuration.8.0.0.nupkg.sha512",
+    "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration\\9.0.6\\microsoft.extensions.configuration.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration.abstractions\\9.0.6\\microsoft.extensions.configuration.abstractions.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration.binder\\9.0.6\\microsoft.extensions.configuration.binder.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration.commandline\\8.0.0\\microsoft.extensions.configuration.commandline.8.0.0.nupkg.sha512",
@@ -12,7 +12,7 @@
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration.fileextensions\\8.0.1\\microsoft.extensions.configuration.fileextensions.8.0.1.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration.json\\8.0.1\\microsoft.extensions.configuration.json.8.0.1.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.configuration.usersecrets\\8.0.1\\microsoft.extensions.configuration.usersecrets.8.0.1.nupkg.sha512",
-    "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.dependencyinjection\\8.0.1\\microsoft.extensions.dependencyinjection.8.0.1.nupkg.sha512",
+    "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.dependencyinjection\\9.0.6\\microsoft.extensions.dependencyinjection.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\9.0.6\\microsoft.extensions.dependencyinjection.abstractions.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.diagnostics\\9.0.6\\microsoft.extensions.diagnostics.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.diagnostics.abstractions\\9.0.6\\microsoft.extensions.diagnostics.abstractions.9.0.6.nupkg.sha512",
@@ -22,7 +22,7 @@
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.hosting\\8.0.1\\microsoft.extensions.hosting.8.0.1.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.hosting.abstractions\\8.0.1\\microsoft.extensions.hosting.abstractions.8.0.1.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.http\\9.0.6\\microsoft.extensions.http.9.0.6.nupkg.sha512",
-    "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.logging\\8.0.0\\microsoft.extensions.logging.8.0.0.nupkg.sha512",
+    "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.logging\\9.0.6\\microsoft.extensions.logging.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\9.0.6\\microsoft.extensions.logging.abstractions.9.0.6.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.logging.configuration\\8.0.1\\microsoft.extensions.logging.configuration.8.0.1.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\microsoft.extensions.logging.console\\8.0.1\\microsoft.extensions.logging.console.8.0.1.nupkg.sha512",
@@ -45,28 +45,5 @@
     "C:\\Users\\hakan\\.nuget\\packages\\system.text.encoding\\4.3.0\\system.text.encoding.4.3.0.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\system.threading.tasks\\4.3.0\\system.threading.tasks.4.3.0.nupkg.sha512"
   ],
-  "logs": [
-    {
-      "code": "NU1605",
-      "level": "Error",
-      "message": "Warning As Error: Detected package downgrade: Microsoft.Extensions.Logging from 8.0.1 to 8.0.0. Reference the package directly from the project to select a different version. \r\n BarbarosKs.GameServer -> Microsoft.Extensions.Hosting 8.0.1 -> Microsoft.Extensions.Logging (>= 8.0.1) \r\n BarbarosKs.GameServer -> Microsoft.Extensions.Logging (>= 8.0.0)",
-      "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
-      "filePath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
-      "libraryId": "Microsoft.Extensions.Logging",
-      "targetGraphs": [
-        "net8.0"
-      ]
-    },
-    {
-      "code": "NU1605",
-      "level": "Error",
-      "message": "Warning As Error: Detected package downgrade: Microsoft.Extensions.Configuration from 9.0.6 to 8.0.0. Reference the package directly from the project to select a different version. \r\n BarbarosKs.GameServer -> Microsoft.Extensions.Hosting 8.0.1 -> Microsoft.Extensions.Diagnostics 9.0.6 -> Microsoft.Extensions.Configuration (>= 9.0.6) \r\n BarbarosKs.GameServer -> Microsoft.Extensions.Configuration (>= 8.0.0)",
-      "projectPath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
-      "filePath": "C:\\dev\\Barbaros\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
-      "libraryId": "Microsoft.Extensions.Configuration",
-      "targetGraphs": [
-        "net8.0"
-      ]
-    }
-  ]
+  "logs": []
 }
