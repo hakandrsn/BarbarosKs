@@ -10,6 +10,7 @@
         "dependencies": {
           "BCrypt.Net-Next": "4.0.3",
           "BarbarosKs.Infrastructure": "1.0.0",
+          "BarbarosKs.Shared.DTOs": "1.0.0",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "8.0.17",
           "Microsoft.AspNetCore.OpenApi": "8.0.17",
           "Microsoft.EntityFrameworkCore.Design": "9.0.6",
@@ -855,6 +856,14 @@
             "fileVersion": "1.0.0.0"
           }
         }
+      },
+      "BarbarosKs.Shared.DTOs/1.0.0": {
+        "runtime": {
+          "BarbarosKs.Shared.DTOs.dll": {
+            "assemblyVersion": "1.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
       }
     }
   },
@@ -1295,6 +1304,11 @@
       "sha512": ""
     },
     "BarbarosKs.Infrastructure/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "BarbarosKs.Shared.DTOs/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

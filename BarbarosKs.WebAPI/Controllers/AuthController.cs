@@ -1,6 +1,5 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.DTOs;
-using BarbarosKs.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,42 +10,11 @@ namespace BarbarosKs.WebAPI.Controllers;
 public class AuthController(IAuthService authService, ITokenService tokenService, ILogger<AuthController> logger)
     : ControllerBase
 {
-    
     [HttpGet("health")]
     public IActionResult Health()
     {
         return Ok(new { status = "Healthy", version = "1.0.0" });
     }
-    
-    [HttpGet("test-token")]
-    public async Task<ObjectResult> TestToken()
-    {
-        try
-        {
-            // Dummy user oluştur
-            var user = await authService.RegisterAsync("asdasdgasd@asd.com", "asdscbasejfgrns12.!");
-            // Token oluşturmayı test et
-            var token = tokenService.GenerateJwtToken(user);
-            var refreshToken = tokenService.GenerateRefreshToken();
-
-            return Ok(new { 
-                success = true, 
-                token = token, 
-                refreshToken = refreshToken,
-                message = "Token oluşturma başarılı"
-            });
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Token test hatası: {Message}", ex.Message);
-            return StatusCode(500, new { 
-                success = false, 
-                message = ex.Message,
-                stackTrace = ex.StackTrace 
-            });
-        }
-    }
-
 
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequestDto request)
@@ -102,7 +70,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                     Id = user!.Id,
                     Email = user.Email,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginDate
+                    LastLoginDate = user.LastLoginDate
                 }
             });
         }
@@ -126,19 +94,42 @@ public class AuthController(IAuthService authService, ITokenService tokenService
             });
         }
     }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequestDto request)
     {
         try
         {
-            // Kullanıcı girişi yap
+            logger.LogInformation("Login isteği alındı: {Email}", request.Email);
+
+            if (request == null)
+                return BadRequest(new AuthResponseDto { Success = false, Message = "Geçersiz istek." });
+
+            // Kullanıcı girişi yapmayı dene
             var user = await authService.LoginAsync(request.Email, request.Password);
 
-            // Kullanıcı bulunamadıysa veya şifre yanlışsa
+            // --- YENİ EKLENEN KONTROL ---
+            // Eğer authService null döndürürse, kullanıcı adı veya şifre yanlıştır.
+            if (user == null)
+            {
+                logger.LogWarning("Başarısız giriş denemesi: {Email}", request.Email);
+                return Unauthorized(new AuthResponseDto // 401 Unauthorized hatası dönmek daha doğru
+                {
+                    Success = false,
+                    Message = "E-posta veya şifre hatalı."
+                });
+            }
+            // ---------------------------
+
+            logger.LogInformation("Kullanıcı başarıyla giriş yaptı: {UserId}", user.Id);
 
             // JWT token oluştur
             var token = tokenService.GenerateJwtToken(user);
             var refreshToken = tokenService.GenerateRefreshToken();
+
+            // TODO: Oluşturulan refreshToken'ı veritabanında kullanıcı ile ilişkilendirip kaydetmek gerekir.
+
+            logger.LogInformation("Token'lar başarıyla oluşturuldu: {UserId}", user.Id);
 
             return Ok(new AuthResponseDto
             {
@@ -146,23 +137,34 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                 Message = "Giriş başarılı.",
                 Token = token,
                 RefreshToken = refreshToken,
-                Expiration = DateTime.UtcNow.AddDays(7),
+                Expiration = DateTime.UtcNow.AddDays(7), // Token geçerlilik süresi
                 User = new AccountDto
                 {
-                    Id = user!.Id,
+                    Id = user.Id,
                     Email = user.Email,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginDate
+                    LastLoginDate = user.LastLoginDate
                 }
             });
         }
+        // Bu, beklediğimiz bir hata olabilir (örn: "Hesap kilitlendi").
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(ex, "Giriş sırasında beklenen bir hata oluştu: {Email}", request.Email);
+            return BadRequest(new AuthResponseDto
+            {
+                Success = false,
+                Message = ex.Message
+            });
+        }
+        // Bu ise beklenmedik, programsal bir hatadır.
         catch (Exception ex)
         {
-            logger.LogError(ex, "Giriş işlemi sırasında hata oluştu.");
+            logger.LogError(ex, "Giriş işlemi sırasında beklenmedik hata: {Email}", request.Email);
             return StatusCode(500, new AuthResponseDto
             {
                 Success = false,
-                Message = "Giriş işlemi sırasında bir hata oluştu."
+                Message = "Sunucu tarafında beklenmedik bir hata oluştu."
             });
         }
     }
@@ -200,7 +202,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                     Id = user!.Id,
                     Email = user.Email,
                     CreatedAt = user.CreatedAt,
-                    LastLoginAt = user.LastLoginDate
+                    LastLoginDate = user.LastLoginDate
                 }
             });
         }
@@ -238,7 +240,7 @@ public class AuthController(IAuthService authService, ITokenService tokenService
                 Id = user!.Id,
                 Email = user.Email,
                 CreatedAt = user.CreatedAt,
-                LastLoginAt = user.LastLoginDate
+                LastLoginDate = user.LastLoginDate
             });
         }
         catch (Exception ex)

@@ -1270,6 +1270,16 @@
         "runtime": {
           "bin/placeholder/BarbarosKs.Infrastructure.dll": {}
         }
+      },
+      "BarbarosKs.Shared.DTOs/1.0.0": {
+        "type": "project",
+        "framework": ".NETStandard,Version=v2.1",
+        "compile": {
+          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+        }
       }
     }
   },
@@ -3810,12 +3820,18 @@
       "type": "project",
       "path": "../BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj",
       "msbuildProject": "../BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj"
+    },
+    "BarbarosKs.Shared.DTOs/1.0.0": {
+      "type": "project",
+      "path": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj",
+      "msbuildProject": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj"
     }
   },
   "projectFileDependencyGroups": {
     "net8.0": [
       "BCrypt.Net-Next >= 4.0.3",
       "BarbarosKs.Infrastructure >= 1.0.0",
+      "BarbarosKs.Shared.DTOs >= 1.0.0",
       "Microsoft.AspNetCore.Authentication.JwtBearer >= 8.0.17",
       "Microsoft.AspNetCore.OpenApi >= 8.0.17",
       "Microsoft.EntityFrameworkCore.Design >= 9.0.6",
@@ -3852,6 +3868,9 @@
           "projectReferences": {
             "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj": {
               "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj"
+            },
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj"
             }
           }
         }

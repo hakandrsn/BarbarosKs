@@ -54,3 +54,5 @@ C:\dev\Barbaros\src\BarbarosKs.GameServer\obj\Debug\net8.0\refint\BarbarosKs.Gam
 C:\dev\Barbaros\src\BarbarosKs.GameServer\obj\Debug\net8.0\BarbarosKs.GameServer.pdb
 C:\dev\Barbaros\src\BarbarosKs.GameServer\obj\Debug\net8.0\BarbarosKs.GameServer.genruntimeconfig.cache
 C:\dev\Barbaros\src\BarbarosKs.GameServer\obj\Debug\net8.0\ref\BarbarosKs.GameServer.dll
+C:\dev\Barbaros\src\BarbarosKs.GameServer\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.dll
+C:\dev\Barbaros\src\BarbarosKs.GameServer\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.pdb

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Reflection;
+using Microsoft.AspNetCore.Mvc;
 
 namespace BarbarosKs.WebAPI.Controllers;
 
@@ -36,7 +37,7 @@ public class TestController : ControllerBase
             applicationName = "Barbaros Korsan Simulator",
             environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production",
             machineName = Environment.MachineName,
-            version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString()
+            version = Assembly.GetExecutingAssembly().GetName().Version?.ToString()
         });
     }
 }

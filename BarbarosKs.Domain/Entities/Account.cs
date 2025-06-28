@@ -183,6 +183,12 @@ public class Account
         }
     }
 
+    public void UpdateLastLoginDate()
+    {
+        LastLoginDate = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;   
+    }
+
     public void RemoveRole(Role role)
     {
         if (role == null)

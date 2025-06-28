@@ -21,7 +21,9 @@ public enum MessageType
     PlayerActionResult,
     WorldState,
     ChatMessage,
-    Disconnect
+    Disconnect,
+    Ping,
+    Pong
 }
 
 public class Player

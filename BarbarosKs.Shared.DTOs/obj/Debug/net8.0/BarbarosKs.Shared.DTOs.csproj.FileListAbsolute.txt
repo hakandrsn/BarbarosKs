@@ -1,0 +1,12 @@
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.deps.json
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.dll
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.pdb
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.GeneratedMSBuildEditorConfig.editorconfig
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.AssemblyInfoInputs.cache
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.AssemblyInfo.cs
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.csproj.CoreCompileInputs.cache
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.sourcelink.json
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.dll
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\refint\BarbarosKs.Shared.DTOs.dll
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\BarbarosKs.Shared.DTOs.pdb
+C:\dev\Barbaros\src\BarbarosKs.Shared.DTOs\obj\Debug\net8.0\ref\BarbarosKs.Shared.DTOs.dll

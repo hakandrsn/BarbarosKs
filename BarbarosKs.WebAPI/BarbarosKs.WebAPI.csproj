@@ -11,8 +11,8 @@
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.17"/>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.17"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.6">
-          <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="Microsoft.Extensions.Configuration" Version="9.0.6"/>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.6"/>
@@ -22,6 +22,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\BarbarosKs.Infrastructure\BarbarosKs.Infrastructure.csproj"/>
+        <ProjectReference Include="..\BarbarosKs.Shared.DTOs\BarbarosKs.Shared.DTOs.csproj"/>
     </ItemGroup>
 
 </Project>

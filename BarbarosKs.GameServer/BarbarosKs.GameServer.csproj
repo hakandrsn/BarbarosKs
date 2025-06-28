@@ -17,5 +17,6 @@
     <ItemGroup>
         <ProjectReference Include="..\BarbarosKs.Application\BarbarosKs.Application.csproj"/>
         <ProjectReference Include="..\BarbarosKs.Domain\BarbarosKs.Domain.csproj"/>
+        <ProjectReference Include="..\BarbarosKs.Shared.DTOs\BarbarosKs.Shared.DTOs.csproj" />
     </ItemGroup>
 </Project>

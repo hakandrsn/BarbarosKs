@@ -46,7 +46,7 @@ public class PlayersController : ControllerBase
             Id = player.Id,
             Email = player.Email,
             CreatedAt = player.CreatedAt,
-            LastLoginAt = player.LastLoginDate
+            LastLoginDate = player.LastLoginDate
         };
 
         return Ok(playerDto);
@@ -113,7 +113,7 @@ public class PlayersController : ControllerBase
                 Id = player.Id,
                 Email = player.Email,
                 CreatedAt = player.CreatedAt,
-                LastLoginAt = player.LastLoginDate
+                LastLoginDate = player.LastLoginDate
             };
 
             return Ok(new

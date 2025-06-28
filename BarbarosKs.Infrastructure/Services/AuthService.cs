@@ -2,67 +2,117 @@ using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging; // Logging için eklendi
 
-namespace BarbarosKs.Infrastructure.Services;
-
-public class AuthService(GameDbContext context) : IAuthService
+namespace BarbarosKs.Infrastructure.Services
 {
-    public async Task<Account?> RegisterAsync(string email, string password)
+    // Bağımlılıkları (dependency) constructor'a eklemek en iyi yöntemdir.
+    public class AuthService(GameDbContext context, ILogger<AuthService> logger) : IAuthService
     {
-        // E-posta adresi zaten kullanılıyor mu kontrol et
-        if (await context.Accounts.AnyAsync(x => x.Email == email))
-            throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
+        public async Task<Account?> RegisterAsync(string email, string password)
+        {
+            logger.LogInformation("RegisterAsync çağrıldı: {Email}", email);
 
-        // Şifreyi hash'le
-        var passwordHash = HashPassword(password);
+            if (await context.Accounts.AnyAsync(x => x.Email == email))
+            {
+                logger.LogWarning("Kayıt denemesi başarısız: E-posta zaten kullanılıyor - {Email}", email);
+                throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
+            }
 
-        // Yeni hesap oluştur
-        var account = new Account(email, passwordHash);
+            var passwordHash = HashPassword(password);
+            var account = new Account(email, passwordHash);
 
-        // Hesabı veritabanına ekle
-        await context.Accounts.AddAsync(account);
-        await context.SaveChangesAsync();
+            await context.Accounts.AddAsync(account);
+            await context.SaveChangesAsync();
 
-        return account;
-    }
+            logger.LogInformation("Yeni kullanıcı başarıyla kaydedildi: {UserId}", account.Id);
+            return account;
+        }
 
-    public async Task<Account?> LoginAsync(string email, string password)
-    {
-        // E-posta adresine göre hesabı bul
-        var account = await context.Accounts.FirstOrDefaultAsync(x => x != null && x.Email == email);
+        /// <summary>
+        /// LoginAsync metodu, DbUpdateConcurrencyException hatasını önlemek için
+        /// entity state'lerini açıkça yönetir.
+        /// </summary>
+        public async Task<Account?> LoginAsync(string email, string password)
+        {
+            // 1. Kullanıcıyı e-posta adresine göre bul.
+            var account = await context.Accounts.FirstOrDefaultAsync(x => x.Email == email);
 
-        // Hesap bulunamadıysa null dön
-        if (account == null)
-            return null;
+            // 2. Hesap bulunamadıysa veya şifre yanlışsa null dön.
+            if (account == null || !VerifyPassword(password, account.PasswordHash))
+            {
+                logger.LogWarning("Başarısız giriş denemesi: {Email}", email);
+                return null;
+            }
 
-        // Şifreyi doğrula
-        if (!VerifyPassword(password, account.PasswordHash))
-            return null;
+            // 3. Başarılı giriş. Şimdi veritabanı kayıtlarını GÜVENLİ YÖNTEMLE güncelle.
+            // Önceki "account.RecordLogin" çağrısı yerine, işlemleri burada açıkça yapıyoruz.
+            
+            // a) Account nesnesinin özelliklerini güncelle
+            account.UpdateLastLoginDate();
 
-        // Son giriş tarihini güncelle - IP ve User-Agent bilgilerini gerçek bir uygulamada almalısınız
-        account.RecordLogin("127.0.0.1", "API Login", true);
-        await context.SaveChangesAsync();
+            // b) Yeni bir AccountLoginHistory nesnesi oluştur
+            var loginHistory = new AccountLoginHistory
+            {
+                AccountId = account.Id,
+                LoginTime = DateTime.UtcNow,
+                IsSuccessful = true,
+                // TODO: Gerçek bir uygulamada bu bilgileri HttpContext'ten alın.
+                IpAddress = "127.0.0.1", 
+                UserAgent = "API Login"
+            };
 
-        return account;
-    }
+            // c) Yeni oluşturulan history nesnesini veritabanına eklenecek olarak işaretle
+            await context.AccountLoginHistories.AddAsync(loginHistory);
 
-    public string HashPassword(string password)
-    {
-        return BCrypt.Net.BCrypt.HashPassword(password, 12);
-    }
+            // 4. Tüm bu değişiklikleri (1 güncelleme, 1 ekleme) tek bir işlemde kaydet.
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                // Bu hata artık gelmemeli, ama gelirse loglamak için burada tutuyoruz.
+                logger.LogError(ex, "Login sırasında beklenmedik DbUpdateConcurrencyException hatası oluştu.");
+                throw; // Hatayı yukarıya fırlat ki Controller yakalasın.
+            }
 
-    public bool VerifyPassword(string password, string hashedPassword)
-    {
-        return BCrypt.Net.BCrypt.Verify(password, hashedPassword);
-    }
+            logger.LogInformation("Kullanıcı girişi başarılı ve loglandı: {UserId}", account.Id);
 
-    public async Task<Account?> GetAccountByIdAsync(Guid userId)
-    {
-        return await context.Accounts.FindAsync(userId);
-    }
+            // 5. Güncellenmiş account nesnesini geri dön.
+            return account;
+        }
 
-    public async Task<Account?> GetAccountByEmailAsync(string? email)
-    {
-        return await context.Accounts.FirstOrDefaultAsync(x => x!.Email == email);
+        public string HashPassword(string password)
+        {
+            // Güvenlik için salt eklenmesi ve yapılandırılabilir bir "work factor" kullanılması önerilir.
+            return BCrypt.Net.BCrypt.HashPassword(password, BCrypt.Net.BCrypt.GenerateSalt(12));
+        }
+
+        public bool VerifyPassword(string password, string hashedPassword)
+        {
+            try
+            {
+                return BCrypt.Net.BCrypt.Verify(password, hashedPassword);
+            }
+            catch (Exception)
+            {
+                // Hatalı hash formatı gibi durumlarda false dönmek daha güvenlidir.
+                return false;
+            }
+        }
+
+        public async Task<Account?> GetAccountByIdAsync(Guid userId)
+        {
+            return await context.Accounts.FindAsync(userId);
+        }
+
+        public async Task<Account?> GetAccountByEmailAsync(string? email)
+        {
+            if (string.IsNullOrEmpty(email))
+                return null;
+                
+            return await context.Accounts.FirstOrDefaultAsync(x => x.Email == email);
+        }
     }
 }

@@ -151,6 +151,9 @@
               },
               "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
                 "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
+              },
+              "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj": {
+                "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj"
               }
             }
           }
@@ -204,6 +207,64 @@
             }
           },
           "runtimeIdentifierGraphPath": "C:\\Users\\hakan\\.dotnet\\sdk\\8.0.411/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    },
+    "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj",
+        "projectName": "BarbarosKs.Shared.DTOs",
+        "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj",
+        "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
+        "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\obj\\",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "netstandard2.1"
+        ],
+        "sources": {
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "netstandard2.1": {
+            "targetAlias": "netstandard2.1",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        }
+      },
+      "frameworks": {
+        "netstandard2.1": {
+          "targetAlias": "netstandard2.1",
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "frameworkReferences": {
+            "NETStandard.Library": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "C:\\Users\\hakan\\.dotnet\\sdk\\8.0.411\\RuntimeIdentifierGraph.json"
         }
       }
     }
