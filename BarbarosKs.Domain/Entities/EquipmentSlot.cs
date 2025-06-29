@@ -6,15 +6,15 @@ namespace BarbarosKs.Domain.Entities;
 
 public class EquipmentSlot
 {
-    [Key] public Guid Id { get; set; } = Guid.NewGuid();
+    [Key] public Guid Id { get;private set; } = Guid.NewGuid();
 
-    [Required] public Guid ShipId { get; init; }
-    [ForeignKey(nameof(ShipId))] public Ship Ship { get; set; }
+    [Required] public Guid ShipId { get; private set; }
+    [ForeignKey(nameof(ShipId))] public Ship Ship { get; private set; } = null!;
 
-    [Required] public EquipmentSlotType SlotType { get; set; }
+    [Required] public int ItemId { get; private set; }
+    [ForeignKey(nameof(ItemId))] public Item Item { get; private set; } = null!;
 
-    public int? ItemId { get; set; }
-    [ForeignKey(nameof(ItemId))] public Item? Item { get; set; }
+    [Required] public EquipmentSlotType SlotType { get; private set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

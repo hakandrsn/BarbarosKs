@@ -10,19 +10,24 @@ public class Item
     [Required] [MaxLength(100)] public string Name { get; set; }
 
     public string Description { get; set; }
+    [Required] public ItemType Type { get; private set; }
 
-    public ItemCategory Category { get; set; }
     public EquipmentSlotType? EquipmentSlot { get; set; } // Sadece ekipmansa dolu olacak
+    [Required] public int MaxStackSize { get; private set; } = 1; // Varsayılan olarak eşyalar yığınlanamaz.
 
     public int RequiredLevel { get; set; } = 1;
 
     public int Weight { get; set; } = 1; // Kilogram cinsinden ağırlık (kargo kapasitesi hesabı için)
 
-    public int Value { get; set; } = 0; // Altın cinsinden değeri
+    public bool IsTradable { get; private set; } // Pazarda satılabilir mi?
+    public bool IsUnique { get; private set; } // Bu eşyadan sadece bir tane mi sahip olunabilir?
+    public int VendorSellPrice { get; private set; } // NPC'ye satış fiyatı
 
     public ItemRarity Rarity { get; set; } = ItemRarity.Common; // Nadirlik derecesi
 
-    // Bu item'ın verdiği bonuslar (JSON olarak saklanabilir)
-    // Örnek: {"AttackPower": 5, "Armor": 2.5}
-    public string StatBonusesJson { get; set; }
+    /// <summary>
+    /// Eşya tipine özel verileri (örn: Hasar, İyileştirme Miktarı) esnek bir şekilde saklamak için JSON alanı.
+    /// </summary>
+    public string? PropertiesJson { get; private set; }
+
 }

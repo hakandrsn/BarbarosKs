@@ -1,458 +1,209 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
-using BarbarosKs.core.Enums;
+using BarbarosKs.core.Enums; // FriendshipStatus gibi enum'lar için
 
-namespace BarbarosKs.Domain.Entities;
-
-public class Player
+namespace BarbarosKs.Domain.Entities
 {
-    // Gemi yönetimi metodları
-    public const int MaxShipsAllowed = 4;
-
-    private Player()
+    /// <summary>
+    /// Oyuncunun oyun içindeki kimliğini, sosyal ilişkilerini ve sahip olduğu varlıkları (gemiler, hesap geneli para birimleri) yönetir.
+    /// Oyun ilerlemesi (level, xp, zafer) gibi istatistikler Ship entity'sinde tutulur.
+    /// </summary>
+    public partial class Player
     {
-    } // EF Core için boş constructor
+        public const int MaxShipsAllowed = 4;
+        private Player() { } // EF Core için
 
-    public Player(string username, Guid accountId, Account account)
-    {
-        if (string.IsNullOrWhiteSpace(username))
-            throw new ArgumentNullException(nameof(username), "Kullanıcı adı boş olamaz.");
-
-        if (!IsValidUsername(username))
-            throw new ArgumentException(
-                "Kullanıcı adı geçersiz. 5-50 karakter uzunluğunda ve sadece harf, rakam, alt çizgi ve tire içerebilir.",
-                nameof(username));
-
-        Username = username;
-        AccountId = accountId;
-        Account = account ?? throw new ArgumentNullException(nameof(account));
-        LastActivity = DateTime.UtcNow;
-    }
-
-    [Key] public Guid Id { get; } = Guid.NewGuid();
-
-    [Required]
-    [MaxLength(50)]
-    [MinLength(5)]
-    public string Username { get; private set; }
-
-    [MaxLength(255)] public string? AvatarUrl { get; private set; }
-
-    // Level ve Deneyim Puanı
-    public int Level { get; private set; } = 1;
-    public int Experience { get; private set; }
-    public int RequiredExperienceForNextLevel => (int)(Level * 1000 * 1.2); // Seviye başına 1000 XP gereksinimi
-
-    // Para Birimleri (Hesaba ait olanlar)
-    public int Pearls { get; private set; } = 100; // Premium para birimi
-    public int Artifacts { get; private set; } // Nadir para birimi
-
-    // İstatistikler
-    public int Victories { get; private set; }
-    public int Defeats { get; private set; }
-    public int TotalBattles => Victories + Defeats;
-    public float WinRatio => TotalBattles == 0 ? 0 : (float)Victories / TotalBattles;
-    public int TotalDamageDealt { get; private set; }
-    public int TotalGoldEarned { get; private set; }
-    public int QuestsCompleted { get; private set; }
-
-    // Oyuncu durumu
-    public bool IsOnline { get; private set; }
-    public DateTime LastActivity { get; private set; } = DateTime.UtcNow;
-    public string? LastKnownLocation { get; private set; } // Son bilinen konum (harita koordinatları veya bölge adı)
-    public bool IsBanned { get; private set; }
-    public DateTime? BanExpiryDate { get; private set; }
-    public string? BanReason { get; private set; }
-
-    // Sosyal özellikler
-    public bool IsLookingForCrew { get; private set; } // Mürettebat/klan/lonca arıyor mu
-    public string? StatusMessage { get; private set; } // Durum mesajı
-
-    // Oluşturma ve güncelleme tarihleri
-    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; private set; } = DateTime.UtcNow;
-
-    // İlişkiler
-    [Required] public Guid AccountId { get; private set; } // Foreign Key
-
-    [ForeignKey(nameof(AccountId))] public Account Account { get; private set; }
-
-    [MaxShips(4)] public ICollection<Ship> Ships { get; } = new List<Ship>();
-
-    public Guid? ActiveShipId { get; private set; } // Aktif olarak kullanılan gemi
-
-    [ForeignKey(nameof(ActiveShipId))] public Ship? ActiveShip { get; private set; }
-
-    public ICollection<PlayerAchievement> Achievements { get; } = new List<PlayerAchievement>();
-    public ICollection<PlayerFriend> Friends { get; } = new List<PlayerFriend>();
-    public ICollection<PlayerMessage> SentMessages { get; } = new List<PlayerMessage>();
-    public ICollection<PlayerMessage> ReceivedMessages { get; } = new List<PlayerMessage>();
-
-    public bool CanAddShip()
-    {
-        return Ships.Count < MaxShipsAllowed;
-    }
-
-    public Ship AddShip(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentNullException(nameof(name), "Gemi adı boş olamaz.");
-
-        if (!CanAddShip())
-            throw new InvalidOperationException($"Bir oyuncu en fazla {MaxShipsAllowed} gemiye sahip olabilir.");
-
-        var ship = new Ship(name, Id);
-        Ships.Add(ship);
-
-        // İlk gemi ise aktif gemi olarak ayarla
-        if (Ships.Count == 1) SetActiveShip(ship);
-
-        UpdatedAt = DateTime.UtcNow;
-        return ship;
-    }
-
-    public void RemoveShip(Ship ship)
-    {
-        if (ship == null)
-            throw new ArgumentNullException(nameof(ship));
-
-        if (!Ships.Contains(ship))
-            throw new InvalidOperationException("Bu gemi oyuncuya ait değil.");
-
-        // Aktif gemi siliniyorsa, aktif gemiyi null yap
-        if (ActiveShipId == ship.Id)
+        public Player(string username, Guid accountId)
         {
-            ActiveShipId = null;
-            ActiveShip = null;
+            if (!IsValidUsername(username))
+                throw new ArgumentException("Kullanıcı adı geçersiz.", nameof(username));
+
+            Username = username;
+            AccountId = accountId;
+            CreatedAt = DateTime.UtcNow;
+            UpdatedAt = DateTime.UtcNow;
+            LastActivity = DateTime.UtcNow;
         }
 
-        Ships.Remove(ship);
-        UpdatedAt = DateTime.UtcNow;
-    }
+        [Key] public Guid Id { get; private set; } = Guid.NewGuid();
+        [Required, MaxLength(50), MinLength(5)] public string Username { get; private set; }
+        [MaxLength(255)] public string? AvatarUrl { get; private set; }
+        [MaxLength(100)] public string? StatusMessage { get; private set; }
 
-    public void SetActiveShip(Ship ship)
-    {
-        if (ship == null)
-            throw new ArgumentNullException(nameof(ship));
+        // --- HESAP GENELİ PARA BİRİMLERİ ---
+        public int Pearls { get; private set; } = 100; // Premium para birimi
+        public int Artifacts { get; private set; } = 0;   // Nadir para birimi
 
-        if (!Ships.Contains(ship))
-            throw new InvalidOperationException("Bu gemi oyuncuya ait değil.");
+        // --- OYUNCU DURUMU ---
+        public bool IsOnline { get; private set; }
+        public DateTime LastActivity { get; private set; }
 
-        ActiveShipId = ship.Id;
-        ActiveShip = ship;
-        UpdatedAt = DateTime.UtcNow;
-    }
+        public DateTime CreatedAt { get; private set; }
+        public DateTime UpdatedAt { get; private set; }
 
-    // Profil yönetimi metodları
-    public void UpdateUsername(string newUsername)
-    {
-        if (string.IsNullOrWhiteSpace(newUsername))
-            throw new ArgumentNullException(nameof(newUsername), "Kullanıcı adı boş olamaz.");
+        // --- İLİŞKİLER ---
+        [Required] public Guid AccountId { get; private set; }
+        [ForeignKey(nameof(AccountId))] public Account Account { get; private set; } = null!;
+        
+        public ICollection<Ship> Ships { get; private set; } = new List<Ship>();
+        
+        public Guid? ActiveShipId { get; private set; }
+        [ForeignKey(nameof(ActiveShipId))] public Ship? ActiveShip { get; private set; }
 
-        if (!IsValidUsername(newUsername))
-            throw new ArgumentException(
-                "Kullanıcı adı geçersiz. 5-50 karakter uzunluğunda ve sadece harf, rakam, alt çizgi ve tire içerebilir.",
-                nameof(newUsername));
+        public ICollection<PlayerFriend> Friends { get; private set; } = new List<PlayerFriend>();
+        // ... Diğer sosyal ilişkiler ...
 
-        Username = newUsername;
-        UpdatedAt = DateTime.UtcNow;
-    }
 
-    public void UpdateAvatar(string? avatarUrl)
-    {
-        AvatarUrl = avatarUrl;
-        UpdatedAt = DateTime.UtcNow;
-    }
+        // --- METOTLAR (İŞ MANTIKLARI) ---
 
-    public void UpdateStatusMessage(string? statusMessage)
-    {
-        if (statusMessage?.Length > 100)
-            throw new ArgumentException("Durum mesajı 100 karakterden uzun olamaz.", nameof(statusMessage));
-
-        StatusMessage = statusMessage;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void SetLookingForCrew(bool isLooking)
-    {
-        IsLookingForCrew = isLooking;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    // Para yönetimi metodları
-    public void AddPearls(int amount)
-    {
-        if (amount <= 0)
-            throw new ArgumentException("Miktar sıfırdan büyük olmalıdır.", nameof(amount));
-
-        Pearls += amount;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public bool TrySpendPearls(int amount)
-    {
-        if (amount <= 0)
-            throw new ArgumentException("Miktar sıfırdan büyük olmalıdır.", nameof(amount));
-
-        if (Pearls < amount)
-            return false;
-
-        Pearls -= amount;
-        UpdatedAt = DateTime.UtcNow;
-        return true;
-    }
-
-    public void AddArtifacts(int amount)
-    {
-        if (amount <= 0)
-            throw new ArgumentException("Miktar sıfırdan büyük olmalıdır.", nameof(amount));
-
-        Artifacts += amount;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public bool TrySpendArtifacts(int amount)
-    {
-        if (amount <= 0)
-            throw new ArgumentException("Miktar sıfırdan büyük olmalıdır.", nameof(amount));
-
-        if (Artifacts < amount)
-            return false;
-
-        Artifacts -= amount;
-        UpdatedAt = DateTime.UtcNow;
-        return true;
-    }
-
-    // Oyun ilerleme metodları
-    public void AddExperience(int amount)
-    {
-        if (amount <= 0)
-            throw new ArgumentException("Miktar sıfırdan büyük olmalıdır.", nameof(amount));
-
-        Experience += amount;
-
-        // Seviye atlama kontrolü
-        while (Experience >= RequiredExperienceForNextLevel) Level++;
-
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void RecordVictory(int damageDealt, int goldEarned)
-    {
-        Victories++;
-        TotalDamageDealt += damageDealt;
-        TotalGoldEarned += goldEarned;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void RecordDefeat(int damageDealt)
-    {
-        Defeats++;
-        TotalDamageDealt += damageDealt;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void CompleteQuest(int experienceReward, int pearlsReward = 0, int artifactsReward = 0)
-    {
-        QuestsCompleted++;
-        AddExperience(experienceReward);
-
-        if (pearlsReward > 0)
-            AddPearls(pearlsReward);
-
-        if (artifactsReward > 0)
-            AddArtifacts(artifactsReward);
-
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    // Oyuncu durumu metodları
-    public void SetOnlineStatus(bool isOnline)
-    {
-        IsOnline = isOnline;
-        LastActivity = DateTime.UtcNow;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void UpdateLocation(string location)
-    {
-        if (string.IsNullOrWhiteSpace(location))
-            throw new ArgumentNullException(nameof(location), "Konum boş olamaz.");
-
-        LastKnownLocation = location;
-        LastActivity = DateTime.UtcNow;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void Ban(string reason, TimeSpan duration)
-    {
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new ArgumentNullException(nameof(reason), "Yasaklama nedeni boş olamaz.");
-
-        IsBanned = true;
-        BanReason = reason;
-        BanExpiryDate = DateTime.UtcNow.Add(duration);
-        IsOnline = false;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void Unban()
-    {
-        IsBanned = false;
-        BanReason = null;
-        BanExpiryDate = null;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    // Arkadaşlık yönetimi
-    public void AddFriend(Player friend, bool isMutual = false)
-    {
-        if (friend == null)
-            throw new ArgumentNullException(nameof(friend));
-
-        if (friend.Id == Id)
-            throw new InvalidOperationException("Oyuncu kendisiyle arkadaş olamaz.");
-
-        if (Friends.Any(f => f.FriendId == friend.Id))
-            return; // Zaten arkadaş
-
-        var friendship = new PlayerFriend
+        #region Profil Yönetimi
+        
+        public void UpdateUsername(string newUsername)
         {
-            PlayerId = Id,
-            Player = this,
-            FriendId = friend.Id,
-            Friend = friend,
-            CreatedAt = DateTime.UtcNow,
-            Status = isMutual ? FriendshipStatus.Accepted : FriendshipStatus.Pending
-        };
-
-        Friends.Add(friendship);
-
-        // Karşılıklı arkadaşlık ise
-        if (isMutual)
-        {
-            var reverseFriendship = new PlayerFriend
-            {
-                PlayerId = friend.Id,
-                Player = friend,
-                FriendId = Id,
-                Friend = this,
-                CreatedAt = DateTime.UtcNow,
-                Status = FriendshipStatus.Accepted
-            };
-
-            friend.Friends.Add(reverseFriendship);
-        }
-
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void RemoveFriend(Guid friendId)
-    {
-        var friendship = Friends.FirstOrDefault(f => f.FriendId == friendId);
-        if (friendship != null)
-        {
-            Friends.Remove(friendship);
+            if (!IsValidUsername(newUsername))
+                throw new ArgumentException("Geçersiz kullanıcı adı.", nameof(newUsername));
+            Username = newUsername;
             UpdatedAt = DateTime.UtcNow;
         }
-    }
 
-    public void AcceptFriendRequest(Guid friendId)
-    {
-        var friendship = Friends.FirstOrDefault(f => f.FriendId == friendId && f.Status == FriendshipStatus.Pending);
-        if (friendship == null) return;
-        friendship.Status = FriendshipStatus.Accepted;
-        friendship.AcceptedAt = DateTime.UtcNow;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    // Mesajlaşma
-    public PlayerMessage SendMessage(Player recipient, string content)
-    {
-        if (recipient == null)
-            throw new ArgumentNullException(nameof(recipient));
-
-        if (string.IsNullOrWhiteSpace(content))
-            throw new ArgumentNullException(nameof(content), "Mesaj içeriği boş olamaz.");
-
-        if (IsBanned)
-            throw new InvalidOperationException("Yasaklı oyuncular mesaj gönderemez.");
-
-        var message = new PlayerMessage
+        public void UpdateAvatar(string? avatarUrl)
         {
-            SenderId = Id,
-            Sender = this,
-            RecipientId = recipient.Id,
-            Recipient = recipient,
-            Content = content,
-            SentAt = DateTime.UtcNow
-        };
+            AvatarUrl = avatarUrl;
+            UpdatedAt = DateTime.UtcNow;
+        }
 
-        SentMessages.Add(message);
-        recipient.ReceivedMessages.Add(message);
-
-        UpdatedAt = DateTime.UtcNow;
-        return message;
-    }
-
-    // Başarı yönetimi
-    public void UnlockAchievement(Achievement achievement)
-    {
-        if (achievement == null)
-            throw new ArgumentNullException(nameof(achievement));
-
-        if (Achievements.Any(a => a.AchievementKey == achievement.Id))
-            return; // Zaten açılmış
-
-        var playerAchievement = new PlayerAchievement
+        public void UpdateStatusMessage(string? statusMessage)
         {
-            PlayerId = Id,
-            AchievementKey = achievement.Id,
-            Achievement = achievement,
-            UnlockedAt = DateTime.UtcNow
-        };
+            if (statusMessage?.Length > 100)
+                throw new ArgumentException("Durum mesajı 100 karakteri aşamaz.", nameof(statusMessage));
+            StatusMessage = statusMessage;
+            UpdatedAt = DateTime.UtcNow;
+        }
 
-        Achievements.Add(playerAchievement);
+        public void SetOnlineStatus(bool isOnline)
+        {
+            IsOnline = isOnline;
+            LastActivity = DateTime.UtcNow;
+            UpdatedAt = DateTime.UtcNow;
+        }
 
-        // Başarı ödülleri
-        if (achievement.ExperienceReward > 0)
-            AddExperience(achievement.ExperienceReward);
+        #endregion
 
-        if (achievement.PearlsReward > 0)
-            AddPearls(achievement.PearlsReward);
+        #region Para Yönetimi
 
-        if (achievement.ArtifactsReward > 0)
-            AddArtifacts(achievement.ArtifactsReward);
+        public void AddPearls(int amount)
+        {
+            if (amount <= 0) throw new ArgumentException("Miktar pozitif olmalı.", nameof(amount));
+            Pearls += amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
 
-        UpdatedAt = DateTime.UtcNow;
+        public bool TrySpendPearls(int amount)
+        {
+            if (amount <= 0 || Pearls < amount) return false;
+            Pearls -= amount;
+            UpdatedAt = DateTime.UtcNow;
+            return true;
+        }
+        
+        public void AddArtifacts(int amount)
+        {
+            if (amount <= 0) throw new ArgumentException("Miktar pozitif olmalı.", nameof(amount));
+            Artifacts += amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public bool TrySpendArtifacts(int amount)
+        {
+            if (amount <= 0 || Artifacts < amount) return false;
+            Artifacts -= amount;
+            UpdatedAt = DateTime.UtcNow;
+            return true;
+        }
+
+        #endregion
+
+        #region Gemi Yönetimi
+
+        /// <summary>
+        /// Oyuncuya yeni bir gemi ekler.
+        /// </summary>
+        /// <param name="name">Geminin adı.</param>
+        /// <param name="type">Geminin tipi (örn: "Sloop", "Galleon"). Bu tip, geminin başlangıç statlarını belirler.</param>
+        /// <returns>Oluşturulan yeni Ship nesnesi.</returns>
+        public Ship AddShip(string name, string type)
+        {
+            if (Ships.Count >= MaxShipsAllowed)
+                throw new InvalidOperationException($"En fazla {MaxShipsAllowed} gemiye sahip olunabilir.");
+
+            var newShip = new Ship(name, type, this.Id);
+            Ships.Add(newShip);
+
+            // Eğer bu oyuncunun ilk gemisi ise, otomatik olarak aktif gemi yap.
+            if (ActiveShipId == null)
+            {
+                SetActiveShip(newShip.Id);
+            }
+            
+            UpdatedAt = DateTime.UtcNow;
+            return newShip;
+        }
+
+        /// <summary>
+        /// Oyuncunun filosundan bir gemiyi kaldırır.
+        /// </summary>
+        public void RemoveShip(Guid shipId)
+        {
+            var shipToRemove = Ships.FirstOrDefault(s => s.Id == shipId);
+            if (shipToRemove == null)
+                throw new InvalidOperationException("Oyuncu bu gemiye sahip değil.");
+
+            // Eğer silinen gemi aktif gemi ise, aktif gemi seçimini kaldır.
+            if (ActiveShipId == shipId)
+            {
+                ActiveShipId = null;
+                ActiveShip = null;
+            }
+
+            Ships.Remove(shipToRemove);
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Belirtilen gemiyi oyuncunun aktif gemisi olarak ayarlar.
+        /// </summary>
+        public void SetActiveShip(Guid shipId)
+        {
+            var shipToActivate = Ships.FirstOrDefault(s => s.Id == shipId);
+            if (shipToActivate == null)
+                throw new InvalidOperationException("Oyuncu bu gemiye sahip değil veya gemi ID'si geçersiz.");
+
+            // Önce mevcut aktif olan geminin IsActive bayrağını false yap (varsa).
+            if (ActiveShipId.HasValue)
+            {
+                var currentActiveShip = Ships.FirstOrDefault(s => s.Id == ActiveShipId.Value);
+                currentActiveShip?.Deactivate();
+            }
+            
+            // Yeni gemiyi aktif et.
+            shipToActivate.Activate();
+            ActiveShipId = shipToActivate.Id;
+            ActiveShip = shipToActivate;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        #endregion
+
+        private static bool IsValidUsername(string username)
+        {
+            if (string.IsNullOrWhiteSpace(username) || username.Length < 5 || username.Length > 30) return false;
+            return MyRegex().IsMatch(username);
+        }
+
+        [GeneratedRegex(@"^[a-zA-Z0-9_-]+$")]
+        private static partial Regex MyRegex();
     }
-
-    private static bool IsValidUsername(string username)
-    {
-        if (string.IsNullOrWhiteSpace(username) || username.Length < 5 || username.Length > 50)
-            return false;
-
-        // Sadece harf, rakam, alt çizgi ve tire içerebilir
-        return Regex.IsMatch(username, @"^[a-zA-Z0-9_-]+$");
-    }
-}
-
-public class MaxShipsAttribute : ValidationAttribute
-{
-    private readonly int _maxShips;
-
-    public MaxShipsAttribute(int maxShips)
-    {
-        _maxShips = maxShips;
-        ErrorMessage = $"Bir oyuncu en fazla {maxShips} gemiye sahip olabilir.";
-    }
-
-    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
-    {
-        if (value is ICollection<Ship> ships && ships.Count > _maxShips) return new ValidationResult(ErrorMessage);
-
-        return ValidationResult.Success;
-    }
+    
+    // MaxShips attribute'u burada veya ayrı bir dosyada olabilir.
 }

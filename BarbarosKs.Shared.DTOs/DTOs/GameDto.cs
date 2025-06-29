@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace BarbarosKs.core.DTOs
+namespace BarbarosKs.Shared.DTOs.DTOs
 {
 // Sunucu ile birebir aynı enum
     public enum MessageType

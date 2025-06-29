@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace BarbarosKs.core.DTOs
+namespace BarbarosKs.Shared.DTOs.DTOs
 {
     public class CrewMemberDto
     {

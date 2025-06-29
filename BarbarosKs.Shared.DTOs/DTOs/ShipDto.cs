@@ -1,98 +1,70 @@
+// --- Dosya: ShipDtos.cs ---
+
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
-namespace BarbarosKs.core.DTOs
+namespace BarbarosKs.Shared.DTOs.DTOs
 {
-    public class ShipDetailDto : ShipSummaryDto
-    {
-        public int CurrentHullDurability { get; set; }
-        public int BaseHullDurability { get; set; }
-        public int Attack { get; set; }
-        public int Defense { get; set; }
-        public int Speed { get; set; }
-        public int Capacity { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public DateTime? LastBattleAt { get; set; }
-        public Guid PlayerId { get; set; }
-        public List<ItemDto> Items { get; set; } = new List<ItemDto>();
-        public List<CrewMemberDto> Crew { get; set; } = new List<CrewMemberDto>();
-    }
-
-
-    public class ShipDto
-    {
-        public Guid Id { get; set; }
-        public string Name { get; set; }
-        public bool IsActive { get; set; }
-
-        // Seviye bilgileri
-        public int Level { get; set; }
-        public int Experience { get; set; }
-        public int RequiredExperienceForNextLevel { get; set; }
-        public int ExperiencePercentage { get; set; }
-
-        // Durum bilgileri
-        public string CurrentPosition { get; set; }
-        public string? Destination { get; set; }
-        public DateTime? EstimatedArrival { get; set; }
-        public bool IsInCombat { get; set; }
-        public bool IsDocked { get; set; }
-        public bool IsSinking { get; set; }
-        public bool IsRepairing { get; set; }
-        public float RepairProgress { get; set; }
-
-        // Para ve kaynaklar
-        public int Gold { get; set; }
-        public int CurrentSupplies { get; set; }
-        public int MaxSupplies { get; set; }
-        public int SuppliesPercentage { get; set; }
-
-        // Mürettebat
-        public int CurrentCrewCount { get; set; }
-        public int CrewCapacity { get; set; }
-        public int CrewMorale { get; set; }
-
-        // Kargo
-        public int CurrentCargoLoad { get; set; }
-        public int MaxCargoCapacity { get; set; }
-        public int CargoPercentage { get; set; }
-
-        // İstatistikler
-        public Dictionary<string, float> BaseStats { get; set; } = new Dictionary<string, float>();
-        public Dictionary<string, float> CurrentStats { get; set; } = new Dictionary<string, float>();
-        public int HullPercentage { get; set; }
-
-        // Savaş istatistikleri
-        public int TotalVictories { get; set; }
-        public int TotalDefeats { get; set; }
-        public int ShipsDestroyed { get; set; }
-
-        // Özelleştirme
-        public string? FlagImageUrl { get; set; }
-        public string? HullPaintColor { get; set; }
-
-        // Ekipman özetleri
-        public Dictionary<string, EquipmentSummaryDto> Equipment { get; set; } =
-            new Dictionary<string, EquipmentSummaryDto>();
-
-        // Envanter özeti
-        public int TotalInventoryItems { get; set; }
-        public List<InventorySummaryDto> ValuableInventoryItems { get; set; } = new List<InventorySummaryDto>();
-
-        // Günlük
-        public List<ShipLogDto> RecentLogs { get; set; } = new List<ShipLogDto>();
-    }
-
+    /// <summary>
+    /// Bir geminin, liste görünümlerinde (örn: Gemi Seçim Ekranı) gösterilecek
+    /// özet bilgilerini içerir.
+    /// </summary>
     public class ShipSummaryDto
     {
         public Guid Id { get; set; }
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty; // "Sloop", "Galleon" gibi
         public int Level { get; set; }
+        public int CurrentHull { get; set; }
+        public int MaxHull { get; set; }
         public bool IsActive { get; set; }
-        public string CurrentPosition { get; set; }
-        public bool IsInCombat { get; set; }
-        public int HullPercentage { get; set; }
-        public float CurrentFirepower { get; set; }
+    }
+
+    /// <summary>
+    /// Bir geminin tüm detaylarını (istatistikler, envanter, mürettebat vb.) içeren zengin DTO.
+    /// Liman veya Hangar gibi detaylı bir görünümde kullanılır.
+    /// </summary>
+    public class ShipDetailDto : ShipSummaryDto // Özet DTO'dan kalıtım alarak kod tekrarını önler
+    {
+        // İlerleme
+        public int Experience { get; set; }
+        public int RequiredExperienceForNextLevel { get; set; }
+
+        // Kaynaklar
         public int Gold { get; set; }
+        public int CurrentCrewCount { get; set; }
+        public int CrewCapacity { get; set; }
+        public int CurrentHoldWeight { get; set; }
+        public int MaxHoldWeight { get; set; }
+        
+        // Savaş İstatistikleri
+        public int Victories { get; set; }
+        public int Defeats { get; set; }
+
+        // İlişkili Veriler
+        public List<InventoryItemDto> Hold { get; set; } = new List<InventoryItemDto>();
+        public List<EquipmentSlotDto> Equipment { get; set; } = new List<EquipmentSlotDto>();
+    }
+    
+    /// <summary>
+    /// Gerçek zamanlı oyun sunucusunda, bir geminin diğer oyuncular tarafından
+    /// görülmesi için gereken minimum veriyi içerir.
+    /// </summary>
+    public class InGameShipDto
+    {
+        public Guid Id { get; set; }
+        public Guid PlayerId { get; set; }
+        public string ShipName { get; set; } = string.Empty;
+        public string PlayerUsername { get; set; } = string.Empty;
+        
+        public int CurrentHull { get; set; }
+        public int MaxHull { get; set; }
+
+        public Vector3 Position { get; set; }
+        public Quaternion Rotation { get; set; }
+        
+        public bool IsInCombat { get; set; }
+        // ... bayrak, renk gibi görsel veriler ...
     }
 }

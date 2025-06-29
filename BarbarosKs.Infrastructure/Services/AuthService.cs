@@ -1,59 +1,21 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
+using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.DTOs;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging; // Logging için eklendi
+using Microsoft.Extensions.Logging;
+using Player = BarbarosKs.Domain.Entities.Player;
 
 namespace BarbarosKs.Infrastructure.Services
 {
     // Bağımlılıkları (dependency) constructor'a eklemek en iyi yöntemdir.
-    public class AuthService(GameDbContext context, ILogger<AuthService> logger) : IAuthService
+    public class AuthService(
+        GameDbContext context,
+        IPlayerService playerService,
+        ITokenService tokenService,
+        ILogger<AuthService> logger) : IAuthService
     {
-        public async Task<Account?> RegisterAsync(string email, string password, string username)
-        {
-            logger.LogInformation("RegisterAsync çağrıldı: Email={Email}, Username={Username}", email, username);
-
-            // Gerekli kontroller
-            if (await context.Accounts.AnyAsync(x => x.Email == email))
-            {
-                throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
-            }
-            if (await context.Players.AnyAsync(p => p.Username == username))
-            {
-                throw new InvalidOperationException("Bu kullanıcı adı zaten kullanılıyor.");
-            }
-
-            // 1. Şifreyi hash'le
-            var passwordHash = HashPassword(password);
-
-            // 2. Yeni Account nesnesini oluştur
-            var newAccount = new Account(email, passwordHash);
-
-            // 3. Yeni Player nesnesini oluştur (henüz gemisi yok)
-            var newPlayer = new Player(username, newAccount.Id, newAccount);
-
-            // 4. Account ve Player arasındaki ilişkiyi kur
-            newAccount.SetPlayer(newPlayer);
-    
-            // --- DÖNGÜYE NEDEN OLAN GEMİ OLUŞTURMA KODU KALDIRILDI ---
-            // newPlayer.AddShip(...); // BU SATIR SİLİNDİ
-
-            // 5. Sadece ana entity olan Account'u context'e ekle. EF Core ilişkili Player'ı da ekleyecektir.
-            await context.Accounts.AddAsync(newAccount);
-    
-            // 6. Değişiklikleri tek bir transaction olarak kaydet.
-            // Artık döngüsel bağımlılık olmadığı için bu işlem başarılı olacaktır.
-            await context.SaveChangesAsync();
-
-            logger.LogInformation("Yeni hesap ve oyuncu karakteri (gemisiz) başarıyla oluşturuldu: UserId={UserId}", newAccount.Id);
-    
-            // Kayıt sonrası Login'deki gibi tam veri döndürmek için, ilişkileri dolu olan hesabı tekrar çekiyoruz.
-            // Bu sorgu artık hata vermeyecektir ve Player'ın Ships listesi boş gelecektir.
-            return await context.Accounts
-                .Include(a => a.Player)
-                .ThenInclude(p => p.Ships)
-                .FirstOrDefaultAsync(a => a.Id == newAccount.Id);
-        }
         /// <summary>
         /// LoginAsync metodu, DbUpdateConcurrencyException hatasını önlemek için
         /// entity state'lerini açıkça yönetir.
@@ -117,6 +79,80 @@ namespace BarbarosKs.Infrastructure.Services
                 return null;
 
             return await context.Accounts.FirstOrDefaultAsync(x => x.Email == email);
+        }
+
+        /// <summary>
+        /// Sadece Account ve Player oluşturur. Token oluşturmaz.
+        /// </summary>
+        public async Task<AccountDto?> RegisterAsync(RegisterRequestDto request)
+        {
+            logger.LogInformation("RegisterAsync çağrıldı: Email={Email}, Username={Username}", request.Email,
+                request.Username);
+
+            if (await context.Accounts.AnyAsync(x => x.Email == request.Email))
+                throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
+
+            if (await context.Players.AnyAsync(p => p.Username == request.Username))
+                throw new InvalidOperationException("Bu kullanıcı adı zaten kullanılıyor.");
+
+            var passwordHash = HashPassword(request.Password);
+            var newAccount = new Account(request.Email, passwordHash);
+            var newPlayer = new Player(request.Username, newAccount.Id);
+            newAccount.SetPlayer(newPlayer);
+
+            await context.Accounts.AddAsync(newAccount);
+            await context.SaveChangesAsync();
+
+            logger.LogInformation("Yeni hesap ve oyuncu karakteri (gemisiz) başarıyla oluşturuldu: UserId={UserId}",
+                newAccount.Id);
+
+            return new AccountDto // Sadece temel bilgiyi dönüyoruz
+            {
+                Id = newAccount.Id,
+                Email = newAccount.Email,
+                CreatedAt = newAccount.CreatedAt
+            };
+        }
+
+        /// <summary>
+        /// Kimlik doğrular, tüm veriyi çeker ve token ile birlikte paketler.
+        /// </summary>
+        public async Task<AuthResponseDto?> LoginAsync(LoginRequestDto request)
+        {
+            var accountEntity = await context.Accounts
+                .FirstOrDefaultAsync(x => x.Email == request.Email);
+
+            if (accountEntity == null || !VerifyPassword(request.Password, accountEntity.PasswordHash))
+            {
+                logger.LogWarning("Başarısız giriş denemesi: {Email}", request.Email);
+                return null; // Controller bunu yakalayıp "hatalı şifre" mesajı dönecek
+            }
+
+            // Giriş başarılı, şimdi PlayerService'i kullanarak tüm veriyi çekelim.
+            var characterData = await playerService.GetCharacterSelectionDataAsync(accountEntity.Id);
+
+            // Token'ları oluşturalım.
+            var token = tokenService.GenerateJwtToken(accountEntity);
+            var refreshToken = tokenService.GenerateRefreshToken();
+
+            accountEntity.UpdateLastLoginDate();
+            await context.SaveChangesAsync();
+
+            logger.LogInformation("Kullanıcı girişi başarılı ve tüm veriler çekildi: {UserId}", accountEntity.Id);
+
+            return new AuthResponseDto
+            {
+                Success = true,
+                Message = "Giriş başarılı.",
+                Token = token,
+                RefreshToken = refreshToken,
+                CharacterData = characterData // Gemi seçimi için gereken tüm veri burada
+            };
+        }
+
+        public Task<AuthResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request)
+        {
+            throw new NotImplementedException();
         }
     }
 }

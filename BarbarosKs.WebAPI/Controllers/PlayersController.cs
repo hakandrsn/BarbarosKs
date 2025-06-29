@@ -1,7 +1,8 @@
 using BarbarosKs.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using BarbarosKs.core.DTOs;
+using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.DTOs;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -12,7 +13,7 @@ namespace BarbarosKs.WebAPI.Controllers
         : ControllerBase
     {
         /// <summary>
-        /// Giriş yapmış olan kullanıcının karakter profilini ve tüm gemilerini getirir.
+        /// Giriş yapmış olan kullanıcının kendi karakter profilini ve tüm gemilerinin özetini getirir.
         /// Gemi seçim ekranı için kullanılır.
         /// </summary>
         [HttpGet("me")] // Route: GET /api/Players/me
@@ -20,18 +21,16 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                // Token'dan gelen kullanıcı ID'sini alıyoruz. "uid" claim'i ITokenService'de eklenmeli.
-                var accountIdClaim = User.FindFirst("uid")?.Value;
-                if (!Guid.TryParse(accountIdClaim, out var accountId))
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null)
                 {
                     return Unauthorized(new { Message = "Geçersiz veya eksik token." });
                 }
 
-                var characterData = await playerService.GetCharacterSelectionDataAsync(accountId);
+                var characterData = await playerService.GetCharacterSelectionDataAsync(accountId.Value);
 
                 if (characterData == null)
                 {
-                    // Bu, geçerli bir kullanıcı ama henüz bir oyuncu karakteri oluşturmamış demek olabilir.
                     return NotFound(new { Message = "Bu hesaba ait bir oyuncu karakteri bulunamadı." });
                 }
 
@@ -39,9 +38,47 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Kullanıcının karakter verileri alınırken bir hata oluştu.");
+                logger.LogError(ex, "Kullanıcının karakter verileri alınırken bir hata oluştu. UserId: {UserId}", GetAccountIdFromToken());
                 return StatusCode(500, new { Message = "Sunucu tarafında bir hata oluştu." });
             }
+        }
+        
+        /// <summary>
+        /// Oyuncunun oyuna gireceği gemiyi seçer ve aktif olarak işaretler.
+        /// </summary>
+        /// <param name="shipId">Aktif olarak ayarlanacak geminin ID'si.</param>
+        [HttpPost("ships/{shipId:guid}/set-active")] // Route: POST /api/Players/ships/{guid}/set-active
+        public async Task<IActionResult> SetActiveShip(Guid shipId)
+        {
+            try
+            {
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null) return Unauthorized();
+
+                var success = await playerService.SetActiveShipAsync(accountId.Value, shipId);
+
+                if (!success)
+                {
+                    // Servis, gemi bulunamadığı veya oyuncuya ait olmadığı için false dönebilir.
+                    return BadRequest(new { Message = "Gemi aktif olarak ayarlanamadı. Gemi bulunamadı veya size ait değil." });
+                }
+                
+                return Ok(new { Message = "Aktif gemi başarıyla seçildi." });
+            }
+            catch(Exception ex)
+            {
+                logger.LogError(ex, "Aktif gemi ayarlanırken hata oluştu. UserId: {UserId}, ShipId: {ShipId}", GetAccountIdFromToken(), shipId);
+                return StatusCode(500, new { Message = "Sunucu tarafında bir hata oluştu." });
+            }
+        }
+
+        /// <summary>
+        /// Token içindeki 'uid' claim'ini okuyarak kullanıcının hesap ID'sini döndürür.
+        /// </summary>
+        private Guid? GetAccountIdFromToken()
+        {
+            var accountIdClaim = User.FindFirst("uid")?.Value;
+            return Guid.TryParse(accountIdClaim, out var accountId) ? accountId : null;
         }
     }
 }

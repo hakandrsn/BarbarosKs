@@ -10,9 +10,9 @@ public class ShipCrew
 
     [Required] public Guid ShipId { get; set; }
 
-    [ForeignKey(nameof(ShipId))] public Ship Ship { get; set; }
+    [ForeignKey(nameof(ShipId))] public Ship? Ship { get; set; }
 
-    [Required] [MaxLength(100)] public string Name { get; set; }
+    [Required] [MaxLength(100)] public string? Name { get; set; }
 
     [Required] public CrewRole Role { get; set; }
 
@@ -21,7 +21,7 @@ public class ShipCrew
 
     // Mürettebat bonus değerleri (JSON olarak saklanabilir)
     // Örnek: {"Firepower": 5, "Speed": 2}
-    public string BonusValuesJson { get; set; }
+    public string? PropertiesJson { get; private set; }
 
     public DateTime HiredAt { get; set; } = DateTime.UtcNow;
     public int Salary { get; set; } // Ödenen maaş

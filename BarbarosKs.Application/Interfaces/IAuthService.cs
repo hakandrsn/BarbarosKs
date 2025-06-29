@@ -1,52 +1,41 @@
 using BarbarosKs.Domain.Entities;
+using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.DTOs;
 
-namespace BarbarosKs.Application.Interfaces;
-
-public interface IAuthService
+namespace BarbarosKs.Application.Interfaces
 {
     /// <summary>
-    ///     Kullanıcı kaydı yapar
+    /// Kimlik doğrulama ve hesap yönetimi ile ilgili tüm operasyonları tanımlar.
     /// </summary>
-    /// <param name="email">Kullanıcı e-posta adresi</param>
-    /// <param name="password">Şifre</param>
-    /// <param name="username"></param>
-    /// <returns>Oluşturulan kullanıcı hesabı</returns>
-    Task<Account?> RegisterAsync(string email, string password, string username);
+    public interface IAuthService
+    {
+        /// <summary>
+        /// Yeni bir kullanıcı hesabı ve ona bağlı bir oyuncu karakteri oluşturur.
+        /// Bu işlem atomik bir transaction olarak gerçekleştirilmelidir.
+        /// Başarılı kayıt sonrası token DÖNDÜRMEZ, kullanıcının ayrıca login olması gerekir.
+        /// </summary>
+        /// <param name="request">Kullanıcı adı, e-posta ve şifre içeren kayıt isteği DTO'su.</param>
+        /// <returns>Oluşturulan hesabın temel bilgilerini içeren AccountDto.</returns>
+        /// <summary>
+        /// Yeni bir kullanıcı hesabı ve ona bağlı bir oyuncu karakteri oluşturur.
+        /// Başarılı kayıt sonrası token DÖNDÜRMEZ. Sadece oluşturulan hesabın temel bilgilerini döner.
+        /// </summary>
+        /// <param name="request">Kullanıcı adı, e-posta ve şifre içeren kayıt isteği DTO'su.</param>
+        /// <returns>Oluşturulan hesabın temel bilgilerini içeren AccountDto veya hata durumunda null.</returns>
+        Task<AccountDto?> RegisterAsync(RegisterRequestDto request);
 
-    /// <summary>
-    ///     Kullanıcı girişi yapar
-    /// </summary>
-    /// <param name="email">Kullanıcı e-posta adresi</param>
-    /// <param name="password">Şifre</param>
-    /// <returns>Kullanıcı hesabı veya null (başarısız durumda)</returns>
-    Task<Account?> LoginAsync(string email, string password);
+        /// <summary>
+        /// Kullanıcının e-posta ve şifresini doğrular ve başarılı olursa, token ve karakter seçim verilerini döndürür.
+        /// </summary>
+        /// <param name="request">E-posta ve şifre içeren giriş isteği DTO'su.</param>
+        /// <returns>Token ve CharacterSelectionDto içeren tam bir kimlik doğrulama yanıtı veya hata durumunda null.</returns>
+        Task<AuthResponseDto?> LoginAsync(LoginRequestDto request);
 
-    /// <summary>
-    ///     Şifreyi güvenli bir şekilde hashleme işlemi yapar
-    /// </summary>
-    /// <param name="password">Ham şifre</param>
-    /// <returns>Hash'lenmiş şifre</returns>
-    string HashPassword(string password);
-
-    /// <summary>
-    ///     Şifre doğrulama işlemi yapar
-    /// </summary>
-    /// <param name="password">Kullanıcının girdiği şifre</param>
-    /// <param name="hashedPassword">Veritabanındaki hash'lenmiş şifre</param>
-    /// <returns>Şifrenin doğru olup olmadığı</returns>
-    bool VerifyPassword(string password, string hashedPassword);
-
-    /// <summary>
-    ///     Kullanıcı ID'sine göre hesap bilgilerini getirir
-    /// </summary>
-    /// <param name="userId">Kullanıcı ID'si</param>
-    /// <returns>Kullanıcı hesabı veya null</returns>
-    Task<Account?> GetAccountByIdAsync(Guid userId);
-
-    /// <summary>
-    ///     Kullanıcı e-posta adresine göre hesap bilgilerini getirir
-    /// </summary>
-    /// <param name="email">E-posta adresi</param>
-    /// <returns>Kullanıcı hesabı veya null</returns>
-    Task<Account?> GetAccountByEmailAsync(string? email);
+        /// <summary>
+        /// Süresi dolmuş bir access token'ı, geçerli bir refresh token kullanarak yeniler.
+        /// </summary>
+        /// <param name="request">Eski token ve refresh token içeren DTO.</param>
+        /// <returns>Yeni token'ları içeren bir kimlik doğrulama yanıtı.</returns>
+        Task<AuthResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request);
+    }
 }

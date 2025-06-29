@@ -1,10 +1,12 @@
 namespace BarbarosKs.core.Enums;
 
-public enum ItemCategory
+public enum ItemType
 {
     Equipment, // Giyilebilir ekipman (top, yelken vb.)
     Consumable, // Tüketilebilir (tamir kiti, güçlendirme)
     Cannonball, // Gülle türleri
     Currency, // Para birimi (bu enumda olmayabilir ama bir kategori)
-    Asset // Kozmetik (gemi görünümü, yelken rengi)
+    Asset, // Kozmetik (gemi görünümü, yelken rengi)
+    Generic, // Genel Eşya (Odun, Kumaş vb.)
+    Quest // Görev Eşyası
 }
