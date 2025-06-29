@@ -1,143 +1,47 @@
 using BarbarosKs.Application.Interfaces;
-using BarbarosKs.core.DTOs;
-using BarbarosKs.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using BarbarosKs.core.DTOs;
 
-namespace BarbarosKs.WebAPI.Controllers;
-
-[ApiController]
-[Route("api/[controller]")]
-[Authorize] // Tüm metodlar için yetkilendirme gerektirir
-public class PlayersController : ControllerBase
+namespace BarbarosKs.WebAPI.Controllers
 {
-    private readonly IAuthService _authService;
-    private readonly GameDbContext _context;
-    private readonly ILogger<PlayersController> _logger;
-    private readonly ITokenService _tokenService;
-
-    public PlayersController(
-        GameDbContext context,
-        IAuthService authService,
-        ITokenService tokenService,
-        ILogger<PlayersController> logger)
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize] // Bu Controller'daki tüm metotlar için geçerli bir token gerekir.
+    public class PlayersController(IPlayerService playerService, ILogger<PlayersController> logger)
+        : ControllerBase
     {
-        _context = context;
-        _authService = authService;
-        _tokenService = tokenService;
-        _logger = logger;
-    }
-
-    [HttpGet("{id}")]
-    public async Task<ActionResult<AccountDto>> GetPlayerById(Guid id)
-    {
-        // Kullanıcının kendi bilgilerini mi yoksa başka bir kullanıcının bilgilerini mi istediğini kontrol et
-        var currentUserId = User.FindFirst("uid")?.Value;
-        if (string.IsNullOrEmpty(currentUserId)) return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
-
-        // Oyuncuyu bul
-        var player = await _context.Accounts.FindAsync(id);
-        if (player == null) return NotFound(new { message = "Oyuncu bulunamadı." });
-
-        // Entity'i DTO'ya map'le
-        var playerDto = new AccountDto
+        /// <summary>
+        /// Giriş yapmış olan kullanıcının karakter profilini ve tüm gemilerini getirir.
+        /// Gemi seçim ekranı için kullanılır.
+        /// </summary>
+        [HttpGet("me")] // Route: GET /api/Players/me
+        public async Task<ActionResult<CharacterSelectionDto>> GetMyCharacter()
         {
-            Id = player.Id,
-            Email = player.Email,
-            CreatedAt = player.CreatedAt,
-            LastLoginDate = player.LastLoginDate
-        };
-
-        return Ok(playerDto);
-    }
-
-    [HttpGet("ships")]
-    public async Task<IActionResult> GetPlayerShips()
-    {
-        try
-        {
-            // Mevcut kullanıcının ID'sini al
-            var currentUserId = User.FindFirst("uid")?.Value;
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
-
-            // Kullanıcının gemilerini getir
-            var playerShips = await _context.Ships
-                .Where(s => s.PlayerId == Guid.Parse(currentUserId))
-                .ToListAsync();
-
-            // Gemileri DTO'ya dönüştür
-            var shipDtos = playerShips.Select(s => new ShipSummaryDto
+            try
             {
-                Id = s.Id,
-                Name = s.Name,
-                Level = s.Level,
-                IsActive = s.IsActive,
-                CurrentPosition = s.CurrentPosition,
-                IsInCombat = s.IsInCombat,
-                HullPercentage = s.CurrentHullDurability / s.BaseHullDurability * 100,
-                Gold = s.Gold
-            }).ToList();
+                // Token'dan gelen kullanıcı ID'sini alıyoruz. "uid" claim'i ITokenService'de eklenmeli.
+                var accountIdClaim = User.FindFirst("uid")?.Value;
+                if (!Guid.TryParse(accountIdClaim, out var accountId))
+                {
+                    return Unauthorized(new { Message = "Geçersiz veya eksik token." });
+                }
 
-            return Ok(shipDtos);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Oyuncu gemileri alınırken hata oluştu.");
-            return StatusCode(500, new { message = "Oyuncu gemileri alınırken bir hata oluştu." });
-        }
-    }
+                var characterData = await playerService.GetCharacterSelectionDataAsync(accountId);
 
-    [HttpGet("profile")]
-    public async Task<IActionResult> GetPlayerProfile()
-    {
-        try
-        {
-            // Mevcut kullanıcının ID'sini al
-            var currentUserId = User.FindFirst("uid")?.Value;
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Kimlik doğrulama başarısız." });
+                if (characterData == null)
+                {
+                    // Bu, geçerli bir kullanıcı ama henüz bir oyuncu karakteri oluşturmamış demek olabilir.
+                    return NotFound(new { Message = "Bu hesaba ait bir oyuncu karakteri bulunamadı." });
+                }
 
-            // Kullanıcıyı getir
-            var player = await _context.Accounts.FindAsync(Guid.Parse(currentUserId));
-            if (player == null) return NotFound(new { message = "Oyuncu bulunamadı." });
-
-            // Kullanıcının aktif gemisini getir
-            var activeShip = await _context.Ships
-                .FirstOrDefaultAsync(s => s.PlayerId == Guid.Parse(currentUserId) && s.IsActive);
-
-            // Kullanıcı profilini DTO'ya dönüştür
-            var profileDto = new AccountDto
+                return Ok(characterData);
+            }
+            catch (Exception ex)
             {
-                Id = player.Id,
-                Email = player.Email,
-                CreatedAt = player.CreatedAt,
-                LastLoginDate = player.LastLoginDate
-            };
-
-            return Ok(new
-            {
-                Profile = profileDto,
-                ActiveShip = activeShip != null
-                    ? new ShipSummaryDto
-                    {
-                        Id = activeShip.Id,
-                        Name = activeShip.Name,
-                        Level = activeShip.Level,
-                        IsActive = activeShip.IsActive,
-                        CurrentPosition = activeShip.CurrentPosition,
-                        IsInCombat = activeShip.IsInCombat,
-                        HullPercentage = activeShip.CurrentHullDurability / activeShip.BaseHullDurability * 100,
-                        Gold = activeShip.Gold
-                    }
-                    : null
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Oyuncu profili alınırken hata oluştu.");
-            return StatusCode(500, new { message = "Oyuncu profili alınırken bir hata oluştu." });
+                logger.LogError(ex, "Kullanıcının karakter verileri alınırken bir hata oluştu.");
+                return StatusCode(500, new { Message = "Sunucu tarafında bir hata oluştu." });
+            }
         }
     }
 }

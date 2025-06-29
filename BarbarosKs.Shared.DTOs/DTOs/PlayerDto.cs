@@ -45,4 +45,12 @@ namespace BarbarosKs.core.DTOs
         public int FriendCount { get; set; }
         public int PendingFriendRequests { get; set; }
     }
+    /// <summary>
+    /// Karakter/Gemi seçim ekranı için gerekli olan tüm veriyi bir arada tutar.
+    /// </summary>
+    public class CharacterSelectionDto
+    {
+        public PlayerDto PlayerProfile { get; set; } = new PlayerDto();
+        public List<ShipSummaryDto> Ships { get; set; } = new List<ShipSummaryDto>();
+    }
 }

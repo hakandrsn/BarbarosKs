@@ -9,77 +9,81 @@ namespace BarbarosKs.Infrastructure.Services
     // Bağımlılıkları (dependency) constructor'a eklemek en iyi yöntemdir.
     public class AuthService(GameDbContext context, ILogger<AuthService> logger) : IAuthService
     {
-        public async Task<Account?> RegisterAsync(string email, string password)
+        public async Task<Account?> RegisterAsync(string email, string password, string username)
         {
-            logger.LogInformation("RegisterAsync çağrıldı: {Email}", email);
+            logger.LogInformation("RegisterAsync çağrıldı: Email={Email}, Username={Username}", email, username);
 
+            // Gerekli kontroller
             if (await context.Accounts.AnyAsync(x => x.Email == email))
             {
-                logger.LogWarning("Kayıt denemesi başarısız: E-posta zaten kullanılıyor - {Email}", email);
                 throw new InvalidOperationException("Bu e-posta adresi zaten kullanılıyor.");
             }
+            if (await context.Players.AnyAsync(p => p.Username == username))
+            {
+                throw new InvalidOperationException("Bu kullanıcı adı zaten kullanılıyor.");
+            }
 
+            // 1. Şifreyi hash'le
             var passwordHash = HashPassword(password);
-            var account = new Account(email, passwordHash);
 
-            await context.Accounts.AddAsync(account);
+            // 2. Yeni Account nesnesini oluştur
+            var newAccount = new Account(email, passwordHash);
+
+            // 3. Yeni Player nesnesini oluştur (henüz gemisi yok)
+            var newPlayer = new Player(username, newAccount.Id, newAccount);
+
+            // 4. Account ve Player arasındaki ilişkiyi kur
+            newAccount.SetPlayer(newPlayer);
+    
+            // --- DÖNGÜYE NEDEN OLAN GEMİ OLUŞTURMA KODU KALDIRILDI ---
+            // newPlayer.AddShip(...); // BU SATIR SİLİNDİ
+
+            // 5. Sadece ana entity olan Account'u context'e ekle. EF Core ilişkili Player'ı da ekleyecektir.
+            await context.Accounts.AddAsync(newAccount);
+    
+            // 6. Değişiklikleri tek bir transaction olarak kaydet.
+            // Artık döngüsel bağımlılık olmadığı için bu işlem başarılı olacaktır.
             await context.SaveChangesAsync();
 
-            logger.LogInformation("Yeni kullanıcı başarıyla kaydedildi: {UserId}", account.Id);
-            return account;
+            logger.LogInformation("Yeni hesap ve oyuncu karakteri (gemisiz) başarıyla oluşturuldu: UserId={UserId}", newAccount.Id);
+    
+            // Kayıt sonrası Login'deki gibi tam veri döndürmek için, ilişkileri dolu olan hesabı tekrar çekiyoruz.
+            // Bu sorgu artık hata vermeyecektir ve Player'ın Ships listesi boş gelecektir.
+            return await context.Accounts
+                .Include(a => a.Player)
+                .ThenInclude(p => p.Ships)
+                .FirstOrDefaultAsync(a => a.Id == newAccount.Id);
         }
-
         /// <summary>
         /// LoginAsync metodu, DbUpdateConcurrencyException hatasını önlemek için
         /// entity state'lerini açıkça yönetir.
         /// </summary>
         public async Task<Account?> LoginAsync(string email, string password)
         {
-            // 1. Kullanıcıyı e-posta adresine göre bul.
-            var account = await context.Accounts.FirstOrDefaultAsync(x => x.Email == email);
+            // --- YENİ VE EN ÖNEMLİ KISIM ---
+            // Kullanıcıyı çekerken, ona bağlı olan Player ve Player'a bağlı olan Ships verilerini de
+            // sorguya dahil etmesi için .Include() ve .ThenInclude() kullanıyoruz.
+            var account = await context.Accounts
+                .Include(a => a.Player)
+                .ThenInclude(p => p.Ships) // Player'ın gemilerini de getir
+                .FirstOrDefaultAsync(x => x.Email == email);
+            // ------------------------------------
 
-            // 2. Hesap bulunamadıysa veya şifre yanlışsa null dön.
-            if (account == null || !VerifyPassword(password, account.PasswordHash))
-            {
-                logger.LogWarning("Başarısız giriş denemesi: {Email}", email);
+            // Hesap bulunamadıysa null dön
+            if (account == null)
                 return null;
-            }
 
-            // 3. Başarılı giriş. Şimdi veritabanı kayıtlarını GÜVENLİ YÖNTEMLE güncelle.
-            // Önceki "account.RecordLogin" çağrısı yerine, işlemleri burada açıkça yapıyoruz.
-            
-            // a) Account nesnesinin özelliklerini güncelle
+            // Şifreyi doğrula
+            if (!VerifyPassword(password, account.PasswordHash))
+                return null;
+
+            // Son giriş tarihini güncelle
             account.UpdateLastLoginDate();
 
-            // b) Yeni bir AccountLoginHistory nesnesi oluştur
-            var loginHistory = new AccountLoginHistory
-            {
-                AccountId = account.Id,
-                LoginTime = DateTime.UtcNow,
-                IsSuccessful = true,
-                // TODO: Gerçek bir uygulamada bu bilgileri HttpContext'ten alın.
-                IpAddress = "127.0.0.1", 
-                UserAgent = "API Login"
-            };
+            // Not: LoginHistory ekleme mantığı burada kalabilir.
+            await context.SaveChangesAsync();
 
-            // c) Yeni oluşturulan history nesnesini veritabanına eklenecek olarak işaretle
-            await context.AccountLoginHistories.AddAsync(loginHistory);
-
-            // 4. Tüm bu değişiklikleri (1 güncelleme, 1 ekleme) tek bir işlemde kaydet.
-            try
-            {
-                await context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException ex)
-            {
-                // Bu hata artık gelmemeli, ama gelirse loglamak için burada tutuyoruz.
-                logger.LogError(ex, "Login sırasında beklenmedik DbUpdateConcurrencyException hatası oluştu.");
-                throw; // Hatayı yukarıya fırlat ki Controller yakalasın.
-            }
-
-            logger.LogInformation("Kullanıcı girişi başarılı ve loglandı: {UserId}", account.Id);
-
-            // 5. Güncellenmiş account nesnesini geri dön.
+            // Artık 'account' nesnesi, içinde Player ve Player.Ships verileri dolu bir şekilde geri dönecek.
             return account;
         }
 
@@ -111,7 +115,7 @@ namespace BarbarosKs.Infrastructure.Services
         {
             if (string.IsNullOrEmpty(email))
                 return null;
-                
+
             return await context.Accounts.FirstOrDefaultAsync(x => x.Email == email);
         }
     }

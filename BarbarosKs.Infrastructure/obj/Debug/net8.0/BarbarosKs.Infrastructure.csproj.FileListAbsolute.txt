@@ -53,3 +53,5 @@ C:\dev\Barbaros\src\BarbarosKs.Infrastructure\obj\Debug\net8.0\refint\BarbarosKs
 C:\dev\Barbaros\src\BarbarosKs.Infrastructure\obj\Debug\net8.0\BarbarosKs.Infrastructure.pdb
 C:\dev\Barbaros\src\BarbarosKs.Infrastructure\obj\Debug\net8.0\BarbarosKs.Infrastructure.genruntimeconfig.cache
 C:\dev\Barbaros\src\BarbarosKs.Infrastructure\obj\Debug\net8.0\ref\BarbarosKs.Infrastructure.dll
+C:\dev\Barbaros\src\BarbarosKs.Infrastructure\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.dll
+C:\dev\Barbaros\src\BarbarosKs.Infrastructure\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.pdb

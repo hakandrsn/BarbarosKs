@@ -9,8 +9,9 @@ public interface IAuthService
     /// </summary>
     /// <param name="email">Kullanıcı e-posta adresi</param>
     /// <param name="password">Şifre</param>
+    /// <param name="username"></param>
     /// <returns>Oluşturulan kullanıcı hesabı</returns>
-    Task<Account?> RegisterAsync(string email, string password);
+    Task<Account?> RegisterAsync(string email, string password, string username);
 
     /// <summary>
     ///     Kullanıcı girişi yapar

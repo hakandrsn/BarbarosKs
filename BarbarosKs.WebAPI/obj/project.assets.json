@@ -1234,7 +1234,8 @@
         "type": "project",
         "framework": ".NETCoreApp,Version=v8.0",
         "dependencies": {
-          "BarbarosKs.Domain": "1.0.0"
+          "BarbarosKs.Domain": "1.0.0",
+          "BarbarosKs.Shared.DTOs": "1.0.0"
         },
         "compile": {
           "bin/placeholder/BarbarosKs.Application.dll": {}

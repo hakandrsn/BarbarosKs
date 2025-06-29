@@ -11,6 +11,16 @@
         "runtime": {
           "bin/placeholder/BarbarosKs.Domain.dll": {}
         }
+      },
+      "BarbarosKs.Shared.DTOs/1.0.0": {
+        "type": "project",
+        "framework": ".NETStandard,Version=v2.1",
+        "compile": {
+          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+        }
       }
     }
   },
@@ -19,11 +29,17 @@
       "type": "project",
       "path": "../BarbarosKs.Domain/BarbarosKs.Domain.csproj",
       "msbuildProject": "../BarbarosKs.Domain/BarbarosKs.Domain.csproj"
+    },
+    "BarbarosKs.Shared.DTOs/1.0.0": {
+      "type": "project",
+      "path": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj",
+      "msbuildProject": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj"
     }
   },
   "projectFileDependencyGroups": {
     "net8.0": [
-      "BarbarosKs.Domain >= 1.0.0"
+      "BarbarosKs.Domain >= 1.0.0",
+      "BarbarosKs.Shared.DTOs >= 1.0.0"
     ]
   },
   "packageFolders": {
@@ -53,6 +69,9 @@
           "projectReferences": {
             "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
               "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
+            },
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj"
             }
           }
         }

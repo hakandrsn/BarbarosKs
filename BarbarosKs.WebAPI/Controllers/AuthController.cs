@@ -1,5 +1,6 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.core.DTOs;
+using BarbarosKs.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,7 +8,10 @@ namespace BarbarosKs.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController(IAuthService authService, ITokenService tokenService, ILogger<AuthController> logger)
+public class AuthController(
+    IAuthService authService,
+    ITokenService tokenService,
+    ILogger<AuthController> logger)
     : ControllerBase
 {
     [HttpGet("health")]
@@ -16,156 +20,132 @@ public class AuthController(IAuthService authService, ITokenService tokenService
         return Ok(new { status = "Healthy", version = "1.0.0" });
     }
 
-    [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequestDto request)
+[HttpPost("register")]
+public async Task<IActionResult> Register(RegisterRequestDto request)
+{
+    try
     {
-        try
+        if (request == null || string.IsNullOrWhiteSpace(request.Username))
         {
-            logger.LogInformation("Register isteği alındı: {Email}", request?.Email);
+            return BadRequest(new AuthResponseDto { Success = false, Message = "Kullanıcı adı boş olamaz." });
+        }
+        
+        if (request.Password != request.ConfirmPassword)
+        {
+            return BadRequest(new AuthResponseDto { Success = false, Message = "Şifreler eşleşmiyor." });
+        }
 
-            // Null kontrolü
-            if (request == null)
+        // Servise artık username'i de gönderiyoruz.
+        var userAccountEntity = await authService.RegisterAsync(request.Email, request.Password, request.Username);
+
+        if (userAccountEntity == null)
+        {
+            // Normalde RegisterAsync hata fırlatır ama yine de bir kontrol eklemek iyidir.
+            return StatusCode(500, new AuthResponseDto { Success = false, Message = "Kayıt sırasında bir hata oluştu." });
+        }
+
+        var token = tokenService.GenerateJwtToken(userAccountEntity);
+        var refreshToken = tokenService.GenerateRefreshToken();
+
+        // Login'deki gibi, kayıt olduktan sonra da tüm veriyi tek seferde yolluyoruz.
+        // Bu, oyuncunun kayıt olur olmaz gemi seçim ekranına geçmesini sağlar.
+        var responseDto = new AuthResponseDto
+        {
+            Success = true,
+            Message = "Kayıt başarılı.",
+            Token = token,
+            RefreshToken = refreshToken,
+            User = new AccountDto
             {
-                logger.LogWarning("Register request null geldi");
-                return BadRequest(new AuthResponseDto
+                Id = userAccountEntity.Id,
+                Email = userAccountEntity.Email,
+                CreatedAt = userAccountEntity.CreatedAt,
+                LastLoginDate = userAccountEntity.LastLoginDate,
+                Player = new PlayerDto // Player bilgisini de ekliyoruz
                 {
-                    Success = false,
-                    Message = "Geçersiz istek."
-                });
-            }
-
-            // Şifrelerin eşleşip eşleşmediğini kontrol et
-            if (request.Password != request.ConfirmPassword)
-            {
-                logger.LogWarning("Şifreler eşleşmiyor: {Email}", request.Email);
-                return BadRequest(new AuthResponseDto
-                {
-                    Success = false,
-                    Message = "Şifreler eşleşmiyor."
-                });
-            }
-
-            logger.LogInformation("AuthService.RegisterAsync çağrılıyor: {Email}", request.Email);
-
-            // Kullanıcıyı kaydet
-            var user = await authService.RegisterAsync(request.Email, request.Password);
-
-            logger.LogInformation("Kullanıcı kaydedildi: {UserId}", user?.Id);
-
-            // JWT token oluştur
-            var token = tokenService.GenerateJwtToken(user);
-            var refreshToken = tokenService.GenerateRefreshToken();
-
-            logger.LogInformation("Token oluşturuldu başarılı");
-
-            return Ok(new AuthResponseDto
-            {
-                Success = true,
-                Message = "Kayıt başarılı.",
-                Token = token,
-                RefreshToken = refreshToken,
-                Expiration = DateTime.UtcNow.AddDays(7),
-                User = new AccountDto
-                {
-                    Id = user!.Id,
-                    Email = user.Email,
-                    CreatedAt = user.CreatedAt,
-                    LastLoginDate = user.LastLoginDate
+                    Id = userAccountEntity.Player.Id,
+                    Username = userAccountEntity.Player.Username,
+                    Level = userAccountEntity.Player.Level,
+                    Ships = userAccountEntity.Player.Ships.Select(ship => new ShipSummaryDto
+                    {
+                        Id = ship.Id,
+                        Name = ship.Name,
+                        Level = ship.Level,
+                        IsActive = ship.IsActive
+                    }).ToList()
                 }
-            });
-        }
-        catch (InvalidOperationException ex)
-        {
-            logger.LogError(ex, "InvalidOperationException: {Message}", ex.Message);
-            return BadRequest(new AuthResponseDto
-            {
-                Success = false,
-                Message = ex.Message
-            });
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Register sırasında beklenmeyen hata: {Message} - StackTrace: {StackTrace}",
-                ex.Message, ex.StackTrace);
-            return StatusCode(500, new AuthResponseDto
-            {
-                Success = false,
-                Message = $"Kayıt işlemi sırasında bir hata oluştu: {ex.Message}"
-            });
-        }
+            }
+        };
+
+        return Ok(responseDto);
     }
+    catch (InvalidOperationException ex) // E-posta/kullanıcı adı zaten var gibi hatalar için
+    {
+        return BadRequest(new AuthResponseDto { Success = false, Message = ex.Message });
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Register sırasında beklenmeyen hata.");
+        return StatusCode(500, new AuthResponseDto { Success = false, Message = "Sunucuda beklenmedik bir hata oluştu." });
+    }
+}
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequestDto request)
+    public async Task<IActionResult> Login(LoginRequestDto? request)
     {
         try
         {
-            logger.LogInformation("Login isteği alındı: {Email}", request.Email);
+            if (request == null) return BadRequest("Geçersiz istek.");
 
-            if (request == null)
-                return BadRequest(new AuthResponseDto { Success = false, Message = "Geçersiz istek." });
+            // Adım 1: Servis, artık bize içinde Player ve Ships olan dolu bir Account entity'si veriyor.
+            var userAccountEntity = await authService.LoginAsync(request.Email, request.Password);
 
-            // Kullanıcı girişi yapmayı dene
-            var user = await authService.LoginAsync(request.Email, request.Password);
-
-            // --- YENİ EKLENEN KONTROL ---
-            // Eğer authService null döndürürse, kullanıcı adı veya şifre yanlıştır.
-            if (user == null)
+            if (userAccountEntity == null)
             {
-                logger.LogWarning("Başarısız giriş denemesi: {Email}", request.Email);
-                return Unauthorized(new AuthResponseDto // 401 Unauthorized hatası dönmek daha doğru
-                {
-                    Success = false,
-                    Message = "E-posta veya şifre hatalı."
-                });
+                return Unauthorized(new AuthResponseDto { Success = false, Message = "E-posta veya şifre hatalı." });
             }
-            // ---------------------------
 
-            logger.LogInformation("Kullanıcı başarıyla giriş yaptı: {UserId}", user.Id);
-
-            // JWT token oluştur
-            var token = tokenService.GenerateJwtToken(user);
+            // Adım 2: Token'ımızı oluşturalım.
+            var token = tokenService.GenerateJwtToken(userAccountEntity);
             var refreshToken = tokenService.GenerateRefreshToken();
 
-            // TODO: Oluşturulan refreshToken'ı veritabanında kullanıcı ile ilişkilendirip kaydetmek gerekir.
-
-            logger.LogInformation("Token'lar başarıyla oluşturuldu: {UserId}", user.Id);
-
-            return Ok(new AuthResponseDto
+            // Adım 3: Gelen dolu Entity'yi, DTO'ya manuel olarak dönüştürelim (Mapping).
+            // Bu işlem için AutoMapper kütüphanesi şiddetle tavsiye edilir, ancak manuel hali budur:
+            var responseDto = new AuthResponseDto
             {
                 Success = true,
                 Message = "Giriş başarılı.",
                 Token = token,
                 RefreshToken = refreshToken,
-                Expiration = DateTime.UtcNow.AddDays(7), // Token geçerlilik süresi
                 User = new AccountDto
                 {
-                    Id = user.Id,
-                    Email = user.Email,
-                    CreatedAt = user.CreatedAt,
-                    LastLoginDate = user.LastLoginDate
+                    Id = userAccountEntity.Id,
+                    Email = userAccountEntity.Email,
+                    CreatedAt = userAccountEntity.CreatedAt,
+                    LastLoginDate = userAccountEntity.LastLoginDate,
+                    Player = new PlayerDto
+                    {
+                        Id = userAccountEntity.Player.Id,
+                        Username = userAccountEntity.Player.Username,
+                        Level = userAccountEntity.Player.Level,
+                        // ... PlayerDto'nun diğer alanları ...
+                        Ships = userAccountEntity.Player.Ships.Select(ship => new ShipSummaryDto
+                        {
+                            Id = ship.Id,
+                            Name = ship.Name,
+                            Level = ship.Level,
+                            IsActive = ship.IsActive
+                        }).ToList()
+                    }
                 }
-            });
+            };
+
+            return Ok(responseDto);
         }
-        // Bu, beklediğimiz bir hata olabilir (örn: "Hesap kilitlendi").
-        catch (InvalidOperationException ex)
-        {
-            logger.LogWarning(ex, "Giriş sırasında beklenen bir hata oluştu: {Email}", request.Email);
-            return BadRequest(new AuthResponseDto
-            {
-                Success = false,
-                Message = ex.Message
-            });
-        }
-        // Bu ise beklenmedik, programsal bir hatadır.
         catch (Exception ex)
         {
-            logger.LogError(ex, "Giriş işlemi sırasında beklenmedik hata: {Email}", request.Email);
-            return StatusCode(500, new AuthResponseDto
-            {
-                Success = false,
-                Message = "Sunucu tarafında beklenmedik bir hata oluştu."
-            });
+            logger.LogError(ex, "Login işlemi sırasında beklenmedik bir hata oluştu.");
+            return StatusCode(500, new AuthResponseDto { Success = false, Message = "Sunucuda bir hata oluştu." });
         }
     }
 

@@ -28,6 +28,9 @@
             "projectReferences": {
               "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
                 "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
+              },
+              "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj": {
+                "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj"
               }
             }
           }

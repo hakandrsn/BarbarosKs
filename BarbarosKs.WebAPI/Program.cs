@@ -83,7 +83,7 @@ builder.Services.AddDbContext<GameDbContext>(options =>
 // Servis kayıtları - Bu kısım app.Build() öncesinde olmalı!
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
-
+builder.Services.AddScoped<IPlayerService, PlayerService>();
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
 

@@ -716,7 +716,8 @@
       "System.Threading.Channels/7.0.0": {},
       "BarbarosKs.Application/1.0.0": {
         "dependencies": {
-          "BarbarosKs.Domain": "1.0.0"
+          "BarbarosKs.Domain": "1.0.0",
+          "BarbarosKs.Shared.DTOs": "1.0.0"
         },
         "runtime": {
           "BarbarosKs.Application.dll": {
@@ -728,6 +729,14 @@
       "BarbarosKs.Domain/1.0.0": {
         "runtime": {
           "BarbarosKs.Domain.dll": {
+            "assemblyVersion": "1.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "BarbarosKs.Shared.DTOs/1.0.0": {
+        "runtime": {
+          "BarbarosKs.Shared.DTOs.dll": {
             "assemblyVersion": "1.0.0",
             "fileVersion": "1.0.0.0"
           }
@@ -1090,6 +1099,11 @@
       "sha512": ""
     },
     "BarbarosKs.Domain/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "BarbarosKs.Shared.DTOs/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
