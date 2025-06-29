@@ -56,8 +56,7 @@ namespace BarbarosKs.Domain.Entities
 
         // --- İlişkiler ---
         public Guid? PlayerId { get; private set; }
-        [ForeignKey(nameof(PlayerId))]
-        public Player? Player { get; private set; } // Bire-bir ilişki
+        public Player? Player { get; private set; }
 
         public ICollection<Role> Roles { get; private set; } = new List<Role>();
         public ICollection<AccountLoginHistory> LoginHistory { get; private set; } = new List<AccountLoginHistory>();

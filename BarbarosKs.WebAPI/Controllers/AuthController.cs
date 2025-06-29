@@ -53,15 +53,12 @@ public class AuthController : ControllerBase
             // Tüm işi servis katmanına devret
             var createdAccountDto = await _authService.RegisterAsync(request);
 
-            if (createdAccountDto == null)
-            {
+            return createdAccountDto == null ?
                 // Bu durum normalde RegisterAsync'in hata fırlatmasıyla yakalanır,
                 // ama bir güvenlik katmanı olarak eklemek iyidir.
-                return StatusCode(500, new { Message = "Kayıt işlemi sırasında beklenmedik bir hata oluştu." });
-            }
-
-            // Başarılı kayıttan sonra sadece bir onay mesajı dönüyoruz.
-            return Ok(new { Success = true, Message = "Hesap başarıyla oluşturuldu. Lütfen giriş yapın." });
+                StatusCode(500, new { Message = "Kayıt işlemi sırasında beklenmedik bir hata oluştu." }) :
+                // Başarılı kayıttan sonra sadece bir onay mesajı dönüyoruz.
+                Ok(new { Success = true, Message = "Hesap başarıyla oluşturuldu. Lütfen giriş yapın." });
         }
         catch (InvalidOperationException ex) // Kullanıcı adı/e-posta zaten var gibi beklenen hatalar için
         {

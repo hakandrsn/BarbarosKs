@@ -12,6 +12,9 @@ public interface IGameMessageHandler
 public class GameClient(string id, TcpClient tcpClient, IGameMessageHandler messageHandler)
 {
     public string Id { get; } = id;
+    public Guid? PlayerId { get; set; } // YENİ EKLENDİ
+    public Guid? ActiveShipId { get; set; } // YENİ EKLENDİ
+    public bool IsAuthenticated { get; set; } // YENİ EKLENDİ
     public bool IsConnected { get; private set; } = true;
 
     private readonly NetworkStream _networkStream = tcpClient.GetStream();

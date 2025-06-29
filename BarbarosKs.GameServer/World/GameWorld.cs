@@ -1,116 +1,154 @@
-﻿// GameServer/World/GameWorld.cs
-
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Numerics;
-using BarbarosKs.GameServer.Models;
+using BarbarosKs.Domain.Entities;         // Domain entity'lerini kullanmak için
+using BarbarosKs.Shared.DTOs.Game;      // Gerçek zamanlı oyun DTO'larını kullanmak için
 
-namespace BarbarosKs.GameServer.World;
-
-public class GameWorld
+namespace BarbarosKs.GameServer.World
 {
-    private readonly ConcurrentDictionary<string, Player> _players = new();
-    private readonly object _worldLock = new();
-
-    public void AddPlayer(Player player)
+    /// <summary>
+    /// Oyun dünyasındaki tüm aktif varlıkları (gemiler, NPC'ler) yönetir,
+    /// oyun döngüsünü çalıştırır ve aksiyonları işler.
+    /// </summary>
+    public class GameWorld
     {
-        _players.TryAdd(player.Id, player);
-    }
+        private readonly ILogger<GameWorld> _logger;
+        
+        // Artık dünyadaki aktif gemileri Ship.Id'leri ile saklıyoruz.
+        private readonly ConcurrentDictionary<Guid, Ship> _activeShips = new();
+        private readonly object _worldLock = new();
 
-    public void RemovePlayer(string playerId)
-    {
-        _players.TryRemove(playerId, out _);
-    }
-
-    public bool TryGetPlayer(string playerId, out Player player)
-    {
-        return _players.TryGetValue(playerId, out player!);
-    }
-
-    public IEnumerable<Player> GetPlayers()
-    {
-        return _players.Values.ToList();
-    }
-
-    public object GetWorldState()
-    {
-        return new
+        public GameWorld(ILogger<GameWorld> logger)
         {
-            Players = GetPlayers().Select(p => new
-            {
-                p.Id,
-                p.Name,
-                p.Position,
-                p.CurrentHullDurability
-            }),
-            Timestamp = DateTime.UtcNow
-        };
-    }
-
-    public async Task<ActionResult> ProcessPlayerAction(Player player, PlayerActionData actionData)
-    {
-        return actionData.ActionType switch
-        {
-            "attack" => await ProcessAttackAction(player, actionData),
-            "heal" => await ProcessHealAction(player, actionData),
-            "interact" => await ProcessInteractAction(player, actionData),
-            _ => new ActionResult { Success = false, Message = "Unknown action type" }
-        };
-    }
-
-    private async Task<ActionResult> ProcessAttackAction(Player player, PlayerActionData actionData)
-    {
-        if (actionData.TargetId == null || !TryGetPlayer(actionData.TargetId, out var target))
-            return new ActionResult { Success = false, Message = "Target out of range or not found" };
-        var distance = Vector3.Distance(player.Position, target.Position);
-        if (!(distance <= 2.0f)) // Saldırı menzili
-            return new ActionResult { Success = false, Message = "Target out of range or not found" };
-        target.CurrentHullDurability -= 10f;
-        if (target.CurrentHullDurability <= 0)
-        {
-            target.CurrentHullDurability = 0;
-            // Player defeated logic
+            _logger = logger;
         }
 
-        return new ActionResult
+        /// <summary>
+        /// Bir oyuncunun seçtiği gemiyi oyun dünyasına ekler.
+        /// </summary>
+        public void AddShipToWorld(Ship ship)
         {
-            Success = true,
-            Message = "Attack successful",
-            Data = new { AttackerId = player.Id, TargetId = target.Id, Damage = 10, NewHealth = target.CurrentHullDurability }
-        };
+            if (_activeShips.TryAdd(ship.Id, ship))
+            {
+                _logger.LogInformation("Gemi dünyaya eklendi: ShipId={ShipId}, PlayerId={PlayerId}", ship.Id, ship.PlayerId);
+            }
+        }
 
-    }
-
-    private async Task<ActionResult> ProcessHealAction(Player player, PlayerActionData actionData)
-    {
-        if (!(player.CurrentHullDurability < 100f))
-            return new ActionResult { Success = false, Message = "CurrentHullDurability already full" };
-        player.CurrentHullDurability = Math.Min(100f, player.CurrentHullDurability + 20f);
-        return new ActionResult
+        /// <summary>
+        /// Bir oyuncuya ait tüm gemileri dünyadan kaldırır.
+        /// </summary>
+        public List<Guid> RemoveShipsByPlayer(Guid playerId)
         {
-            Success = true,
-            Message = "Heal successful",
-            Data = new { PlayerId = player.Id, NewHealth = player.CurrentHullDurability }
-        };
+            var shipsToRemove = _activeShips.Values.Where(s => s.PlayerId == playerId).ToList();
+            var removedShipIds = new List<Guid>();
 
-    }
-
-    private async Task<ActionResult> ProcessInteractAction(Player player, PlayerActionData actionData)
-    {
-        // Etkileşim mantığı buraya gelecek
-        return new ActionResult
+            foreach (var ship in shipsToRemove)
+            {
+                if (_activeShips.TryRemove(ship.Id, out _))
+                {
+                    removedShipIds.Add(ship.Id);
+                    _logger.LogInformation("Gemi dünyadan kaldırıldı: ShipId={ShipId}", ship.Id);
+                }
+            }
+            return removedShipIds;
+        }
+        
+        /// <summary>
+        /// Oyun dünyasında o anda aktif olan tüm gemilerin bir listesini döndürür.
+        /// Worker sınıfının pozisyon güncellemelerini yayınlamak için kullanacağı metot.
+        /// </summary>
+        public IEnumerable<Ship> GetActiveShips()
         {
-            Success = true,
-            Message = "Interaction processed",
-            Data = new { PlayerId = player.Id, Position = actionData.Position }
-        };
-    }
+            return _activeShips.Values;
+        }
 
-    public void Update()
-    {
-        lock (_worldLock)
+        public bool TryGetShip(Guid shipId, out Ship? ship)
         {
-            // Dünya güncellemesi mantığı
-            // Örnek: AI düşmanları güncelle, çevre olayları vs.
+            return _activeShips.TryGetValue(shipId, out ship);
+        }
+
+        /// <summary>
+        /// Unity istemcisinin sahneyi oluşturması için gereken tüm veriyi paketler.
+        /// </summary>
+        public S2C_WorldStateData GetWorldState(Guid localPlayerId, Guid localShipId)
+        {
+            var worldStateDto = new S2C_WorldStateData
+            {
+                YourPlayerId = localPlayerId.ToString(),
+                YourShipId = localShipId.ToString(),
+                Entities = _activeShips.Values.Select(ship => new WorldEntityData
+                {
+                    EntityId = ship.Id.ToString(),
+                    OwnerPlayerId = ship.PlayerId.ToString(),
+                    PrefabType = $"PlayerShip_{ship.Type}", // Örn: "PlayerShip_Sloop"
+                    Position = ship.Position,
+                    Rotation = ship.Rotation,
+                    Properties = new Dictionary<string, object>
+                    {
+                        { "name", ship.Name },
+                        { "level", ship.Level },
+                        { "currentHull", ship.CurrentHull },
+                        { "maxHull", ship.MaxHull },
+                        { "playerUsername", ship.Player.Username } // Sahibi olan oyuncunun adı
+                    }
+                }).ToList()
+            };
+            return worldStateDto;
+        }
+
+        /// <summary>
+        /// Bir geminin aksiyon isteğini işler (örn: saldırı).
+        /// </summary>
+        public Task<S2C_ActionFailedData?> ProcessShipAction(Ship actingShip, C2S_PlayerActionData actionData)
+        {
+            return actionData.ActionType switch
+            {
+                "PrimaryAttack" => ProcessAttackAction(actingShip, actionData),
+                // "UseAbility_Heal" => ProcessHealAbility(actingShip, actionData),
+                _ => Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData { Reason = "Bilinmeyen aksiyon tipi." })
+            };
+        }
+
+        private Task<S2C_ActionFailedData?> ProcessAttackAction(Ship attacker, C2S_PlayerActionData actionData)
+        {
+            // Hedef ID'si var mı ve dünyada böyle bir gemi var mı?
+            if (!Guid.TryParse(actionData.TargetEntityId, out var targetShipId) || !_activeShips.TryGetValue(targetShipId, out var targetShip))
+            {
+                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData { Reason = "Hedef bulunamadı." });
+            }
+
+            // Menzil kontrolü
+            var distance = Vector3.Distance(attacker.Position, targetShip.Position);
+            var attackRange = 25f; // TODO: Bu değeri geminin statlarından al
+            if (distance > attackRange)
+            {
+                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData { Reason = "Hedef menzil dışında." });
+            }
+            
+            // TODO: Cooldown (bekleme süresi) kontrolü
+
+            // Hasarı hesapla
+            var damage = 25; // TODO: Bu değeri geminin statlarından ve gülle tipinden hesapla
+            
+            // Entity'nin kendi metodunu kullanarak hasarı uygula
+            targetShip.TakeDamage(damage);
+
+            _logger.LogInformation("Saldırı işlendi: Attacker={AttackerId}, Target={TargetId}, Damage={Damage}", attacker.Id, targetShip.Id, damage);
+
+            // Başarılı olduğuna dair null dönüyoruz.
+            // Gerçek hasar ve can güncellemesi ayrı bir S2C_HealthUpdate mesajıyla tüm client'lara yayınlanacak.
+            return Task.FromResult<S2C_ActionFailedData?>(null);
+        }
+
+        /// <summary>
+        /// Oyunun ana döngüsü. Her tick'te çağrılır.
+        /// </summary>
+        public void Update()
+        {
+            lock (_worldLock)
+            {
+                // Bu metot içinde NPC'lerin yapay zekası, mermilerin hareketi,
+                // periyodik can/vigor yenilenmesi gibi işlemler yapılabilir.
+            }
         }
     }
 }

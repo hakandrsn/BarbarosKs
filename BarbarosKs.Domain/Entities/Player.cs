@@ -12,28 +12,35 @@ namespace BarbarosKs.Domain.Entities
     public partial class Player
     {
         public const int MaxShipsAllowed = 4;
-        private Player() { } // EF Core için
 
-        public Player(string username, Guid accountId)
+        private Player()
+        {
+        } // EF Core için
+
+        public Player(string username, Guid accountId, Account newAccount)
         {
             if (!IsValidUsername(username))
                 throw new ArgumentException("Kullanıcı adı geçersiz.", nameof(username));
 
             Username = username;
             AccountId = accountId;
+            Account = newAccount;
             CreatedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
             LastActivity = DateTime.UtcNow;
         }
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
-        [Required, MaxLength(50), MinLength(5)] public string Username { get; private set; }
+
+        [Required, MaxLength(50), MinLength(5)]
+        public string Username { get; private set; }
+
         [MaxLength(255)] public string? AvatarUrl { get; private set; }
         [MaxLength(100)] public string? StatusMessage { get; private set; }
 
         // --- HESAP GENELİ PARA BİRİMLERİ ---
         public int Pearls { get; private set; } = 100; // Premium para birimi
-        public int Artifacts { get; private set; } = 0;   // Nadir para birimi
+        public int Artifacts { get; private set; } = 0; // Nadir para birimi
 
         // --- OYUNCU DURUMU ---
         public bool IsOnline { get; private set; }
@@ -44,21 +51,25 @@ namespace BarbarosKs.Domain.Entities
 
         // --- İLİŞKİLER ---
         [Required] public Guid AccountId { get; private set; }
-        [ForeignKey(nameof(AccountId))] public Account Account { get; private set; } = null!;
-        
+        public Account Account { get; private set; } = null!;
+
         public ICollection<Ship> Ships { get; private set; } = new List<Ship>();
-        
+
         public Guid? ActiveShipId { get; private set; }
         [ForeignKey(nameof(ActiveShipId))] public Ship? ActiveShip { get; private set; }
 
+        // --- SOSYAL İLİŞKİLER (ALTYAPI) ---
+        // Bu koleksiyonlar veritabanında tabloların oluşmasını sağlar.
+        // Metotları ileride implemente edeceğiz.
         public ICollection<PlayerFriend> Friends { get; private set; } = new List<PlayerFriend>();
-        // ... Diğer sosyal ilişkiler ...
+        public ICollection<PlayerMessage> SentMessages { get; private set; } = new List<PlayerMessage>();
+        public ICollection<PlayerMessage> ReceivedMessages { get; private set; } = new List<PlayerMessage>();
 
 
         // --- METOTLAR (İŞ MANTIKLARI) ---
 
         #region Profil Yönetimi
-        
+
         public void UpdateUsername(string newUsername)
         {
             if (!IsValidUsername(newUsername))
@@ -106,7 +117,7 @@ namespace BarbarosKs.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
             return true;
         }
-        
+
         public void AddArtifacts(int amount)
         {
             if (amount <= 0) throw new ArgumentException("Miktar pozitif olmalı.", nameof(amount));
@@ -140,12 +151,6 @@ namespace BarbarosKs.Domain.Entities
             var newShip = new Ship(name, type, this.Id);
             Ships.Add(newShip);
 
-            // Eğer bu oyuncunun ilk gemisi ise, otomatik olarak aktif gemi yap.
-            if (ActiveShipId == null)
-            {
-                SetActiveShip(newShip.Id);
-            }
-            
             UpdatedAt = DateTime.UtcNow;
             return newShip;
         }
@@ -180,16 +185,12 @@ namespace BarbarosKs.Domain.Entities
                 throw new InvalidOperationException("Oyuncu bu gemiye sahip değil veya gemi ID'si geçersiz.");
 
             // Önce mevcut aktif olan geminin IsActive bayrağını false yap (varsa).
-            if (ActiveShipId.HasValue)
-            {
-                var currentActiveShip = Ships.FirstOrDefault(s => s.Id == ActiveShipId.Value);
-                currentActiveShip?.Deactivate();
-            }
-            
+            ActiveShip?.Deactivate();
+
             // Yeni gemiyi aktif et.
             shipToActivate.Activate();
             ActiveShipId = shipToActivate.Id;
-            ActiveShip = shipToActivate;
+            ActiveShip = shipToActivate; // Navigation property'yi de güncellemek önemlidir.
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -204,6 +205,6 @@ namespace BarbarosKs.Domain.Entities
         [GeneratedRegex(@"^[a-zA-Z0-9_-]+$")]
         private static partial Regex MyRegex();
     }
-    
+
     // MaxShips attribute'u burada veya ayrı bir dosyada olabilir.
 }

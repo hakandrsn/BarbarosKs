@@ -8,6 +8,6 @@ build_property.PlatformNeutralAssembly =
 build_property.EnforceExtendedAnalyzerRules = 
 build_property._SupportedPlatformList = Linux,macOS,Windows
 build_property.RootNamespace = BarbarosKsServer
-build_property.ProjectDir = /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs/
+build_property.ProjectDir = C:\dev\Barbaros\src\BarbarosKs\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 

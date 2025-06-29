@@ -1,250 +1,235 @@
 ﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using BarbarosKs.Application.Interfaces;
 using BarbarosKs.GameServer.Core;
-using BarbarosKs.GameServer.Models;
 using BarbarosKs.GameServer.World;
+using BarbarosKs.Infrastructure.Data;
+using BarbarosKs.Shared.DTOs.Game;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 
-namespace BarbarosKs.GameServer.Handlers;
-
-public class GameConnectionHandler(
-    ILogger<GameConnectionHandler> logger,
-    GameWorld gameWorld,
-    IConfiguration configuration)
-    : IGameMessageHandler
+namespace BarbarosKs.GameServer.Handlers
 {
-    private readonly ConcurrentDictionary<string, GameClient> _clients = new();
-    private TcpListener? _tcpListener;
-    private readonly int _port = configuration.GetValue<int>("GameServer:Port", 9999);
-    private bool _isRunning;
-
-    public async Task StartAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// TCP istemci bağlantılarını kabul eden, yöneten ve gelen mesajları işleyen ana ağ sınıfı.
+    /// </summary>
+    public class GameConnectionHandler : IGameMessageHandler
     {
-        _tcpListener = new TcpListener(IPAddress.Any, _port);
-        _tcpListener.Start();
-        _isRunning = true;
+        private readonly ILogger<GameConnectionHandler> _logger;
+        private readonly GameWorld _gameWorld;
+        private readonly IServiceScopeFactory _scopeFactory; // Scoped servisleri (DbContext, TokenService) kullanmak için
 
-        logger.LogInformation("Game server started on port {Port}", _port);
+        private readonly ConcurrentDictionary<string, GameClient> _clients = new();
+        private TcpListener? _tcpListener;
+        private readonly int _port;
+        private bool _isRunning;
 
-        while (_isRunning && !cancellationToken.IsCancellationRequested)
+        public GameConnectionHandler(
+            ILogger<GameConnectionHandler> logger,
+            GameWorld gameWorld,
+            IConfiguration configuration,
+            IServiceScopeFactory scopeFactory)
+        {
+            _logger = logger;
+            _gameWorld = gameWorld;
+            _scopeFactory = scopeFactory;
+            _port = configuration.GetValue<int>("GameServer:Port", 9999);
+        }
+
+        #region Bağlantı Yönetimi
+
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            _tcpListener = new TcpListener(IPAddress.Any, _port);
+            _tcpListener.Start();
+            _isRunning = true;
+            _logger.LogInformation("GameConnectionHandler started on port {Port}", _port);
+
+            while (_isRunning && !cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    var tcpClient = await _tcpListener.AcceptTcpClientAsync(cancellationToken);
+                    var clientId = Guid.NewGuid().ToString(); // Geçici bağlantı ID'si
+                    var gameClient = new GameClient(clientId, tcpClient, this);
+
+                    if (_clients.TryAdd(clientId, gameClient))
+                    {
+                        _logger.LogInformation("Client connected with temporary ID: {ClientId}", clientId);
+                        _ = Task.Run(() => HandleClientConnection(gameClient), cancellationToken);
+                    }
+                }
+                catch (OperationCanceledException) { break; }
+                catch (Exception ex) { _logger.LogError(ex, "Error accepting client connection."); }
+            }
+        }
+
+        public void Stop()
+        {
+            _isRunning = false;
+            _tcpListener?.Stop();
+            foreach (var client in _clients.Values.ToList())
+            {
+                DisconnectClient(client.Id);
+            }
+        }
+
+        private async Task HandleClientConnection(GameClient client)
         {
             try
             {
-                var tcpClient = await _tcpListener.AcceptTcpClientAsync(cancellationToken);
-                var clientId = Guid.NewGuid().ToString();
-                var gameClient = new GameClient(clientId, tcpClient, this);
-
-                if (!_clients.TryAdd(clientId, gameClient)) continue;
-                logger.LogInformation($"Client connected: {clientId}");
-                _ = Task.Run(() => HandleClientAsync(gameClient), cancellationToken);
+                await client.StartReceiving();
             }
-            catch (ObjectDisposedException)
+            finally
             {
-                break;
+                DisconnectClient(client.Id);
+            }
+        }
+
+        public void DisconnectClient(string clientId)
+        {
+            if (!_clients.TryRemove(clientId, out var client)) return;
+
+            client.Disconnect();
+            
+            if (client.PlayerId.HasValue)
+            {
+                var removedShipIds = _gameWorld.RemoveShipsByPlayer(client.PlayerId.Value);
+                _logger.LogInformation("Player disconnected and removed from world: PlayerId={PlayerId}", client.PlayerId);
+
+                foreach (var shipId in removedShipIds)
+                {
+                    var despawnMessage = new GameMessage {
+                        Type = MessageType.S2C_EntityDespawn,
+                        DataJson = JsonConvert.SerializeObject(new S2C_EntityDespawnData { EntityId = shipId.ToString(), Reason = "Disconnected" })
+                    };
+                    BroadcastMessageAsync(despawnMessage, clientId);
+                }
+            }
+        }
+
+        #endregion
+
+        #region Mesaj İşleme
+
+        public async Task HandleClientMessage(string clientId, string message)
+        {
+            try
+            {
+                var gameMessage = JsonConvert.DeserializeObject<GameMessage>(message);
+                if (gameMessage == null) return;
+                
+                if (!_clients.TryGetValue(clientId, out var client)) return;
+                
+                if (!client.IsAuthenticated && gameMessage.Type != MessageType.C2S_JoinGame)
+                {
+                    _logger.LogWarning("Unauthenticated client {ClientId} tried to send {MessageType}. Disconnecting.", clientId, gameMessage.Type);
+                    DisconnectClient(clientId);
+                    return;
+                }
+
+                await ProcessGameMessageAsync(client, gameMessage);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Error accepting client connection");
+                _logger.LogError(ex, "Error deserializing message from client {ClientId}", clientId);
             }
         }
-    }
 
-    public void Stop()
-    {
-        _isRunning = false;
-        _tcpListener?.Stop();
-
-        foreach (var client in _clients.Values)
+        private async Task ProcessGameMessageAsync(GameClient client, GameMessage message)
         {
-            client.Disconnect();
-        }
-
-        _clients.Clear();
-    }
-
-    private async Task HandleClientAsync(GameClient client)
-    {
-        try
-        {
-            await client.StartReceiving();
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error handling client {ClientId}", client.Id);
-        }
-        finally
-        {
-            DisconnectClient(client.Id);
-        }
-    }
-
-    public void DisconnectClient(string clientId)
-    {
-        if (_clients.TryRemove(clientId, out var client))
-        {
-            client.Disconnect();
-            gameWorld.RemovePlayer(clientId);
-            logger.LogInformation($"Client disconnected: {clientId}");
-        }
-    }
-
-    public async Task BroadcastMessageAsync(GameMessage message, string? excludeClientId = null)
-    {
-        var json = System.Text.Json.JsonSerializer.Serialize(message);
-        var tasks = _clients.Values
-            .Where(c => c.Id != excludeClientId && c.IsConnected)
-            .Select(c => c.SendMessage(json))
-            .ToArray();
-
-        await Task.WhenAll(tasks);
-    }
-
-    public async Task SendMessageToClientAsync(string clientId, GameMessage message)
-    {
-        if (_clients.TryGetValue(clientId, out var client))
-        {
-            var json = System.Text.Json.JsonSerializer.Serialize(message);
-            await client.SendMessage(json);
-        }
-    }
-
-    public async Task HandleClientMessage(string clientId, string message)
-    {
-        try
-        {
-            var gameMessage = System.Text.Json.JsonSerializer.Deserialize<GameMessage>(message);
-            if (gameMessage != null)
+            switch (message.Type)
             {
-                await ProcessGameMessageAsync(clientId, gameMessage);
+                case MessageType.C2S_JoinGame:
+                    await HandleJoinGameAsync(client, message);
+                    break;
+                
+                // TODO: Diğer mesaj tipleri için handler metotları eklenecek
+                // case MessageType.C2S_TransformUpdate:
+                //     await HandleTransformUpdateAsync(client, message);
+                //     break;
+                // case MessageType.C2S_PlayerAction:
+                //     await HandlePlayerActionAsync(client, message);
+                //     break;
             }
         }
-        catch (Exception ex)
+
+        private async Task HandleJoinGameAsync(GameClient client, GameMessage message)
         {
-            logger.LogError(ex, $"Error processing message from client {clientId}");
+            // Scoped servisleri (DbContext, TokenService) güvenli bir şekilde kullanmak için yeni bir scope oluşturuyoruz.
+            using var scope = _scopeFactory.CreateScope();
+            var tokenService = scope.ServiceProvider.GetRequiredService<ITokenService>();
+            var dbContext = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+            var joinData = JsonConvert.DeserializeObject<C2S_JoinGameData>(message.DataJson);
+            if (joinData == null) { DisconnectClient(client.Id); return; }
+
+            // İstemciden gelen token'ı doğrula ve içinden Account ID'yi al.
+            var accountId = tokenService.ValidateJwtToken(joinData.AuthToken);
+            if (accountId == null)
+            {
+                _logger.LogWarning("Invalid join token from client {ClientId}", client.Id);
+                DisconnectClient(client.Id);
+                return;
+            }
+
+            // Veritabanından oyuncuyu ve seçtiği gemiyi çek
+            var player = await dbContext.Players.FirstOrDefaultAsync(p => p.AccountId == accountId.Value);
+            var ship = await dbContext.Ships.Include(s => s.Player).FirstOrDefaultAsync(s => s.Id == joinData.SelectedShipId && s.PlayerId == player.Id);
+            
+            if (ship == null)
+            {
+                _logger.LogWarning("Player {PlayerId} tried to join with a ship they don't own: {ShipId}", player.Id, joinData.SelectedShipId);
+                DisconnectClient(client.Id);
+                return;
+            }
+
+            // Her şey yolunda, istemciyi "doğrulanmış" olarak işaretle ve ID'lerini ata.
+            client.IsAuthenticated = true;
+            client.PlayerId = player.Id;
+            client.ActiveShipId = ship.Id;
+            
+            // Gemiyi oyun dünyasına ekle
+            _gameWorld.AddShipToWorld(ship);
+            _logger.LogInformation("Player authenticated and ship added to world. PlayerId: {PlayerId}, ShipId: {ShipId}", player.Id, ship.Id);
+
+            // 1. Yeni bağlanan oyuncuya mevcut dünya durumunu gönder
+            var worldStateData = _gameWorld.GetWorldState(player.Id, ship.Id);
+            var worldStateMessage = new GameMessage { Type = MessageType.S2C_WorldState, DataJson = JsonConvert.SerializeObject(worldStateData) };
+            await SendMessageToClientAsync(client.Id, worldStateMessage);
+
+            // 2. Diğer oyunculara yeni geminin dünyaya katıldığını bildir
+            var spawnData = new S2C_EntitySpawnData { Entity = worldStateData.Entities.First(e => e.EntityId == ship.Id.ToString()) };
+            var spawnMessage = new GameMessage { Type = MessageType.S2C_EntitySpawn, DataJson = JsonConvert.SerializeObject(spawnData) };
+            await BroadcastMessageAsync(spawnMessage, client.Id);
         }
-    }
 
-    private async Task ProcessGameMessageAsync(string clientId, GameMessage message)
-    {
-        switch (message.Type)
+        #endregion
+
+        #region Mesaj Yayınlama
+        
+        public async Task BroadcastMessageAsync(GameMessage message, string? excludeClientId = null)
         {
-            case MessageType.PlayerJoin:
-                await HandlePlayerJoinAsync(clientId, message);
-                break;
-            case MessageType.PlayerMove:
-                await HandlePlayerMoveAsync(clientId, message);
-                break;
-            case MessageType.PlayerAction:
-                await HandlePlayerActionAsync(clientId, message);
-                break;
-            case MessageType.ChatMessage:
-                await HandleChatMessageAsync(clientId, message);
-                break;
-            case MessageType.PlayerJoined:
-            case MessageType.PlayerMoved:
-            case MessageType.PlayerActionResult:
-            case MessageType.WorldState:
-            case MessageType.Disconnect:
-                break;
-            default:
-                throw new ArgumentOutOfRangeException();
+            var json = JsonConvert.SerializeObject(message);
+            var tasks = _clients.Values
+                .Where(c => c.Id != excludeClientId && c.IsAuthenticated)
+                .Select(c => c.SendMessage(json));
+            await Task.WhenAll(tasks);
         }
-    }
 
-    private async Task HandlePlayerJoinAsync(string clientId, GameMessage message)
-    {
-        var playerData = System.Text.Json.JsonSerializer.Deserialize<PlayerJoinData>(message.Data.ToString()!);
-        if (playerData != null)
+        public async Task SendMessageToClientAsync(string clientId, GameMessage message)
         {
-            var player = new Player
+            if (_clients.TryGetValue(clientId, out var client))
             {
-                Id = clientId,
-                Name = playerData.PlayerName,
-                LastUpdate = DateTime.UtcNow
-            };
-
-            gameWorld.AddPlayer(player);
-
-            var worldState = new GameMessage
-            {
-                Type = MessageType.WorldState,
-                Data = gameWorld.GetWorldState()
-            };
-            await SendMessageToClientAsync(clientId, worldState);
-
-            var playerJoinedMessage = new GameMessage
-            {
-                Type = MessageType.PlayerJoined,
-                Data = player
-            };
-            await BroadcastMessageAsync(playerJoinedMessage, clientId);
-        }
-    }
-
-    private async Task HandlePlayerMoveAsync(string clientId, GameMessage message)
-    {
-        var moveData = System.Text.Json.JsonSerializer.Deserialize<PlayerMoveData>(message.Data.ToString()!);
-        if (moveData != null && gameWorld.TryGetPlayer(clientId, out var player))
-        {
-            if (IsValidMove(player.Position, moveData.NewPosition))
-            {
-                player.Position = moveData.NewPosition;
-                player.LastUpdate = DateTime.UtcNow;
-
-                var moveMessage = new GameMessage
-                {
-                    Type = MessageType.PlayerMoved,
-                    Data = new { PlayerId = clientId, Position = moveData.NewPosition }
-                };
-                await BroadcastMessageAsync(moveMessage, clientId);
+                var json = JsonConvert.SerializeObject(message);
+                await client.SendMessage(json);
             }
         }
-    }
 
-    private async Task HandlePlayerActionAsync(string clientId, GameMessage message)
-    {
-        var actionData = System.Text.Json.JsonSerializer.Deserialize<PlayerActionData>(message.Data.ToString()!);
-        if (actionData != null && gameWorld.TryGetPlayer(clientId, out var player))
-        {
-            var actionResult = await gameWorld.ProcessPlayerAction(player, actionData);
-
-            if (actionResult.Success)
-            {
-                var actionMessage = new GameMessage
-                {
-                    Type = MessageType.PlayerActionResult,
-                    Data = actionResult
-                };
-                await BroadcastMessageAsync(actionMessage);
-            }
-        }
-    }
-
-    private async Task HandleChatMessageAsync(string clientId, GameMessage message)
-    {
-        if (gameWorld.TryGetPlayer(clientId, out var player))
-        {
-            var chatData = new
-            {
-                PlayerId = clientId,
-                PlayerName = player.Name,
-                Message = message.Data.ToString(),
-                Timestamp = DateTime.UtcNow
-            };
-
-            var chatMessage = new GameMessage
-            {
-                Type = MessageType.ChatMessage,
-                Data = chatData
-            };
-
-            await BroadcastMessageAsync(chatMessage);
-        }
-    }
-
-    private static bool IsValidMove(System.Numerics.Vector3 currentPosition, System.Numerics.Vector3 newPosition)
-    {
-        var distance = System.Numerics.Vector3.Distance(currentPosition, newPosition);
-        return distance <= 5.0f;
+        #endregion
     }
 }

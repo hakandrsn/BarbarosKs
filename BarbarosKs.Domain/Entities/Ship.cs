@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Numerics; // DTO'lar ve sunucu içi kullanım için System.Numerics
+using System.Numerics;
 
 namespace BarbarosKs.Domain.Entities
 {
@@ -26,13 +26,63 @@ namespace BarbarosKs.Domain.Entities
             CurrentHull = MaxHull;
             CurrentVigor = MaxVigor;
             
+            // Başlangıç pozisyonunu ve rotasyonunu ayarla
+            Position = Vector3.Zero;
+            Rotation = Quaternion.Identity;
+            
             CreatedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
+            
+            IsActive = true;
+            IsDocked = true;
+            IsInCombat = false;
         }
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
         [Required, MaxLength(100)] public string Name { get; private set; }
         [Required] public string Type { get; private set; } // Örn: "Sloop", "Galleon"
+        
+        // --- POZİSYON ve ROTASYON ---
+
+        // EF Core'un veritabanına kaydedeceği basit (primitive) tipler.
+        public float PositionX { get; private set; }
+        public float PositionY { get; private set; }
+        public float PositionZ { get; private set; }
+
+        public float RotationX { get; private set; }
+        public float RotationY { get; private set; }
+        public float RotationZ { get; private set; }
+        public float RotationW { get; private set; }
+
+        /// <summary>
+        /// Bu özellik, C# kodumuzda rahatça kullanmamız içindir.
+        /// [NotMapped] etiketi, EF Core'a "bu özelliği veritabanında bir kolon olarak oluşturmaya çalışma" der.
+        /// Değeri, alttaki X, Y, Z özelliklerinden anlık olarak hesaplanır.
+        /// </summary>
+        [NotMapped]
+        public Vector3 Position
+        {
+            get => new Vector3(PositionX, PositionY, PositionZ);
+            private set
+            {
+                PositionX = value.X;
+                PositionY = value.Y;
+                PositionZ = value.Z;
+            }
+        }
+
+        [NotMapped]
+        public Quaternion Rotation
+        {
+            get => new Quaternion(RotationX, RotationY, RotationZ, RotationW);
+            private set
+            {
+                RotationX = value.X;
+                RotationY = value.Y;
+                RotationZ = value.Z;
+                RotationW = value.W;
+            }
+        }
         public bool IsActive { get; private set; }
 
         // --- TEMEL STATLAR ---
@@ -43,27 +93,23 @@ namespace BarbarosKs.Domain.Entities
         
         // --- İLERLEME (PROGRESSION) ---
         public int Level { get; private set; } = 1;
-        public int Experience { get; private set; }
+        public int Experience { get; private set; } = 0;
         public int RequiredExperienceForNextLevel => (int)(Level * 1000 * 1.25);
         
         // --- GEMİYE ÖZEL PARA BİRİMİ ---
-        public int Gold { get; private set; }
+        public int Gold { get; private set; } = 5000;
 
-        // --- POZİSYON (Gerçek zamanlı sunucu için) ---
-        public Vector3 Position { get; private set; }
-        public Quaternion Rotation { get; private set; }
-        
         // --- DURUM ---
-        public bool IsInCombat { get; private set; }
+        public bool IsInCombat { get; private set; } = false;
         public bool IsDocked { get; private set; } = true; // Limanda mı?
         public bool IsSinking => CurrentHull <= 0;
 
         // --- SAVAŞ İSTATİSTİKLERİ ---
-        public int Victories { get; private set; }
-        public int Defeats { get; private set; }
+        public int Victories { get; private set; } = 0;
+        public int Defeats { get; private set; } = 0;
         
         // --- AMBAR (HOLD) SİSTEMİ ---
-        public int MaxHoldWeight { get; private set; }
+        public int MaxHoldWeight { get; private set; } = 100; // Kg
         public int CurrentHoldWeight => Hold.Sum(i => i.Quantity * i.Item.Weight);
         public ICollection<InventoryItem> Hold { get; private set; } = new List<InventoryItem>();
 
@@ -87,12 +133,13 @@ namespace BarbarosKs.Domain.Entities
         public void Deactivate() { IsActive = false; UpdatedAt = DateTime.UtcNow; }
 
         /// <summary>
-        /// Oyuncu oyundan çıkarken veya sunucu durumu kaydederken çağrılır.
+        /// Geminin en son bilinen pozisyonunu ve rotasyonunu günceller.
+        /// Oyuncu oyundan çıkarken veya periyodik olarak çağrılır.
         /// </summary>
         public void UpdateTransform(Vector3 position, Quaternion rotation)
         {
-            Position = position;
-            Rotation = rotation;
+            this.Position = position; // NotMapped olan property'yi set ediyoruz
+            this.Rotation = rotation; // Bu da alttaki float değerlerini otomatik günceller
             UpdatedAt = DateTime.UtcNow;
         }
 

@@ -3292,19 +3292,19 @@
     ]
   },
   "packageFolders": {
-    "/Users/hakandursun/.nuget/packages/": {}
+    "C:\\Users\\hakan\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj",
+      "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj",
       "projectName": "BarbarosKs.Infrastructure",
-      "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj",
-      "packagesPath": "/Users/hakandursun/.nuget/packages/",
-      "outputPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/obj/",
+      "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj",
+      "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
+      "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/Users/hakandursun/.nuget/NuGet/NuGet.Config"
+        "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
@@ -3316,8 +3316,8 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj"
             }
           }
         }
@@ -3380,7 +3380,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/Users/hakandursun/.dotnet/sdk/8.0.411/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Users\\hakan\\.dotnet\\sdk\\8.0.411/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

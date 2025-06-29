@@ -33,3 +33,15 @@ C:/dev/Barbaros/src/BarbarosKs.Domain/obj/Debug/net8.0/ref/BarbarosKs.Domain.dll
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/obj/Debug/net8.0/refint/BarbarosKs.Domain.dll
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/obj/Debug/net8.0/BarbarosKs.Domain.pdb
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/obj/Debug/net8.0/ref/BarbarosKs.Domain.dll
+C:\dev\Barbaros\src\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.deps.json
+C:\dev\Barbaros\src\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.dll
+C:\dev\Barbaros\src\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.pdb
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.GeneratedMSBuildEditorConfig.editorconfig
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.AssemblyInfoInputs.cache
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.AssemblyInfo.cs
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.csproj.CoreCompileInputs.cache
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.sourcelink.json
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.dll
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\refint\BarbarosKs.Domain.dll
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.pdb
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\ref\BarbarosKs.Domain.dll

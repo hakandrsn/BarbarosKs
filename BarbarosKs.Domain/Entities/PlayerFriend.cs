@@ -1,23 +1,21 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using BarbarosKs.core.Enums;
 
-namespace BarbarosKs.Domain.Entities;
-
-public class PlayerFriend
+namespace BarbarosKs.Domain.Entities
 {
-    [Key] public Guid Id { get; set; } = Guid.NewGuid();
 
-    [Required] public Guid PlayerId { get; set; }
+    public class PlayerFriend
+    {
+        // PlayerId ve FriendId birlikte bu kaydın anahtarını oluşturur.
+        [Required]
+        public Guid PlayerId { get; set; }
+        public Player Player { get; set; } = null!;
 
-    [ForeignKey(nameof(PlayerId))] public Player Player { get; set; }
+        [Required]
+        public Guid FriendId { get; set; }
+        public Player Friend { get; set; } = null!;
 
-    [Required] public Guid FriendId { get; set; }
-
-    [ForeignKey(nameof(FriendId))] public Player Friend { get; set; }
-
-    [Required] public FriendshipStatus Status { get; set; } = FriendshipStatus.Pending;
-
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? AcceptedAt { get; set; }
+        public FriendshipStatus Status { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
 }
