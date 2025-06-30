@@ -31,6 +31,7 @@ namespace BarbarosKs.Shared.DTOs
         C2S_JoinGame, // Oyuncu oyuna katılma isteği
         C2S_TransformUpdate, // Oyuncu kendi gemisinin pozisyon/rotasyonunu bildirir
         C2S_PlayerAction, // Oyuncu bir aksiyon (saldırı, yetenek) gerçekleştirme isteği
+        C2S_SetDestination, // Smooth movement: Sadece hedef pozisyonu gönder
         C2S_Ping,
 
         // Sunucudan İstemciye (S2C)
@@ -119,6 +120,14 @@ namespace BarbarosKs.Shared.DTOs
 
         // Aksiyona özel ek parametreler (örn: kullanılacak gülle tipi)
         public Dictionary<string, object> Parameters { get; set; } = new Dictionary<string, object>();
+    }
+
+    /// <summary>
+    /// SMOOTH MOVEMENT: Oyuncunun tıkladığı hedef pozisyonu (titreme önlemek için sadece destination sync).
+    /// </summary>
+    public class C2S_SetDestinationData
+    {
+        public Vector3 TargetPosition { get; set; }
     }
 
     #endregion

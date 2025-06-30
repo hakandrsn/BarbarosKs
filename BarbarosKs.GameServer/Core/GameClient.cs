@@ -62,9 +62,23 @@ public class GameClient(string id, TcpClient tcpClient, IGameMessageHandler mess
                     messageBuffer.Clear();
                     messageBuffer.AddRange(Encoding.UTF8.GetBytes(lastMessage));
                 }
+                else if (messages.Length == 1)
+                {
+                    // Tek mesaj var, tam mı kontrol et
+                    if (messageData.EndsWith('\n'))
+                    {
+                        var message = messages[0].Trim();
+                        if (!string.IsNullOrEmpty(message))
+                        {
+                            await messageHandler.HandleClientMessage(Id, message);
+                            messageBuffer.Clear();
+                        }
+                    }
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                Console.WriteLine($"❌ [GAME CLIENT] {Id} receive error: {ex.Message}");
                 break;
             }
         }
@@ -81,8 +95,9 @@ public class GameClient(string id, TcpClient tcpClient, IGameMessageHandler mess
                 await _networkStream.WriteAsync(data);
                 await _networkStream.FlushAsync();
             }
-            catch
+            catch (Exception ex)
             {
+                Console.WriteLine($"❌ [GAME CLIENT] Failed to send message to {Id}: {ex.Message}");
                 IsConnected = false;
             }
         }

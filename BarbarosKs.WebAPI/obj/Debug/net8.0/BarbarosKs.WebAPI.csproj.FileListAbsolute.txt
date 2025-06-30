@@ -336,8 +336,6 @@ C:/dev/Barbaros/src/BarbarosKs.WebAPI/obj/Debug/net8.0/refint/BarbarosKs.WebAPI.
 C:/dev/Barbaros/src/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.pdb
 C:/dev/Barbaros/src/BarbarosKs.WebAPI/obj/Debug/net8.0/BarbarosKs.WebAPI.genruntimeconfig.cache
 C:/dev/Barbaros/src/BarbarosKs.WebAPI/obj/Debug/net8.0/ref/BarbarosKs.WebAPI.dll
-C:/dev/Barbaros/src/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.Shared.DTOs.dll
-C:/dev/Barbaros/src/BarbarosKs.WebAPI/bin/Debug/net8.0/BarbarosKs.Shared.DTOs.pdb
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.WebAPI/bin/Debug/net8.0/BCrypt.Net-Next.dll
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.WebAPI/bin/Debug/net8.0/Humanizer.dll
 /Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.WebAPI/bin/Debug/net8.0/Microsoft.AspNetCore.Authentication.JwtBearer.dll
@@ -583,9 +581,7 @@ C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\runtimes\browser\lib\net8
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Application.dll
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Domain.dll
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Infrastructure.dll
-C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.dll
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Infrastructure.pdb
-C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Shared.DTOs.pdb
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Application.pdb
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Domain.pdb
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.csproj.AssemblyReference.cache
@@ -610,3 +606,5 @@ C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.pdb
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.genruntimeconfig.cache
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\ref\BarbarosKs.WebAPI.dll
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.MvcApplicationPartsAssemblyInfo.cs
+C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Shared.dll
+C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Shared.pdb

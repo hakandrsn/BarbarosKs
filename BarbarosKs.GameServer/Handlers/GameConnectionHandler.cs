@@ -101,9 +101,6 @@ namespace BarbarosKs.GameServer.Handlers
 
         public async Task HandleClientMessage(string clientId, string message)
         {
-            logger.LogDebug("Raw message received from client {ClientId}: {Message}", clientId, 
-                message.Length > 200 ? message.Substring(0, 200) + "..." : message);
-                
             try
             {
                 var gameMessage = JsonConvert.DeserializeObject<GameMessage>(message);
@@ -113,8 +110,11 @@ namespace BarbarosKs.GameServer.Handlers
                     return;
                 }
                 
-                logger.LogInformation("Message deserialized successfully. Type: {MessageType}, ClientId: {ClientId}", 
-                    gameMessage.Type, clientId);
+                // Sadece önemli mesajları logla (Transform ve Ping hariç)
+                if (gameMessage.Type != MessageType.C2S_TransformUpdate && gameMessage.Type != MessageType.C2S_Ping)
+                {
+                    logger.LogInformation("Message received: {MessageType} from client {ClientId}", gameMessage.Type, clientId);
+                }
                 
                 if (!_clients.TryGetValue(clientId, out var client)) 
                 {
@@ -171,7 +171,8 @@ namespace BarbarosKs.GameServer.Handlers
 
         private async Task HandleJoinGameAsync(GameClient client, GameMessage message)
         {
-            logger.LogInformation("Join request received from client {ClientId}", client.Id);
+            logger.LogInformation("🟡 [JOIN REQUEST] Join request received from client {ClientId}", client.Id);
+            logger.LogInformation("🔍 [JOIN REQUEST] Message DataJson: {DataJson}", message.DataJson);
             
             // Scoped servisleri (DbContext, TokenService) güvenli bir şekilde kullanmak için yeni bir scope oluşturuyoruz.
             using var scope = scopeFactory.CreateScope();
@@ -181,79 +182,87 @@ namespace BarbarosKs.GameServer.Handlers
             var joinData = JsonConvert.DeserializeObject<C2S_JoinGameData>(message.DataJson);
             if (joinData == null) 
             { 
-                logger.LogError("Join data deserialization failed for client {ClientId}", client.Id);
+                logger.LogError("❌ [JOIN REQUEST] Join data deserialization failed for client {ClientId}", client.Id);
                 DisconnectClient(client.Id); 
                 return; 
             }
 
-            logger.LogInformation("Join data received. ShipId: {ShipId}, Token length: {TokenLength}", 
+            logger.LogInformation("✅ [JOIN REQUEST] Join data received. ShipId: {ShipId}, Token length: {TokenLength}", 
                 joinData.SelectedShipId, joinData.AuthToken?.Length ?? 0);
 
             // İstemciden gelen token'ı doğrula ve içinden Account ID'yi al.
+            logger.LogInformation("🔍 [TOKEN VALIDATION] Validating JWT token...");
             var accountId = tokenService.ValidateJwtToken(joinData.AuthToken);
             if (accountId == null)
             {
-                logger.LogWarning("Invalid join token from client {ClientId}. Token: {Token}", 
+                logger.LogWarning("❌ [TOKEN VALIDATION] Invalid join token from client {ClientId}. Token: {Token}", 
                     client.Id, joinData.AuthToken?.Substring(0, Math.Min(50, joinData.AuthToken?.Length ?? 0)));
                 DisconnectClient(client.Id);
                 return;
             }
 
-            logger.LogInformation("Token validation successful. AccountId: {AccountId}", accountId);
+            logger.LogInformation("✅ [TOKEN VALIDATION] Token validation successful. AccountId: {AccountId}", accountId);
 
             // Veritabanından oyuncuyu ve seçtiği gemiyi çek
+            logger.LogInformation("🔍 [DATABASE] Looking up player for AccountId: {AccountId}", accountId);
             var player = await dbContext.Players.FirstOrDefaultAsync(p => p.AccountId == accountId.Value);
             if (player == null)
             {
-                logger.LogWarning("Player not found for AccountId: {AccountId}", accountId);
+                logger.LogWarning("❌ [DATABASE] Player not found for AccountId: {AccountId}", accountId);
                 DisconnectClient(client.Id);
                 return;
             }
 
-            logger.LogInformation("Player found. PlayerId: {PlayerId}", player.Id);
+            logger.LogInformation("✅ [DATABASE] Player found. PlayerId: {PlayerId}", player.Id);
             
+            logger.LogInformation("🔍 [DATABASE] Looking up ship. ShipId: {ShipId}, PlayerId: {PlayerId}", joinData.SelectedShipId, player.Id);
             var ship = await dbContext.Ships.Include(s => s.Player).FirstOrDefaultAsync(s => s.Id == joinData.SelectedShipId && s.PlayerId == player.Id);
             
             if (ship == null)
             {
-                logger.LogWarning("Player {PlayerId} tried to join with a ship they don't own: {ShipId}",
+                logger.LogWarning("❌ [DATABASE] Player {PlayerId} tried to join with a ship they don't own: {ShipId}",
                     player.Id, joinData.SelectedShipId);
                 DisconnectClient(client.Id);
                 return;
             }
 
-            logger.LogInformation("Ship found and ownership verified. ShipId: {ShipId}", ship.Id);
+            logger.LogInformation("✅ [DATABASE] Ship found and ownership verified. ShipId: {ShipId}", ship.Id);
 
             // Her şey yolunda, istemciyi "doğrulanmış" olarak işaretle ve ID'lerini ata.
             client.IsAuthenticated = true;
             client.PlayerId = player?.Id;
             client.ActiveShipId = ship.Id;
             
+            logger.LogInformation("🔍 [WORLD] Adding ship to game world...");
             // Gemiyi oyun dünyasına ekle
             gameWorld.AddShipToWorld(ship);
             if (player != null)
             {
-                logger.LogInformation(
-                    "Player authenticated and ship added to world. PlayerId: {PlayerId}, ShipId: {ShipId}", player.Id,
-                    ship.Id);
+                logger.LogInformation("✅ [WORLD] Player authenticated and ship added to world. PlayerId: {PlayerId}, ShipId: {ShipId}", player.Id, ship.Id);
 
                 // 1. Yeni bağlanan oyuncuya mevcut dünya durumunu gönder
+                logger.LogInformation("🔍 [WORLD STATE] Getting world state...");
                 var worldStateData = gameWorld.GetWorldState(player.Id, ship.Id);
+                logger.LogInformation("✅ [WORLD STATE] World state obtained. Entity count: {EntityCount}", worldStateData.Entities.Count);
+                
                 var worldStateMessage = new GameMessage
                     { Type = MessageType.S2C_WorldState, DataJson = JsonConvert.SerializeObject(worldStateData) };
+                
+                logger.LogInformation("🔍 [MESSAGE SEND] Sending world state to client {ClientId}...", client.Id);
                 await SendMessageToClientAsync(client.Id, worldStateMessage);
-
-                logger.LogInformation("World state sent to client {ClientId}. Entity count: {EntityCount}", 
+                logger.LogInformation("✅ [MESSAGE SEND] World state sent to client {ClientId}. Entity count: {EntityCount}", 
                     client.Id, worldStateData.Entities.Count);
 
                 // 2. Diğer oyunculara yeni geminin dünyaya katıldığını bildir
+                logger.LogInformation("🔍 [BROADCAST] Broadcasting entity spawn to other players...");
                 var spawnData = new S2C_EntitySpawnData
                     { Entity = worldStateData.Entities.First(e => e.EntityId == ship.Id.ToString()) };
                 var spawnMessage = new GameMessage
                     { Type = MessageType.S2C_EntitySpawn, DataJson = JsonConvert.SerializeObject(spawnData) };
                 await BroadcastMessageAsync(spawnMessage, client.Id);
 
-                logger.LogInformation("Entity spawn message broadcasted for ship {ShipId}", ship.Id);
+                logger.LogInformation("✅ [BROADCAST] Entity spawn message broadcasted for ship {ShipId}", ship.Id);
+                logger.LogInformation("🟢 [JOIN REQUEST] Join request completed successfully for client {ClientId}", client.Id);
             }
         }
 
@@ -315,10 +324,27 @@ namespace BarbarosKs.GameServer.Handlers
 
         public async Task SendMessageToClientAsync(string clientId, GameMessage message)
         {
+            logger.LogDebug("🔍 [SEND MESSAGE] Attempting to send message to client {ClientId}. MessageType: {MessageType}", clientId, message.Type);
+            
             if (_clients.TryGetValue(clientId, out var client))
             {
+                logger.LogDebug("✅ [SEND MESSAGE] Client found. Sending message...");
                 var json = JsonConvert.SerializeObject(message);
-                await client.SendMessage(json);
+                logger.LogDebug("🔍 [SEND MESSAGE] Message JSON length: {Length} characters", json.Length);
+                
+                try
+                {
+                    await client.SendMessage(json);
+                    logger.LogDebug("✅ [SEND MESSAGE] Message sent successfully to client {ClientId}", clientId);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "❌ [SEND MESSAGE] Failed to send message to client {ClientId}", clientId);
+                }
+            }
+            else
+            {
+                logger.LogWarning("❌ [SEND MESSAGE] Client {ClientId} not found in clients dictionary", clientId);
             }
         }
 
