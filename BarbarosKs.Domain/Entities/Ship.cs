@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Numerics;
 using BarbarosKs.Domain.Enums;
+using BarbarosKs.Domain.ValueObjects;
 
 namespace BarbarosKs.Domain.Entities
 {
@@ -18,7 +19,8 @@ namespace BarbarosKs.Domain.Entities
         public Ship(string name, ShipType type, Guid playerId)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentNullException(nameof(name));
-            if (string.IsNullOrWhiteSpace(type.ToString())) throw new ArgumentNullException(nameof(type));
+            if (type == null) throw new ArgumentNullException(nameof(type));
+            if (playerId == null) throw new ArgumentNullException(nameof(playerId));
 
             Name = name;
             Type = type;
@@ -28,6 +30,9 @@ namespace BarbarosKs.Domain.Entities
             InitializeStatsByType(type);
             CurrentHull = MaxHull;
             CurrentVigor = MaxVigor;
+
+            Level = 1;
+            Experience = 0;
 
             // Başlangıç pozisyonunu ve rotasyonunu ayarla
             Position = Vector3.Zero;
@@ -40,6 +45,10 @@ namespace BarbarosKs.Domain.Entities
             IsDocked = true;
             IsInCombat = false;
         }
+
+        #endregion
+
+        #region Özellikler
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
         [Required, MaxLength(100)] public string Name { get; private set; }
@@ -91,9 +100,34 @@ namespace BarbarosKs.Domain.Entities
 
         // --- TEMEL STATLAR ---
         public int CurrentHull { get; private set; } // Can Puanı (HP)
-        public int MaxHull { get; private set; }
+        public int MaxHull { get; private set; } // Can Puanı (HP)
         public int CurrentVigor { get; private set; } // Yetenek Enerjisi (Mana)
-        public int MaxVigor { get; private set; }
+        public int MaxVigor { get; private set; } // Yetenek Enerjisi (Mana)
+        
+        // --- SAVAŞ STATLARı ---
+        public float AttackPower { get; private set; } // Normal saldırı gücü
+        public float Armor { get; private set; } // Zırh (gelen hasarı azaltma oranı %)
+        public float Speed { get; private set; } // Hız
+        public float Maneuverability { get; private set; } // Manevra Kabiliyeti
+        public float CannonPower { get; private set; } // Normal top gücü (çarpan)
+        public float HitRate { get; private set; } // Normal top isabet oranı (%)
+        public float CriticalHitChance { get; private set; } // Normal top kritik vuruş şansı (%)
+        public float CriticalHitDamage { get; private set; } // Normal top kritik vuruş hasarı (çarpan)
+        public float SkillPower { get; private set; } // Yetenek gücü (çarpan)
+        public float SkillCooldownReduction { get; private set; } // Yetenek bekleme süresi azaltma (%)
+        public float DodgeChance { get; private set; } // Kaçınma şansı (%)
+        
+        // --- ŞİFA TOPU STATLARı ---
+        public float HealingPower { get; private set; } // Şifa gücü (temel şifa miktarı)
+        public float HealingCannonPower { get; private set; } // Şifa topu gücü (çarpan)
+        public float HealingHitRate { get; private set; } // Şifa topu isabet oranı (%)
+        public float HealingCriticalChance { get; private set; } // Şifa topu kritik şansı (%)
+        public float HealingCriticalMultiplier { get; private set; } // Şifa topu kritik çarpanı
+        public float HealingRange { get; private set; } // Şifa topu menzili
+        
+        // --- TİCARET VE KEŞİF STATLARı ---
+        public int TradeCapacity { get; private set; } // Ticaret Kapasitesi
+        public float ExplorationRange { get; private set; } // Keşif Menzili
 
         // --- İLERLEME (PROGRESSION) ---
         public int Level { get; private set; } = 1;
@@ -123,11 +157,15 @@ namespace BarbarosKs.Domain.Entities
         public DateTime CreatedAt { get; private set; }
         public DateTime UpdatedAt { get; private set; }
 
-        // --- İLİŞKİLER ---
+        // --- OYUNCU İLİŞKİSİ ---
         [Required] public Guid PlayerId { get; private set; }
-        [ForeignKey(nameof(PlayerId))] public Player Player { get; private set; } = null!;
+        [ForeignKey(nameof(PlayerId))] public Player? Player { get; private set; }
+        
+        // --- TAYFA İLİŞKİSİ ---
+        public ICollection<ShipCrew> Crew { get; private set; } = new List<ShipCrew>();
         public ICollection<EquipmentSlot> Equipment { get; private set; } = new List<EquipmentSlot>();
 
+        #endregion
 
         // --- METOTLAR (İŞ MANTIKLARI) ---
 
@@ -278,51 +316,515 @@ namespace BarbarosKs.Domain.Entities
 
         #endregion
 
+        #region Stat Hesaplamaları
+
         /// <summary>
         /// Gemi tipine ve seviyesine göre temel statları (can, vigor, kargo vb.) ayarlar.
+        /// Her kaptan tipi farklı özellikler ve bonuslar sağlar.
         /// Bu metot, gemi ilk oluşturulduğunda ve seviye atladığında çağrılır.
         /// </summary>
         private void InitializeStatsByType(ShipType shipType)
         {
-            // Gemi tipine göre başlangıç değerlerini ve seviye başına artışları belirle
+            // Temel statları hesapla (seviye bazlı)
+            var baseAttackPower = 5f + (Level * 0.02f);
+            var baseMaxHull = 200 + (Level * 32);
+            var baseArmor = 7f + (Level * 0.08f);
+            var baseSpeed = 100f + (Level * 0.5f);
+            var baseManeuverability = 50f + (Level * 0.5f);
+            var baseCannonPower = 1f + (Level * 0.005f);
+            var baseHitRate = 70f + (Level * 0.2f);
+            var baseCriticalHitChance = 5f + (Level * 0.03f);
+            var baseCriticalHitDamage = 1.1f + (Level * 0.005f);
+            var baseSkillPower = 1f + (Level * 0.004f);
+            var baseSkillCooldownReduction = 0f + (Level * 0.2f);
+            var baseTradeCapacity = 200 + (Level * 5);
+            var baseExplorationRange = 50f + (Level * 0.25f);
+            var baseDodgeChance = 1f + (Level * 0.01f);
+            
+            // Şifa topu temel statları
+            var baseHealingPower = 3f + (Level * 0.015f);
+            var baseHealingCannonPower = 1f + (Level * 0.004f);
+            var baseHealingHitRate = 75f + (Level * 0.15f);
+            var baseHealingCriticalChance = 3f + (Level * 0.02f);
+            var baseHealingCriticalMultiplier = 1.2f + (Level * 0.003f);
+            var baseHealingRange = 40f + (Level * 0.2f);
+            
+            // Gemi tipine göre özelleştirmeler ve bonuslar
             switch (shipType)
             {
-                case ShipType.Aziz: // Ticaret ustası
-                    MaxHull = 500 + (Level * 25);
-                    MaxVigor = 80 + (Level * 5);
-                    MaxHoldWeight = 50 + (Level * 10);
+                case ShipType.Gonzales: // Speedy - Hızlı hareket, düşük yük kapasitesi ve saldırı
+                    MaxHull = (int)baseMaxHull;
+                    MaxVigor = 100 + (Level * 8);
+                    AttackPower = baseAttackPower * 0.98f; // -2% saldırı gücü
+                    Armor = baseArmor;
+                    Speed = baseSpeed * 1.05f; // +5% temel hareket hızı
+                    Maneuverability = baseManeuverability;
+                    CannonPower = baseCannonPower;
+                    HitRate = baseHitRate;
+                    CriticalHitChance = baseCriticalHitChance;
+                    CriticalHitDamage = baseCriticalHitDamage;
+                    SkillPower = baseSkillPower;
+                    SkillCooldownReduction = baseSkillCooldownReduction;
+                    // Şifa topu statları (normal seviyede)
+                    HealingPower = baseHealingPower;
+                    HealingCannonPower = baseHealingCannonPower;
+                    HealingHitRate = baseHealingHitRate;
+                    HealingCriticalChance = baseHealingCriticalChance;
+                    HealingCriticalMultiplier = baseHealingCriticalMultiplier;
+                    HealingRange = baseHealingRange;
+                    TradeCapacity = (int)(baseTradeCapacity * 0.95f); // -5% gemi yük kapasitesi
+                    MaxHoldWeight = (int)(TradeCapacity * 0.5f);
+                    ExplorationRange = baseExplorationRange;
+                    DodgeChance = baseDodgeChance;
                     break;
-                case ShipType.Bazengineer: // Yavaş ve hantal ama dayanıklı ve güçlü
-                    MaxHull = 1200 + (Level * 60);
-                    MaxVigor = 120 + (Level * 10);
-                    MaxHoldWeight = 200 + (Level * 20);
+                    
+                case ShipType.Marta: // Healer - Şifa odaklı, yük kapasitesi artışı
+                    MaxHull = (int)baseMaxHull;
+                    MaxVigor = 120 + (Level * 10); // Şifa için daha fazla mana
+                    AttackPower = baseAttackPower; // Normal saldırı
+                    Armor = baseArmor;
+                    Speed = baseSpeed;
+                    Maneuverability = baseManeuverability;
+                    CannonPower = baseCannonPower;
+                    HitRate = baseHitRate;
+                    CriticalHitChance = baseCriticalHitChance;
+                    CriticalHitDamage = baseCriticalHitDamage;
+                    SkillPower = baseSkillPower * 1.03f; // +3% temel şifa hasarı (skill power olarak)
+                    SkillCooldownReduction = baseSkillCooldownReduction + 15f; // Şifa topu yükleme süresi -15%
+                    // Şifa topu statları (healer bonusları ile)
+                    HealingPower = baseHealingPower * 1.15f; // +15% şifa gücü
+                    HealingCannonPower = baseHealingCannonPower * 1.10f; // +10% şifa topu gücü
+                    HealingHitRate = baseHealingHitRate * 1.05f; // +5% şifa topu isabet oranı
+                    HealingCriticalChance = baseHealingCriticalChance * 1.20f; // +20% şifa kritik şansı
+                    HealingCriticalMultiplier = baseHealingCriticalMultiplier * 1.05f; // +5% şifa kritik çarpanı
+                    HealingRange = baseHealingRange * 1.10f; // +10% şifa menzili
+                    TradeCapacity = (int)(baseTradeCapacity * 1.05f); // +5% gemi yük kapasitesi
+                    MaxHoldWeight = (int)(TradeCapacity * 0.5f);
+                    ExplorationRange = baseExplorationRange;
+                    DodgeChance = baseDodgeChance;
                     break;
-                case ShipType.Gonzales:
-                    MaxHull = 900 + (Level * 40);
-                    MaxVigor = 160 + (Level * 15);
-                    MaxHoldWeight = 70 + (Level * 10);
+                    
+                case ShipType.Aziz: // Merchant - Ticaret odaklı, düşük saldırı
+                    MaxHull = (int)baseMaxHull;
+                    MaxVigor = 90 + (Level * 7);
+                    AttackPower = baseAttackPower * 0.95f; // -5% saldırı gücü
+                    Armor = baseArmor;
+                    Speed = baseSpeed;
+                    Maneuverability = baseManeuverability;
+                    CannonPower = baseCannonPower;
+                    HitRate = baseHitRate;
+                    CriticalHitChance = baseCriticalHitChance;
+                    CriticalHitDamage = baseCriticalHitDamage;
+                    SkillPower = baseSkillPower;
+                    SkillCooldownReduction = baseSkillCooldownReduction;
+                    // Şifa topu statları (normal seviyede)
+                    HealingPower = baseHealingPower;
+                    HealingCannonPower = baseHealingCannonPower;
+                    HealingHitRate = baseHealingHitRate;
+                    HealingCriticalChance = baseHealingCriticalChance;
+                    HealingCriticalMultiplier = baseHealingCriticalMultiplier;
+                    HealingRange = baseHealingRange;
+                    TradeCapacity = (int)(baseTradeCapacity * 1.10f); // +10% gemi yük kapasitesi
+                    MaxHoldWeight = (int)(TradeCapacity * 0.6f); // Ticaret için daha fazla ağırlık
+                    ExplorationRange = baseExplorationRange;
+                    DodgeChance = baseDodgeChance * 1.01f; // +1% item düşürme ihtimali (dodge olarak temsil)
                     break;
-                case ShipType.Marta:
-                    MaxHull = 900 + (Level * 40);
-                    MaxVigor = 160 + (Level * 15);
-                    MaxHoldWeight = 70 + (Level * 10);
+                    
+                case ShipType.Zoro: // Fighter - Savaş odaklı, yavaş ama güçlü
+                    MaxHull = (int)baseMaxHull;
+                    MaxVigor = 110 + (Level * 9);
+                    AttackPower = baseAttackPower * 1.02f; // +2% temel saldırı gücü
+                    Armor = baseArmor;
+                    Speed = baseSpeed - 2f; // -2 temel hareket hızı
+                    Maneuverability = baseManeuverability;
+                    CannonPower = baseCannonPower;
+                    HitRate = baseHitRate;
+                    CriticalHitChance = baseCriticalHitChance;
+                    CriticalHitDamage = baseCriticalHitDamage;
+                    SkillPower = baseSkillPower;
+                    SkillCooldownReduction = baseSkillCooldownReduction;
+                    // Şifa topu statları (normal seviyede)
+                    HealingPower = baseHealingPower;
+                    HealingCannonPower = baseHealingCannonPower;
+                    HealingHitRate = baseHealingHitRate;
+                    HealingCriticalChance = baseHealingCriticalChance;
+                    HealingCriticalMultiplier = baseHealingCriticalMultiplier;
+                    HealingRange = baseHealingRange;
+                    TradeCapacity = (int)(baseTradeCapacity * 1.05f); // +5% gemi yük kapasitesi
+                    MaxHoldWeight = (int)(TradeCapacity * 0.5f);
+                    ExplorationRange = baseExplorationRange + 10f; // +10 saldırı menzili (exploration olarak temsil)
+                    DodgeChance = baseDodgeChance;
                     break;
-                case ShipType.Zoro:
-                    MaxHull = 900 + (Level * 40);
-                    MaxVigor = 160 + (Level * 15);
-                    MaxHoldWeight = 70 + (Level * 10);
+                    
+                case ShipType.Bazengineer: // Engineer - Dayanıklılık ve tamir odaklı
+                    MaxHull = (int)(baseMaxHull * 1.10f); // +10% dayanıklılık
+                    MaxVigor = (int)((100 + (Level * 8)) * 1.10f); // +10% mana
+                    AttackPower = baseAttackPower;
+                    Armor = baseArmor;
+                    Speed = baseSpeed;
+                    Maneuverability = baseManeuverability;
+                    CannonPower = baseCannonPower;
+                    HitRate = baseHitRate;
+                    CriticalHitChance = baseCriticalHitChance;
+                    CriticalHitDamage = baseCriticalHitDamage;
+                    SkillPower = baseSkillPower * 1.07f; // +7% tamir hızı (skill power olarak)
+                    SkillCooldownReduction = baseSkillCooldownReduction + 15f; // Dayanıklılık tüketimi -15%
+                    // Şifa topu statları (normal seviyede)
+                    HealingPower = baseHealingPower;
+                    HealingCannonPower = baseHealingCannonPower;
+                    HealingHitRate = baseHealingHitRate;
+                    HealingCriticalChance = baseHealingCriticalChance;
+                    HealingCriticalMultiplier = baseHealingCriticalMultiplier;
+                    HealingRange = baseHealingRange;
+                    TradeCapacity = (int)baseTradeCapacity;
+                    MaxHoldWeight = (int)(TradeCapacity * 0.5f);
+                    ExplorationRange = baseExplorationRange;
+                    DodgeChance = baseDodgeChance;
                     break;
+                    
                 default:
                     throw new ArgumentOutOfRangeException(nameof(shipType), shipType, null);
             }
+            
+            // Maksimum değerleri kontrol et
+            AttackPower = Math.Min(AttackPower, 25f);
+            Armor = Math.Min(Armor, 15f);
+            Speed = Math.Min(Speed, 150f);
+            Maneuverability = Math.Min(Maneuverability, 100f);
+            CannonPower = Math.Min(CannonPower, 1.5f);
+            HitRate = Math.Min(HitRate, 90f);
+            CriticalHitChance = Math.Min(CriticalHitChance, 8f);
+            CriticalHitDamage = Math.Min(CriticalHitDamage, 1.6f);
+            SkillPower = Math.Min(SkillPower, 1.4f);
+            SkillCooldownReduction = Math.Min(SkillCooldownReduction, 20f);
+            TradeCapacity = Math.Min(TradeCapacity, 700);
+            ExplorationRange = Math.Min(ExplorationRange, 75f);
+            DodgeChance = Math.Min(DodgeChance, 2f);
+            
+            // Şifa topu maksimum değerleri kontrol et
+            HealingPower = Math.Min(HealingPower, 15f);
+            HealingCannonPower = Math.Min(HealingCannonPower, 1.4f);
+            HealingHitRate = Math.Min(HealingHitRate, 95f);
+            HealingCriticalChance = Math.Min(HealingCriticalChance, 6f);
+            HealingCriticalMultiplier = Math.Min(HealingCriticalMultiplier, 1.5f);
+            HealingRange = Math.Min(HealingRange, 60f);
 
             UpdatedAt = DateTime.UtcNow;
         }
+
+        #endregion
+
+        #region Tayfa Bonus Metotları
+
+        /// <summary>
+        /// Aktif tayfa üyelerinin sağladığı toplam bonusları hesaplar
+        /// </summary>
+        public CrewProperties CalculateCrewBonuses()
+        {
+            var totalBonuses = new CrewProperties();
+            
+            if (Crew == null || !Crew.Any())
+                return totalBonuses;
+
+            foreach (var crewMember in Crew.Where(c => c.IsActive && c.CanWork()))
+            {
+                var bonuses = crewMember.GetEffectiveBonuses();
+                if (bonuses == null) continue;
+
+                // Bonusları topla
+                totalBonuses.AttackPower += bonuses.AttackPower;
+                totalBonuses.Armor += bonuses.Armor;
+                totalBonuses.Speed += bonuses.Speed;
+                totalBonuses.Maneuverability += bonuses.Maneuverability;
+                totalBonuses.CannonPower += bonuses.CannonPower;
+                totalBonuses.HitRate += bonuses.HitRate;
+                totalBonuses.CriticalHitChance += bonuses.CriticalHitChance;
+                totalBonuses.CriticalHitDamage += bonuses.CriticalHitDamage;
+                totalBonuses.SkillPower += bonuses.SkillPower;
+                totalBonuses.SkillCooldownReduction += bonuses.SkillCooldownReduction;
+                totalBonuses.DodgeChance += bonuses.DodgeChance;
+                totalBonuses.HealingPower += bonuses.HealingPower;
+                totalBonuses.HealingCannonPower += bonuses.HealingCannonPower;
+                totalBonuses.HealingHitRate += bonuses.HealingHitRate;
+                totalBonuses.HealingCriticalChance += bonuses.HealingCriticalChance;
+                totalBonuses.HealingCriticalMultiplier += bonuses.HealingCriticalMultiplier;
+                totalBonuses.HealingRange += bonuses.HealingRange;
+                totalBonuses.MaxHull += bonuses.MaxHull;
+                totalBonuses.MaxVigor += bonuses.MaxVigor;
+                totalBonuses.TradeCapacity += bonuses.TradeCapacity;
+                totalBonuses.ExplorationRange += bonuses.ExplorationRange;
+            }
+
+            return totalBonuses;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam saldırı gücünü döner
+        /// </summary>
+        public float GetTotalAttackPower()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return AttackPower + crewBonuses.AttackPower;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam zırhı döner
+        /// </summary>
+        public float GetTotalArmor()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return Armor + crewBonuses.Armor;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam hızı döner
+        /// </summary>
+        public float GetTotalSpeed()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return Speed + crewBonuses.Speed;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam manevrayı döner
+        /// </summary>
+        public float GetTotalManeuverability()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return Maneuverability + crewBonuses.Maneuverability;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam top gücünü döner
+        /// </summary>
+        public float GetTotalCannonPower()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return CannonPower + crewBonuses.CannonPower;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam isabet oranını döner
+        /// </summary>
+        public float GetTotalHitRate()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HitRate + crewBonuses.HitRate;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam kritik şansını döner
+        /// </summary>
+        public float GetTotalCriticalHitChance()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return CriticalHitChance + crewBonuses.CriticalHitChance;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam kritik hasarını döner
+        /// </summary>
+        public float GetTotalCriticalHitDamage()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return CriticalHitDamage + crewBonuses.CriticalHitDamage;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam yetenek gücünü döner
+        /// </summary>
+        public float GetTotalSkillPower()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return SkillPower + crewBonuses.SkillPower;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam yetenek hızını döner
+        /// </summary>
+        public float GetTotalSkillCooldownReduction()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return SkillCooldownReduction + crewBonuses.SkillCooldownReduction;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam kaçınma şansını döner
+        /// </summary>
+        public float GetTotalDodgeChance()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return DodgeChance + crewBonuses.DodgeChance;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam şifa gücünü döner
+        /// </summary>
+        public float GetTotalHealingPower()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HealingPower + crewBonuses.HealingPower;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam şifa top gücünü döner
+        /// </summary>
+        public float GetTotalHealingCannonPower()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HealingCannonPower + crewBonuses.HealingCannonPower;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam şifa isabet oranını döner
+        /// </summary>
+        public float GetTotalHealingHitRate()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HealingHitRate + crewBonuses.HealingHitRate;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam şifa kritik şansını döner
+        /// </summary>
+        public float GetTotalHealingCriticalChance()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HealingCriticalChance + crewBonuses.HealingCriticalChance;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam şifa kritik çarpanını döner
+        /// </summary>
+        public float GetTotalHealingCriticalMultiplier()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HealingCriticalMultiplier + crewBonuses.HealingCriticalMultiplier;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam şifa menzilini döner
+        /// </summary>
+        public float GetTotalHealingRange()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return HealingRange + crewBonuses.HealingRange;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam maksimum canı döner
+        /// </summary>
+        public int GetTotalMaxHull()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return MaxHull + crewBonuses.MaxHull;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam maksimum manayı döner
+        /// </summary>
+        public int GetTotalMaxVigor()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return MaxVigor + crewBonuses.MaxVigor;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam ticaret kapasitesini döner
+        /// </summary>
+        public int GetTotalTradeCapacity()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return TradeCapacity + crewBonuses.TradeCapacity;
+        }
+
+        /// <summary>
+        /// Tayfa bonusları ile birlikte toplam keşif menzilini döner
+        /// </summary>
+        public float GetTotalExplorationRange()
+        {
+            var crewBonuses = CalculateCrewBonuses();
+            return ExplorationRange + crewBonuses.ExplorationRange;
+        }
+
+        /// <summary>
+        /// Aktif tayfa üyelerinin listesini döner
+        /// </summary>
+        public IEnumerable<ShipCrew> GetActiveCrew()
+        {
+            return Crew?.Where(c => c.IsActive && c.CanWork()) ?? Enumerable.Empty<ShipCrew>();
+        }
+
+        /// <summary>
+        /// Belirli roldeki tayfa üyelerini döner
+        /// </summary>
+        public IEnumerable<ShipCrew> GetCrewByRole(CrewRole role)
+        {
+            return Crew?.Where(c => c.Role == role && c.IsActive) ?? Enumerable.Empty<ShipCrew>();
+        }
+
+        /// <summary>
+        /// Geminin toplam tayfa sayısını döner
+        /// </summary>
+        public int GetTotalCrewCount()
+        {
+            return Crew?.Count(c => c.IsActive) ?? 0;
+        }
+
+        /// <summary>
+        /// Geminin çalışabilir tayfa sayısını döner
+        /// </summary>
+        public int GetWorkingCrewCount()
+        {
+            return Crew?.Count(c => c.IsActive && c.CanWork()) ?? 0;
+        }
+
+        /// <summary>
+        /// Geminin ortalama tayfa etkinliğini hesaplar
+        /// </summary>
+        public float GetAverageCrewEfficiency()
+        {
+            var activeCrew = GetActiveCrew().ToList();
+            if (!activeCrew.Any()) return 0f;
+
+            return activeCrew.Average(c => c.CalculateEfficiency());
+        }
+
+        /// <summary>
+        /// Tayfa üyesi ekler
+        /// </summary>
+        public void AddCrewMember(ShipCrew crewMember)
+        {
+            if (crewMember == null) throw new ArgumentNullException(nameof(crewMember));
+            if (crewMember.ShipId != Id) throw new ArgumentException("Crew member belongs to different ship");
+            
+            Crew.Add(crewMember);
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Tayfa üyesini kaldırır
+        /// </summary>
+        public bool RemoveCrewMember(Guid crewMemberId)
+        {
+            var crewMember = Crew?.FirstOrDefault(c => c.Id == crewMemberId);
+            if (crewMember == null) return false;
+            
+            crewMember.SetActive(false);
+            UpdatedAt = DateTime.UtcNow;
+            return true;
+        }
+
+        #endregion
+
+        #region Diğer Metotlar
 
         private void AddGold(int amount)
         {
             if (amount <= 0) return;
             Gold += amount;
         }
+
+        #endregion
     }
 }

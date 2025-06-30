@@ -1,8 +1,8 @@
-namespace BarbarosKs.core.Enums;
+namespace BarbarosKs.Domain.Enums;
 
 public enum CrewRole
 {
-    Captain, // Kaptan (oyuncu)
+    Captain, // Kaptan
     FirstMate, // Birinci subay
     Navigator, // Seyir subayı
     Gunner, // Topçu

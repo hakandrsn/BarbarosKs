@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
-using BarbarosKs.core.Enums; // FriendshipStatus gibi enum'lar için
+using BarbarosKs.core.Enums;
+using BarbarosKs.Domain.Enums; // FriendshipStatus gibi enum'lar için
 
 namespace BarbarosKs.Domain.Entities
 {
@@ -30,6 +31,10 @@ namespace BarbarosKs.Domain.Entities
             LastActivity = DateTime.UtcNow;
         }
 
+        #endregion
+
+        #region Özellikler
+
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
 
         [Required, MaxLength(50), MinLength(5)]
@@ -38,18 +43,25 @@ namespace BarbarosKs.Domain.Entities
         [MaxLength(255)] public string? AvatarUrl { get; private set; }
         [MaxLength(100)] public string? StatusMessage { get; private set; }
 
-        // --- HESAP GENELİ PARA BİRİMLERİ ---
+        #region Para Birimleri
+
         public int Pearls { get; private set; } = 100; // Premium para birimi
         public int Artifacts { get; private set; } = 0; // Nadir para birimi
 
-        // --- OYUNCU DURUMU ---
+        #endregion
+
+        #region Oyuncu Durumu
+
         public bool IsOnline { get; private set; }
         public DateTime LastActivity { get; private set; }
 
         public DateTime CreatedAt { get; private set; }
         public DateTime UpdatedAt { get; private set; }
 
-        // --- İLİŞKİLER ---
+        #endregion
+
+        #region İlişkiler
+
         [Required] public Guid AccountId { get; private set; }
         public Account Account { get; private set; } = null!;
 
@@ -58,15 +70,21 @@ namespace BarbarosKs.Domain.Entities
         public Guid? ActiveShipId { get; private set; }
         [ForeignKey(nameof(ActiveShipId))] public Ship? ActiveShip { get; private set; }
 
-        // --- SOSYAL İLİŞKİLER (ALTYAPI) ---
+        #endregion
+
+        #region SOSYAL İLİŞKİLER (ALTYAPI)
+
+        #region İlişkiler
+
         // Bu koleksiyonlar veritabanında tabloların oluşmasını sağlar.
         // Metotları ileride implemente edeceğiz.
         public ICollection<PlayerFriend> Friends { get; private set; } = new List<PlayerFriend>();
         public ICollection<PlayerMessage> SentMessages { get; private set; } = new List<PlayerMessage>();
         public ICollection<PlayerMessage> ReceivedMessages { get; private set; } = new List<PlayerMessage>();
 
+        #endregion
 
-        // --- METOTLAR (İŞ MANTIKLARI) ---
+        #region METOTLAR (İŞ MANTIKLARI)
 
         #region Profil Yönetimi
 
@@ -143,7 +161,7 @@ namespace BarbarosKs.Domain.Entities
         /// <param name="name">Geminin adı.</param>
         /// <param name="type">Geminin tipi (örn: "Sloop", "Galleon"). Bu tip, geminin başlangıç statlarını belirler.</param>
         /// <returns>Oluşturulan yeni Ship nesnesi.</returns>
-        public Ship AddShip(string name, string type)
+        public Ship AddShip(string name, ShipType type)
         {
             if (Ships.Count >= MaxShipsAllowed)
                 throw new InvalidOperationException($"En fazla {MaxShipsAllowed} gemiye sahip olunabilir.");

@@ -1,4 +1,4 @@
-namespace BarbarosKs.core.Enums;
+namespace BarbarosKs.Domain.Enums;
 
 public enum EquipmentSlotType
 {
@@ -12,4 +12,4 @@ public enum EquipmentSlotType
     Rudder, // Dümen
     Cabin, // Köşk
     Anchor // Çapa
-}
+}   

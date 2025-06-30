@@ -1,4 +1,4 @@
-namespace BarbarosKs.core.Enums;
+namespace BarbarosKs.Domain.Enums;
 
 public enum ItemType
 {

@@ -1,4 +1,4 @@
-namespace BarbarosKs.core.Enums;
+namespace BarbarosKs.Domain.Enums;
 
 public enum ItemRarity
 {
@@ -8,4 +8,4 @@ public enum ItemRarity
     Epic, // Destansı
     Legendary, // Efsanevi
     Mythical // Mitik
-}
+}   
