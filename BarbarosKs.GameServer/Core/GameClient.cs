@@ -1,5 +1,6 @@
 ﻿using System.Net.Sockets;
 using System.Text;
+using System.Collections.Generic;
 
 namespace BarbarosKs.GameServer.Core;
 
@@ -22,6 +23,8 @@ public class GameClient(string id, TcpClient tcpClient, IGameMessageHandler mess
 
     public async Task StartReceiving()
     {
+        var messageBuffer = new List<byte>();
+        
         while (IsConnected && tcpClient.Connected)
         {
             try
@@ -32,8 +35,33 @@ public class GameClient(string id, TcpClient tcpClient, IGameMessageHandler mess
                     break;
                 }
 
-                var message = Encoding.UTF8.GetString(_buffer, 0, bytesRead);
-                await messageHandler.HandleClientMessage(Id, message);
+                // Okunan byte'ları mesaj buffer'ına ekle
+                for (int i = 0; i < bytesRead; i++)
+                {
+                    messageBuffer.Add(_buffer[i]);
+                }
+                
+                // Mesaj sınırlayıcılarını kontrol et (\n ile ayrılmış JSON mesajları)
+                var messageData = Encoding.UTF8.GetString(messageBuffer.ToArray());
+                var messages = messageData.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                
+                if (messages.Length > 1)
+                {
+                    // Tam mesajları işle
+                    for (int j = 0; j < messages.Length - 1; j++)
+                    {
+                        var message = messages[j].Trim();
+                        if (!string.IsNullOrEmpty(message))
+                        {
+                            await messageHandler.HandleClientMessage(Id, message);
+                        }
+                    }
+                    
+                    // Son mesajı buffer'da tut (tam olmayabilir)
+                    var lastMessage = messages[messages.Length - 1];
+                    messageBuffer.Clear();
+                    messageBuffer.AddRange(Encoding.UTF8.GetBytes(lastMessage));
+                }
             }
             catch
             {
@@ -48,7 +76,8 @@ public class GameClient(string id, TcpClient tcpClient, IGameMessageHandler mess
         {
             try
             {
-                var data = Encoding.UTF8.GetBytes(message);
+                var messageWithDelimiter = message + "\n";
+                var data = Encoding.UTF8.GetBytes(messageWithDelimiter);
                 await _networkStream.WriteAsync(data);
                 await _networkStream.FlushAsync();
             }

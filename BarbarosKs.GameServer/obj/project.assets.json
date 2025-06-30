@@ -1016,7 +1016,7 @@
         "framework": ".NETCoreApp,Version=v8.0",
         "dependencies": {
           "BarbarosKs.Domain": "1.0.0",
-          "BarbarosKs.Shared.DTOs": "1.0.0"
+          "BarbarosKs.Shared": "1.0.0"
         },
         "compile": {
           "bin/placeholder/BarbarosKs.Application.dll": {}
@@ -1053,17 +1053,17 @@
           "bin/placeholder/BarbarosKs.Infrastructure.dll": {}
         }
       },
-      "BarbarosKs.Shared.DTOs/1.0.0": {
+      "BarbarosKs.Shared/1.0.0": {
         "type": "project",
         "framework": ".NETStandard,Version=v2.1",
         "dependencies": {
           "System.ComponentModel.Annotations": "5.0.0"
         },
         "compile": {
-          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+          "bin/placeholder/BarbarosKs.Shared.dll": {}
         },
         "runtime": {
-          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+          "bin/placeholder/BarbarosKs.Shared.dll": {}
         }
       }
     }
@@ -2957,10 +2957,10 @@
       "path": "../BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj",
       "msbuildProject": "../BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj"
     },
-    "BarbarosKs.Shared.DTOs/1.0.0": {
+    "BarbarosKs.Shared/1.0.0": {
       "type": "project",
-      "path": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj",
-      "msbuildProject": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj"
+      "path": "../BarbarosKs.Shared/BarbarosKs.Shared.csproj",
+      "msbuildProject": "../BarbarosKs.Shared/BarbarosKs.Shared.csproj"
     }
   },
   "projectFileDependencyGroups": {
@@ -2968,7 +2968,7 @@
       "BarbarosKs.Application >= 1.0.0",
       "BarbarosKs.Domain >= 1.0.0",
       "BarbarosKs.Infrastructure >= 1.0.0",
-      "BarbarosKs.Shared.DTOs >= 1.0.0",
+      "BarbarosKs.Shared >= 1.0.0",
       "Microsoft.Extensions.Hosting >= 8.0.1",
       "Microsoft.Extensions.Http >= 9.0.6",
       "Newtonsoft.Json >= 13.0.3",
@@ -2976,19 +2976,19 @@
     ]
   },
   "packageFolders": {
-    "/Users/hakandursun/.nuget/packages/": {}
+    "C:\\Users\\hakan\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.GameServer/BarbarosKs.GameServer.csproj",
+      "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
       "projectName": "BarbarosKs.GameServer",
-      "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.GameServer/BarbarosKs.GameServer.csproj",
-      "packagesPath": "/Users/hakandursun/.nuget/packages/",
-      "outputPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.GameServer/obj/",
+      "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\BarbarosKs.GameServer.csproj",
+      "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
+      "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.GameServer\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/Users/hakandursun/.nuget/NuGet/NuGet.Config"
+        "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
@@ -3000,17 +3000,17 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj"
             },
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/BarbarosKs.Domain.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/BarbarosKs.Domain.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
             },
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Infrastructure/BarbarosKs.Infrastructure.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Infrastructure\\BarbarosKs.Infrastructure.csproj"
             },
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared\\BarbarosKs.Shared.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared\\BarbarosKs.Shared.csproj"
             }
           }
         }
@@ -3063,7 +3063,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/Users/hakandursun/.dotnet/sdk/8.0.411/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Users\\hakan\\.dotnet\\sdk\\8.0.411/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

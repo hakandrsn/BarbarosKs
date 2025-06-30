@@ -25,17 +25,17 @@
           "bin/placeholder/BarbarosKs.Domain.dll": {}
         }
       },
-      "BarbarosKs.Shared.DTOs/1.0.0": {
+      "BarbarosKs.Shared/1.0.0": {
         "type": "project",
         "framework": ".NETStandard,Version=v2.1",
         "dependencies": {
           "System.ComponentModel.Annotations": "5.0.0"
         },
         "compile": {
-          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+          "bin/placeholder/BarbarosKs.Shared.dll": {}
         },
         "runtime": {
-          "bin/placeholder/BarbarosKs.Shared.DTOs.dll": {}
+          "bin/placeholder/BarbarosKs.Shared.dll": {}
         }
       }
     }
@@ -136,32 +136,32 @@
       "path": "../BarbarosKs.Domain/BarbarosKs.Domain.csproj",
       "msbuildProject": "../BarbarosKs.Domain/BarbarosKs.Domain.csproj"
     },
-    "BarbarosKs.Shared.DTOs/1.0.0": {
+    "BarbarosKs.Shared/1.0.0": {
       "type": "project",
-      "path": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj",
-      "msbuildProject": "../BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj"
+      "path": "../BarbarosKs.Shared/BarbarosKs.Shared.csproj",
+      "msbuildProject": "../BarbarosKs.Shared/BarbarosKs.Shared.csproj"
     }
   },
   "projectFileDependencyGroups": {
     "net8.0": [
       "BarbarosKs.Domain >= 1.0.0",
-      "BarbarosKs.Shared.DTOs >= 1.0.0"
+      "BarbarosKs.Shared >= 1.0.0"
     ]
   },
   "packageFolders": {
-    "/Users/hakandursun/.nuget/packages/": {}
+    "C:\\Users\\hakan\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj",
+      "projectUniqueName": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
       "projectName": "BarbarosKs.Application",
-      "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/BarbarosKs.Application.csproj",
-      "packagesPath": "/Users/hakandursun/.nuget/packages/",
-      "outputPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Application/obj/",
+      "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\BarbarosKs.Application.csproj",
+      "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
+      "outputPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Application\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/Users/hakandursun/.nuget/NuGet/NuGet.Config"
+        "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
@@ -173,11 +173,11 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/BarbarosKs.Domain.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Domain/BarbarosKs.Domain.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Domain\\BarbarosKs.Domain.csproj"
             },
-            "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj": {
-              "projectPath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj"
+            "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared\\BarbarosKs.Shared.csproj": {
+              "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared\\BarbarosKs.Shared.csproj"
             }
           }
         }
@@ -212,7 +212,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/Users/hakandursun/.dotnet/sdk/8.0.411/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Users\\hakan\\.dotnet\\sdk\\8.0.411/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

@@ -1,7 +1,7 @@
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.GameServer.Handlers;
 using BarbarosKs.GameServer.World;
-using BarbarosKs.Shared.DTOs.Game;
+using BarbarosKs.Shared.DTOs;
 using Newtonsoft.Json;
 
 namespace BarbarosKs.GameServer

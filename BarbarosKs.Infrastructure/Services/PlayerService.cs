@@ -2,7 +2,7 @@
 using BarbarosKs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using BarbarosKs.Shared.DTOs.DTOs;
+using BarbarosKs.Shared.DTOs;
 
 namespace BarbarosKs.Infrastructure.Services
 {

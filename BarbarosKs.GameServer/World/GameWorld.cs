@@ -1,7 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Numerics;
-using BarbarosKs.Domain.Entities;         // Domain entity'lerini kullanmak için
-using BarbarosKs.Shared.DTOs.Game;      // Gerçek zamanlı oyun DTO'larını kullanmak için
+using BarbarosKs.Domain.Entities; // Domain entity'lerini kullanmak için
+using BarbarosKs.Shared.DTOs; // Gerçek zamanlı oyun DTO'larını kullanmak için
 
 namespace BarbarosKs.GameServer.World
 {
@@ -12,7 +12,7 @@ namespace BarbarosKs.GameServer.World
     public class GameWorld
     {
         private readonly ILogger<GameWorld> _logger;
-        
+
         // Artık dünyadaki aktif gemileri Ship.Id'leri ile saklıyoruz.
         private readonly ConcurrentDictionary<Guid, Ship> _activeShips = new();
         private readonly object _worldLock = new();
@@ -29,7 +29,8 @@ namespace BarbarosKs.GameServer.World
         {
             if (_activeShips.TryAdd(ship.Id, ship))
             {
-                _logger.LogInformation("Gemi dünyaya eklendi: ShipId={ShipId}, PlayerId={PlayerId}", ship.Id, ship.PlayerId);
+                _logger.LogInformation("Gemi dünyaya eklendi: ShipId={ShipId}, PlayerId={PlayerId}", ship.Id,
+                    ship.PlayerId);
             }
         }
 
@@ -49,9 +50,10 @@ namespace BarbarosKs.GameServer.World
                     _logger.LogInformation("Gemi dünyadan kaldırıldı: ShipId={ShipId}", ship.Id);
                 }
             }
+
             return removedShipIds;
         }
-        
+
         /// <summary>
         /// Oyun dünyasında o anda aktif olan tüm gemilerin bir listesini döndürür.
         /// Worker sınıfının pozisyon güncellemelerini yayınlamak için kullanacağı metot.
@@ -104,16 +106,19 @@ namespace BarbarosKs.GameServer.World
             {
                 "PrimaryAttack" => ProcessAttackAction(actingShip, actionData),
                 // "UseAbility_Heal" => ProcessHealAbility(actingShip, actionData),
-                _ => Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData { Reason = "Bilinmeyen aksiyon tipi." })
+                _ => Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData
+                    { Reason = "Bilinmeyen aksiyon tipi." })
             };
         }
 
         private Task<S2C_ActionFailedData?> ProcessAttackAction(Ship attacker, C2S_PlayerActionData actionData)
         {
             // Hedef ID'si var mı ve dünyada böyle bir gemi var mı?
-            if (!Guid.TryParse(actionData.TargetEntityId, out var targetShipId) || !_activeShips.TryGetValue(targetShipId, out var targetShip))
+            if (!Guid.TryParse(actionData.TargetEntityId, out var targetShipId) ||
+                !_activeShips.TryGetValue(targetShipId, out var targetShip))
             {
-                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData { Reason = "Hedef bulunamadı." });
+                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData
+                    { Reason = "Hedef bulunamadı." });
             }
 
             // Menzil kontrolü
@@ -121,22 +126,38 @@ namespace BarbarosKs.GameServer.World
             var attackRange = 25f; // TODO: Bu değeri geminin statlarından al
             if (distance > attackRange)
             {
-                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData { Reason = "Hedef menzil dışında." });
+                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData
+                    { Reason = "Hedef menzil dışında." });
             }
-            
+
             // TODO: Cooldown (bekleme süresi) kontrolü
 
             // Hasarı hesapla
             var damage = 25; // TODO: Bu değeri geminin statlarından ve gülle tipinden hesapla
-            
+
             // Entity'nin kendi metodunu kullanarak hasarı uygula
             targetShip.TakeDamage(damage);
 
-            _logger.LogInformation("Saldırı işlendi: Attacker={AttackerId}, Target={TargetId}, Damage={Damage}", attacker.Id, targetShip.Id, damage);
+            _logger.LogInformation("Saldırı işlendi: Attacker={AttackerId}, Target={TargetId}, Damage={Damage}",
+                attacker.Id, targetShip.Id, damage);
 
             // Başarılı olduğuna dair null dönüyoruz.
             // Gerçek hasar ve can güncellemesi ayrı bir S2C_HealthUpdate mesajıyla tüm client'lara yayınlanacak.
             return Task.FromResult<S2C_ActionFailedData?>(null);
+        }
+
+        /// <summary>
+        /// Bir geminin pozisyon ve rotasyon verilerini günceller.
+        /// </summary>
+        public void UpdateShipTransform(Guid shipId, Vector3 position, Quaternion rotation, Vector3 velocity)
+        {
+            if (_activeShips.TryGetValue(shipId, out var ship))
+            {
+                ship.UpdateTransform(position, rotation);
+                ;
+                // Velocity şimdilik ship entity'sinde saklanmıyor, gerekirse Ship domain modelini güncelle
+                _logger.LogDebug("Gemi pozisyonu güncellendi: ShipId={ShipId}, Position={Position}", shipId, position);
+            }
         }
 
         /// <summary>

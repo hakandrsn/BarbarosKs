@@ -718,7 +718,7 @@
       "BarbarosKs.Application/1.0.0": {
         "dependencies": {
           "BarbarosKs.Domain": "1.0.0",
-          "BarbarosKs.Shared.DTOs": "1.0.0"
+          "BarbarosKs.Shared": "1.0.0"
         },
         "runtime": {
           "BarbarosKs.Application.dll": {
@@ -735,12 +735,12 @@
           }
         }
       },
-      "BarbarosKs.Shared.DTOs/1.0.0": {
+      "BarbarosKs.Shared/1.0.0": {
         "dependencies": {
           "System.ComponentModel.Annotations": "5.0.0"
         },
         "runtime": {
-          "BarbarosKs.Shared.DTOs.dll": {
+          "BarbarosKs.Shared.dll": {
             "assemblyVersion": "1.0.0",
             "fileVersion": "1.0.0.0"
           }
@@ -1114,7 +1114,7 @@
       "serviceable": false,
       "sha512": ""
     },
-    "BarbarosKs.Shared.DTOs/1.0.0": {
+    "BarbarosKs.Shared/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

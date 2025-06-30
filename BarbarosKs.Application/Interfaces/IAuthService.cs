@@ -1,6 +1,4 @@
-using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.DTOs.DTOs;
 
 namespace BarbarosKs.Application.Interfaces
 {

@@ -41,7 +41,11 @@ namespace BarbarosKs.Infrastructure.Data
             modelBuilder.Entity<Account>(e => e.HasIndex(a => a.Email).IsUnique());
             modelBuilder.Entity<Player>(e => e.HasIndex(p => p.Username).IsUnique());
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.PlayerId));
-            modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Type));
+            modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.Name).IsUnique());
+            
+            modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Code).IsUnique());
+            modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Name).IsUnique());
+            
             modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());
 
             // ===================================================================

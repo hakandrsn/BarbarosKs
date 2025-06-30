@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
     /// Bir geminin, liste görünümlerinde (örn: Gemi Seçim Ekranı) gösterilecek

@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
     /// Gemi seçim ekranı ve oyun lobisi için gerekli olan tüm veriyi bir arada tutan ana DTO.

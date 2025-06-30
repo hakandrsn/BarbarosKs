@@ -35,10 +35,10 @@ namespace BarbarosKs.Domain.Entities
         public Guid Id { get; private set; } = Guid.NewGuid();
 
         [Required, EmailAddress, MaxLength(100)]
-        public string Email { get; private set; }
+        public string Email { get; private set; } = null!;
 
         [Required]
-        public string PasswordHash { get; private set; }
+        public string PasswordHash { get; private set; } = null!;
 
         public bool IsEmailVerified { get; private set; }
         public DateTime LastLoginDate { get; private set; }

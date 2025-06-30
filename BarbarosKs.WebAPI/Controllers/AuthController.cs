@@ -1,6 +1,5 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.DTOs.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BarbarosKs.WebAPI.Controllers;

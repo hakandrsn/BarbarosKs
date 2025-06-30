@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     public class ShipStatDto
     {

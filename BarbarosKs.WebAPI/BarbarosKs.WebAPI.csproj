@@ -22,7 +22,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\BarbarosKs.Infrastructure\BarbarosKs.Infrastructure.csproj"/>
-        <ProjectReference Include="..\BarbarosKs.Shared.DTOs\BarbarosKs.Shared.DTOs.csproj"/>
+        <ProjectReference Include="..\BarbarosKs.Shared\BarbarosKs.Shared.csproj" />
     </ItemGroup>
 
 </Project>

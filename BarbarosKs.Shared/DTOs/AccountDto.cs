@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
     ///     Bir hesabın istemciye gösterilecek olan güvenli versiyonu.

@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace BarbarosKs.Shared.DTOs.Game
+namespace BarbarosKs.Shared.DTOs
 {
     #region Ana Mesaj Yapısı ve Tipleri
 

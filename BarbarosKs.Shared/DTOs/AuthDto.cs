@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
     /// Yeni bir kullanıcı kaydı oluşturmak için istemciden gönderilen veri.

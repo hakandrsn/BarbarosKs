@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BarbarosKs.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class ShipFix : Migration
+    public partial class RunShipMethos : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -62,17 +62,31 @@ namespace BarbarosKs.Infrastructure.Migrations
                     Id = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "text", nullable: false),
+                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     Type = table.Column<int>(type: "integer", nullable: false),
-                    EquipmentSlot = table.Column<int>(type: "integer", nullable: true),
-                    MaxStackSize = table.Column<int>(type: "integer", nullable: false),
+                    Icon = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Sprite = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Code = table.Column<int>(type: "integer", nullable: false),
                     RequiredLevel = table.Column<int>(type: "integer", nullable: false),
                     Weight = table.Column<int>(type: "integer", nullable: false),
+                    MaxStackSize = table.Column<int>(type: "integer", nullable: false),
+                    Rarity = table.Column<int>(type: "integer", nullable: false),
+                    EquipmentSlot = table.Column<int>(type: "integer", nullable: true),
+                    Durability = table.Column<int>(type: "integer", nullable: false),
+                    MaxDurability = table.Column<int>(type: "integer", nullable: false),
                     IsTradable = table.Column<bool>(type: "boolean", nullable: false),
                     IsUnique = table.Column<bool>(type: "boolean", nullable: false),
+                    IsQuestItem = table.Column<bool>(type: "boolean", nullable: false),
                     VendorSellPrice = table.Column<int>(type: "integer", nullable: false),
-                    Rarity = table.Column<int>(type: "integer", nullable: false),
-                    PropertiesJson = table.Column<string>(type: "text", nullable: true)
+                    VendorBuyPrice = table.Column<int>(type: "integer", nullable: false),
+                    IsConsumable = table.Column<bool>(type: "boolean", nullable: false),
+                    CooldownSeconds = table.Column<int>(type: "integer", nullable: false),
+                    UsageLimit = table.Column<int>(type: "integer", nullable: false),
+                    ExpirationDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    PropertiesJson = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -311,7 +325,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Type = table.Column<string>(type: "text", nullable: false),
+                    Type = table.Column<int>(type: "integer", nullable: false),
                     PositionX = table.Column<float>(type: "real", nullable: false),
                     PositionY = table.Column<float>(type: "real", nullable: false),
                     PositionZ = table.Column<float>(type: "real", nullable: false),
@@ -324,6 +338,25 @@ namespace BarbarosKs.Infrastructure.Migrations
                     MaxHull = table.Column<int>(type: "integer", nullable: false),
                     CurrentVigor = table.Column<int>(type: "integer", nullable: false),
                     MaxVigor = table.Column<int>(type: "integer", nullable: false),
+                    AttackPower = table.Column<float>(type: "real", nullable: false),
+                    Armor = table.Column<float>(type: "real", nullable: false),
+                    Speed = table.Column<float>(type: "real", nullable: false),
+                    Maneuverability = table.Column<float>(type: "real", nullable: false),
+                    CannonPower = table.Column<float>(type: "real", nullable: false),
+                    HitRate = table.Column<float>(type: "real", nullable: false),
+                    CriticalHitChance = table.Column<float>(type: "real", nullable: false),
+                    CriticalHitDamage = table.Column<float>(type: "real", nullable: false),
+                    SkillPower = table.Column<float>(type: "real", nullable: false),
+                    SkillCooldownReduction = table.Column<float>(type: "real", nullable: false),
+                    DodgeChance = table.Column<float>(type: "real", nullable: false),
+                    HealingPower = table.Column<float>(type: "real", nullable: false),
+                    HealingCannonPower = table.Column<float>(type: "real", nullable: false),
+                    HealingHitRate = table.Column<float>(type: "real", nullable: false),
+                    HealingCriticalChance = table.Column<float>(type: "real", nullable: false),
+                    HealingCriticalMultiplier = table.Column<float>(type: "real", nullable: false),
+                    HealingRange = table.Column<float>(type: "real", nullable: false),
+                    TradeCapacity = table.Column<int>(type: "integer", nullable: false),
+                    ExplorationRange = table.Column<float>(type: "real", nullable: false),
                     Level = table.Column<int>(type: "integer", nullable: false),
                     Experience = table.Column<int>(type: "integer", nullable: false),
                     Gold = table.Column<int>(type: "integer", nullable: false),
@@ -344,6 +377,40 @@ namespace BarbarosKs.Infrastructure.Migrations
                         name: "FK_Ships_Players_PlayerId",
                         column: x => x.PlayerId,
                         principalTable: "Players",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ShipCrew",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Role = table.Column<int>(type: "integer", nullable: false),
+                    ShipId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Level = table.Column<int>(type: "integer", nullable: false),
+                    Experience = table.Column<int>(type: "integer", nullable: false),
+                    Loyalty = table.Column<int>(type: "integer", nullable: false),
+                    Salary = table.Column<int>(type: "integer", nullable: false),
+                    Morale = table.Column<int>(type: "integer", nullable: false),
+                    Fatigue = table.Column<int>(type: "integer", nullable: false),
+                    PropertiesJson = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    HiredAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    LastWorkedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    IsOnDuty = table.Column<bool>(type: "boolean", nullable: false),
+                    IsInjured = table.Column<bool>(type: "boolean", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ShipCrew", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ShipCrew_Ships_ShipId",
+                        column: x => x.ShipId,
+                        principalTable: "Ships",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -406,9 +473,16 @@ namespace BarbarosKs.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Items_Type",
+                name: "IX_Items_Code",
                 table: "Items",
-                column: "Type");
+                column: "Code",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Items_Name",
+                table: "Items",
+                column: "Name",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PlayerAchievements_AchievementId",
@@ -469,9 +543,20 @@ namespace BarbarosKs.Infrastructure.Migrations
                 column: "ResultItemId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_ShipCrew_ShipId",
+                table: "ShipCrew",
+                column: "ShipId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ShipLogs_ShipId",
                 table: "ShipLogs",
                 column: "ShipId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Ships_Name",
+                table: "Ships",
+                column: "Name",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Ships_PlayerId",
@@ -577,6 +662,9 @@ namespace BarbarosKs.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "RecipeIngredients");
+
+            migrationBuilder.DropTable(
+                name: "ShipCrew");
 
             migrationBuilder.DropTable(
                 name: "ShipLogs");

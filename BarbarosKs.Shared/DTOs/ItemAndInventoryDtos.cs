@@ -1,6 +1,6 @@
 // --- Dosya: ItemAndInventoryDtos.cs ---
 
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
     /// Bir eşyanın ana tanımını temsil eder.

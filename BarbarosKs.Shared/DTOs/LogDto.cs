@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace BarbarosKs.Shared.DTOs.DTOs
+namespace BarbarosKs.Shared.DTOs
 {
     public class ShipLogDto
     {

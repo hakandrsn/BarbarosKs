@@ -609,3 +609,4 @@ C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\refint\BarbarosKs.WebAPI.
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.pdb
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.genruntimeconfig.cache
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\ref\BarbarosKs.WebAPI.dll
+C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.MvcApplicationPartsAssemblyInfo.cs

@@ -20,7 +20,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BarbarosKs.Application", "B
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Presentation", "Presentation", "{15F28DC5-347A-40EE-B786-32440C0360D1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BarbarosKs.Shared.DTOs", "BarbarosKs.Shared.DTOs\BarbarosKs.Shared.DTOs.csproj", "{8911924A-C59D-4318-9E2D-9703265486EE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BarbarosKs.Shared", "BarbarosKs.Shared\BarbarosKs.Shared.csproj", "{8911924A-C59D-4318-9E2D-9703265486EE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

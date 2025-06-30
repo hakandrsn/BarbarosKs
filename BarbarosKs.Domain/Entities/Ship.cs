@@ -19,8 +19,6 @@ namespace BarbarosKs.Domain.Entities
         public Ship(string name, ShipType type, Guid playerId)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentNullException(nameof(name));
-            if (type == null) throw new ArgumentNullException(nameof(type));
-            if (playerId == null) throw new ArgumentNullException(nameof(playerId));
 
             Name = name;
             Type = type;
@@ -49,7 +47,7 @@ namespace BarbarosKs.Domain.Entities
         #region Özellikler
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
-        [Required, MaxLength(100)] public string Name { get; private set; }
+        [Required, MaxLength(100)] public string Name { get; private set; } = null!;
         [Required] public ShipType Type { get; private set; } // Örn: "Gonzales", "Marta"
 
         // --- POZİSYON ve ROTASYON ---
@@ -101,7 +99,7 @@ namespace BarbarosKs.Domain.Entities
         public int MaxHull { get; private set; } // Can Puanı (HP)
         public int CurrentVigor { get; private set; } // Yetenek Enerjisi (Mana)
         public int MaxVigor { get; private set; } // Yetenek Enerjisi (Mana)
-        
+
         // --- SAVAŞ STATLARı ---
         public float AttackPower { get; private set; } // Normal saldırı gücü
         public float Armor { get; private set; } // Zırh (gelen hasarı azaltma oranı %)
@@ -114,7 +112,7 @@ namespace BarbarosKs.Domain.Entities
         public float SkillPower { get; private set; } // Yetenek gücü (çarpan)
         public float SkillCooldownReduction { get; private set; } // Yetenek bekleme süresi azaltma (%)
         public float DodgeChance { get; private set; } // Kaçınma şansı (%)
-        
+
         // --- ŞİFA TOPU STATLARı ---
         public float HealingPower { get; private set; } // Şifa gücü (temel şifa miktarı)
         public float HealingCannonPower { get; private set; } // Şifa topu gücü (çarpan)
@@ -122,7 +120,7 @@ namespace BarbarosKs.Domain.Entities
         public float HealingCriticalChance { get; private set; } // Şifa topu kritik şansı (%)
         public float HealingCriticalMultiplier { get; private set; } // Şifa topu kritik çarpanı
         public float HealingRange { get; private set; } // Şifa topu menzili
-        
+
         // --- TİCARET VE KEŞİF STATLARı ---
         public int TradeCapacity { get; private set; } // Ticaret Kapasitesi
         public float ExplorationRange { get; private set; } // Keşif Menzili
@@ -158,7 +156,7 @@ namespace BarbarosKs.Domain.Entities
         // --- OYUNCU İLİŞKİSİ ---
         [Required] public Guid PlayerId { get; private set; }
         [ForeignKey(nameof(PlayerId))] public Player? Player { get; private set; }
-        
+
         // --- TAYFA İLİŞKİSİ ---
         public ICollection<ShipCrew> Crew { get; private set; } = new List<ShipCrew>();
         public ICollection<EquipmentSlot> Equipment { get; private set; } = new List<EquipmentSlot>();
@@ -338,7 +336,7 @@ namespace BarbarosKs.Domain.Entities
             var baseTradeCapacity = 200 + (Level * 5);
             var baseExplorationRange = 50f + (Level * 0.25f);
             var baseDodgeChance = 1f + (Level * 0.01f);
-            
+
             // Şifa topu temel statları
             var baseHealingPower = 3f + (Level * 0.015f);
             var baseHealingCannonPower = 1f + (Level * 0.004f);
@@ -346,7 +344,7 @@ namespace BarbarosKs.Domain.Entities
             var baseHealingCriticalChance = 3f + (Level * 0.02f);
             var baseHealingCriticalMultiplier = 1.2f + (Level * 0.003f);
             var baseHealingRange = 40f + (Level * 0.2f);
-            
+
             // Gemi tipine göre özelleştirmeler ve bonuslar
             switch (shipType)
             {
@@ -375,7 +373,7 @@ namespace BarbarosKs.Domain.Entities
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance;
                     break;
-                    
+
                 case ShipType.Marta: // Healer - Şifa odaklı, yük kapasitesi artışı
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 120 + (Level * 10); // Şifa için daha fazla mana
@@ -401,7 +399,7 @@ namespace BarbarosKs.Domain.Entities
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance;
                     break;
-                    
+
                 case ShipType.Aziz: // Merchant - Ticaret odaklı, düşük saldırı
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 90 + (Level * 7);
@@ -427,7 +425,7 @@ namespace BarbarosKs.Domain.Entities
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance * 1.01f; // +1% item düşürme ihtimali (dodge olarak temsil)
                     break;
-                    
+
                 case ShipType.Zoro: // Fighter - Savaş odaklı, yavaş ama güçlü
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 110 + (Level * 9);
@@ -453,7 +451,7 @@ namespace BarbarosKs.Domain.Entities
                     ExplorationRange = baseExplorationRange + 10f; // +10 saldırı menzili (exploration olarak temsil)
                     DodgeChance = baseDodgeChance;
                     break;
-                    
+
                 case ShipType.Bazengineer: // Engineer - Dayanıklılık ve tamir odaklı
                     MaxHull = (int)(baseMaxHull * 1.10f); // +10% dayanıklılık
                     MaxVigor = (int)((100 + (Level * 8)) * 1.10f); // +10% mana
@@ -479,11 +477,11 @@ namespace BarbarosKs.Domain.Entities
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance;
                     break;
-                    
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(shipType), shipType, null);
             }
-            
+
             // Maksimum değerleri kontrol et
             AttackPower = Math.Min(AttackPower, 25f);
             Armor = Math.Min(Armor, 15f);
@@ -498,7 +496,7 @@ namespace BarbarosKs.Domain.Entities
             TradeCapacity = Math.Min(TradeCapacity, 700);
             ExplorationRange = Math.Min(ExplorationRange, 75f);
             DodgeChance = Math.Min(DodgeChance, 2f);
-            
+
             // Şifa topu maksimum değerleri kontrol et
             HealingPower = Math.Min(HealingPower, 15f);
             HealingCannonPower = Math.Min(HealingCannonPower, 1.4f);
@@ -520,7 +518,7 @@ namespace BarbarosKs.Domain.Entities
         public CrewProperties CalculateCrewBonuses()
         {
             var totalBonuses = new CrewProperties();
-            
+
             if (Crew == null || !Crew.Any())
                 return totalBonuses;
 
@@ -795,7 +793,7 @@ namespace BarbarosKs.Domain.Entities
         {
             if (crewMember == null) throw new ArgumentNullException(nameof(crewMember));
             if (crewMember.ShipId != Id) throw new ArgumentException("Crew member belongs to different ship");
-            
+
             Crew.Add(crewMember);
             UpdatedAt = DateTime.UtcNow;
         }
@@ -807,7 +805,7 @@ namespace BarbarosKs.Domain.Entities
         {
             var crewMember = Crew?.FirstOrDefault(c => c.Id == crewMemberId);
             if (crewMember == null) return false;
-            
+
             crewMember.SetActive(false);
             UpdatedAt = DateTime.UtcNow;
             return true;
