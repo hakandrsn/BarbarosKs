@@ -1,6 +1,7 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Domain.Entities;
+using BarbarosKs.Domain.Enums;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs.DTOs;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ namespace BarbarosKs.Infrastructure.Services
             var newPlayer = new Player(request.Username, newAccount.Id, newAccount);
 
             // 2. Player'ın AddShip metoduyla gemiyi oluştur ve koleksiyona ekle.
-            newPlayer.AddShip("Denizlerin Vârisi", "Sloop");
+            newPlayer.AddShip("Barbaros", ShipType.Gonzales);
 
             // 3. Player'ı Account'a ata.
             newAccount.SetPlayer(newPlayer);

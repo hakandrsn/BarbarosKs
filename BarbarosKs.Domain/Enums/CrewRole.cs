@@ -10,5 +10,8 @@ public enum CrewRole
     Surgeon, // Cerrah
     Carpenter, // Marangoz
     Cook, // Aşçı
-    Sailor // Normal denizci
+    Sailor, // Normal denizci
+    Engineer,
+    Doctor,
+    Lookout
 }

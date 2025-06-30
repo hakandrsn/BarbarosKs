@@ -46,8 +46,6 @@ namespace BarbarosKs.Domain.Entities
             IsInCombat = false;
         }
 
-        #endregion
-
         #region Özellikler
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();

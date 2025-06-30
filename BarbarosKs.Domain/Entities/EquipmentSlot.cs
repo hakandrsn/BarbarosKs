@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using BarbarosKs.core.Enums;
+using BarbarosKs.Domain.Enums;
 
 namespace BarbarosKs.Domain.Entities;
 

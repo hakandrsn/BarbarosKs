@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
-using BarbarosKs.core.Enums;
 using BarbarosKs.Domain.Enums; // FriendshipStatus gibi enum'lar için
 
 namespace BarbarosKs.Domain.Entities
@@ -30,10 +29,6 @@ namespace BarbarosKs.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
             LastActivity = DateTime.UtcNow;
         }
-
-        #endregion
-
-        #region Özellikler
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
 
@@ -72,8 +67,6 @@ namespace BarbarosKs.Domain.Entities
 
         #endregion
 
-        #region SOSYAL İLİŞKİLER (ALTYAPI)
-
         #region İlişkiler
 
         // Bu koleksiyonlar veritabanında tabloların oluşmasını sağlar.
@@ -83,8 +76,6 @@ namespace BarbarosKs.Domain.Entities
         public ICollection<PlayerMessage> ReceivedMessages { get; private set; } = new List<PlayerMessage>();
 
         #endregion
-
-        #region METOTLAR (İŞ MANTIKLARI)
 
         #region Profil Yönetimi
 

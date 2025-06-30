@@ -8,5 +8,6 @@ public enum ItemType
     Currency, // Para birimi (bu enumda olmayabilir ama bir kategori)
     Asset, // Kozmetik (gemi görünümü, yelken rengi)
     Generic, // Genel Eşya (Odun, Kumaş vb.)
-    Quest // Görev Eşyası
+    QuestItem, // Görev Eşyası
+    Material
 }
