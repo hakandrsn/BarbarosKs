@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Numerics;
+using BarbarosKs.Domain.Enums;
 
 namespace BarbarosKs.Domain.Entities
 {
@@ -10,29 +11,31 @@ namespace BarbarosKs.Domain.Entities
     /// </summary>
     public class Ship
     {
-        private Ship() { } // EF Core için
+        private Ship()
+        {
+        } // EF Core için
 
-        public Ship(string name, string type, Guid playerId)
+        public Ship(string name, ShipType type, Guid playerId)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentNullException(nameof(name));
-            if (string.IsNullOrWhiteSpace(type)) throw new ArgumentNullException(nameof(type));
+            if (string.IsNullOrWhiteSpace(type.ToString())) throw new ArgumentNullException(nameof(type));
 
             Name = name;
             Type = type;
             PlayerId = playerId;
-            
+
             // Gemi tipine göre başlangıç statlarını ve can/vigor değerlerini ata
             InitializeStatsByType(type);
             CurrentHull = MaxHull;
             CurrentVigor = MaxVigor;
-            
+
             // Başlangıç pozisyonunu ve rotasyonunu ayarla
             Position = Vector3.Zero;
             Rotation = Quaternion.Identity;
-            
+
             CreatedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
-            
+
             IsActive = true;
             IsDocked = true;
             IsInCombat = false;
@@ -40,8 +43,8 @@ namespace BarbarosKs.Domain.Entities
 
         [Key] public Guid Id { get; private set; } = Guid.NewGuid();
         [Required, MaxLength(100)] public string Name { get; private set; }
-        [Required] public string Type { get; private set; } // Örn: "Sloop", "Galleon"
-        
+        [Required] public ShipType Type { get; private set; } // Örn: "Gonzales", "Marta"
+
         // --- POZİSYON ve ROTASYON ---
 
         // EF Core'un veritabanına kaydedeceği basit (primitive) tipler.
@@ -83,6 +86,7 @@ namespace BarbarosKs.Domain.Entities
                 RotationW = value.W;
             }
         }
+
         public bool IsActive { get; private set; }
 
         // --- TEMEL STATLAR ---
@@ -90,12 +94,12 @@ namespace BarbarosKs.Domain.Entities
         public int MaxHull { get; private set; }
         public int CurrentVigor { get; private set; } // Yetenek Enerjisi (Mana)
         public int MaxVigor { get; private set; }
-        
+
         // --- İLERLEME (PROGRESSION) ---
         public int Level { get; private set; } = 1;
         public int Experience { get; private set; } = 0;
         public int RequiredExperienceForNextLevel => (int)(Level * 1000 * 1.25);
-        
+
         // --- GEMİYE ÖZEL PARA BİRİMİ ---
         public int Gold { get; private set; } = 5000;
 
@@ -107,7 +111,7 @@ namespace BarbarosKs.Domain.Entities
         // --- SAVAŞ İSTATİSTİKLERİ ---
         public int Victories { get; private set; } = 0;
         public int Defeats { get; private set; } = 0;
-        
+
         // --- AMBAR (HOLD) SİSTEMİ ---
         public int MaxHoldWeight { get; private set; } = 100; // Kg
         public int CurrentHoldWeight => Hold.Sum(i => i.Quantity * i.Item.Weight);
@@ -115,7 +119,7 @@ namespace BarbarosKs.Domain.Entities
 
         // --- GÜLLE SİSTEMİ ---
         public string? ActiveCannonballType { get; private set; } // Aktif olarak seçili gülle tipi (ItemId gibi)
-        
+
         public DateTime CreatedAt { get; private set; }
         public DateTime UpdatedAt { get; private set; }
 
@@ -129,8 +133,17 @@ namespace BarbarosKs.Domain.Entities
 
         #region Durum ve Aktivasyon
 
-        public void Activate() { IsActive = true; UpdatedAt = DateTime.UtcNow; }
-        public void Deactivate() { IsActive = false; UpdatedAt = DateTime.UtcNow; }
+        public void Activate()
+        {
+            IsActive = true;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void Deactivate()
+        {
+            IsActive = false;
+            UpdatedAt = DateTime.UtcNow;
+        }
 
         /// <summary>
         /// Geminin en son bilinen pozisyonunu ve rotasyonunu günceller.
@@ -160,7 +173,7 @@ namespace BarbarosKs.Domain.Entities
             CurrentHull = Math.Min(CurrentHull + amount, MaxHull);
             UpdatedAt = DateTime.UtcNow;
         }
-        
+
         public bool TrySpendVigor(int amount)
         {
             if (amount <= 0 || CurrentVigor < amount) return false;
@@ -226,10 +239,10 @@ namespace BarbarosKs.Domain.Entities
                 existingItem.AddQuantity(quantity);
             else
                 Hold.Add(new InventoryItem(Id, item.Id, quantity));
-            
+
             UpdatedAt = DateTime.UtcNow;
         }
-        
+
         public bool TryRemoveFromHold(int itemId, int quantity)
         {
             // ... Miktarı kontrol et ve envanterden çıkar ...
@@ -245,7 +258,7 @@ namespace BarbarosKs.Domain.Entities
             // var cannonballInHold = Hold.FirstOrDefault(i => i.Item.Type == "Cannonball" && i.Item.Identifier == cannonballItemType);
             // if (cannonballInHold == null || cannonballInHold.Quantity <= 0)
             //     throw new InvalidOperationException("Bu gülle ambarınızda mevcut değil.");
-            
+
             ActiveCannonballType = cannonballItemType;
             UpdatedAt = DateTime.UtcNow;
         }
@@ -256,7 +269,7 @@ namespace BarbarosKs.Domain.Entities
         public bool TryFireCannonball()
         {
             if (string.IsNullOrEmpty(ActiveCannonballType)) return false;
-            
+
             // İlgili gülle item'ını ambarda bul ve miktarını azalt.
             // if(TryRemoveFromHold(activeCannonballItemId, 1)) { ... }
 
@@ -269,38 +282,46 @@ namespace BarbarosKs.Domain.Entities
         /// Gemi tipine ve seviyesine göre temel statları (can, vigor, kargo vb.) ayarlar.
         /// Bu metot, gemi ilk oluşturulduğunda ve seviye atladığında çağrılır.
         /// </summary>
-        private void InitializeStatsByType(string shipType)
+        private void InitializeStatsByType(ShipType shipType)
         {
             // Gemi tipine göre başlangıç değerlerini ve seviye başına artışları belirle
-            switch (shipType.ToLower())
+            switch (shipType)
             {
-                case "sloop": // Hızlı ve çevik ama dayanıksız
+                case ShipType.Aziz: // Ticaret ustası
                     MaxHull = 500 + (Level * 25);
                     MaxVigor = 80 + (Level * 5);
                     MaxHoldWeight = 50 + (Level * 10);
                     break;
-                case "galleon": // Yavaş ve hantal ama dayanıklı ve güçlü
+                case ShipType.Bazengineer: // Yavaş ve hantal ama dayanıklı ve güçlü
                     MaxHull = 1200 + (Level * 60);
                     MaxVigor = 120 + (Level * 10);
                     MaxHoldWeight = 200 + (Level * 20);
                     break;
-                case "gonzales":
+                case ShipType.Gonzales:
                     MaxHull = 900 + (Level * 40);
                     MaxVigor = 160 + (Level * 15);
                     MaxHoldWeight = 70 + (Level * 10);
                     break;
-                default: // Varsayılan
-                    MaxHull = 1000 + (Level * 40);
-                    MaxVigor = 100 + (Level * 8);
-                    MaxHoldWeight = 100 + (Level * 15);
+                case ShipType.Marta:
+                    MaxHull = 900 + (Level * 40);
+                    MaxVigor = 160 + (Level * 15);
+                    MaxHoldWeight = 70 + (Level * 10);
                     break;
+                case ShipType.Zoro:
+                    MaxHull = 900 + (Level * 40);
+                    MaxVigor = 160 + (Level * 15);
+                    MaxHoldWeight = 70 + (Level * 10);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(shipType), shipType, null);
             }
+
             UpdatedAt = DateTime.UtcNow;
         }
-        
+
         private void AddGold(int amount)
         {
-            if(amount <= 0) return;
+            if (amount <= 0) return;
             Gold += amount;
         }
     }

@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "dgSpecHash": "WAof0vdABNk=",
+  "dgSpecHash": "fZ6ws9PQazY=",
   "success": true,
-  "projectFilePath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared.DTOs\\BarbarosKs.Shared.DTOs.csproj",
+  "projectFilePath": "/Users/hakandursun/Desktop/dev/my/Barbaros/BarbarosKsServer/BarbarosKs.Shared.DTOs/BarbarosKs.Shared.DTOs.csproj",
   "expectedPackageFiles": [
-    "C:\\Users\\hakan\\.nuget\\packages\\system.componentmodel.annotations\\5.0.0\\system.componentmodel.annotations.5.0.0.nupkg.sha512"
+    "/Users/hakandursun/.nuget/packages/system.componentmodel.annotations/5.0.0/system.componentmodel.annotations.5.0.0.nupkg.sha512"
   ],
   "logs": []
 }

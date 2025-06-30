@@ -1,8 +1,24 @@
-# BarbarosKs
-# BarbarosKs
-# BarbarosKs MMO Projesi Yönetim Kılavuzu
+# BarbarosKs MMO Game Server
 
-Bu kılavuz, BarbarosKs MMO projesini tek bir komut noktasından yönetmek için hazırlanmıştır. Proje, bir Game Server ve Web API bileşenlerinden oluşmaktadır. Bu kılavuzda, bu bileşenleri nasıl başlatıp durduracağınız ve proje durumunu nasıl kontrol edeceğiniz anlatılmaktadır.
+**Modern .NET 8.0 ile geliştirilmiş tam özellikli MMO oyun sunucusu**
+
+BarbarosKs, Clean Architecture prensiplerine uygun olarak tasarlanmış, gerçek zamanlı multiplayer oyun deneyimi sunan kapsamlı bir MMO sunucu çözümüdür.
+
+## 📚 Dokümantasyon
+
+### Proje Dokümantasyonu
+- [📋 Proje Genel Bakış](Docs/00-Project-Overview.md) - Mimari ve genel bilgiler
+- [🌐 Web API Dokümantasyonu](Docs/01-BarbarosKs-WebAPI.md) - REST API servisi
+- [🎮 Game Server Dokümantasyonu](Docs/02-BarbarosKs-GameServer.md) - Gerçek zamanlı oyun sunucusu
+- [🏗️ Domain Dokümantasyonu](Docs/03-BarbarosKs-Domain.md) - Business logic katmanı
+- [⚙️ Application Dokümantasyonu](Docs/04-BarbarosKs-Application.md) - Use cases ve CQRS
+- [🔧 Infrastructure Dokümantasyonu](Docs/05-BarbarosKs-Infrastructure.md) - Data access katmanı
+- [📦 Shared DTOs Dokümantasyonu](Docs/06-BarbarosKs-Shared-DTOs.md) - Paylaşılan veri modelleri
+- [🖥️ Ana Proje Dokümantasyonu](Docs/07-BarbarosKs-Main.md) - Konsol uygulaması
+
+### Hızlı Başlangıç Kılavuzu
+
+Bu kılavuz, BarbarosKs MMO projesini tek bir komut noktasından yönetmek için hazırlanmıştır. Proje, bir Game Server ve Web API bileşenlerinden oluşmaktadır.
 
 ## Kurulum Gereksinimleri
 
