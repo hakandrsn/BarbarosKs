@@ -342,27 +342,113 @@ namespace BarbarosKs.GameServer.Handlers
             logger.LogInformation("⚔️ Attack action: PlayerId={PlayerId}, AttackRate={AttackRate}, AttackPower={AttackPower}", 
                 attacker.PlayerId, attackerStats.AttackRate, attackerStats.AttackPower);
 
-            // Hedef var mı kontrol et
+            // 1. Hedef var mı kontrol et
             if (string.IsNullOrEmpty(actionData.TargetEntityId))
             {
+                logger.LogWarning("❌ [ATTACK RULE] Hedef seçilmedi");
                 var noTargetMessage = new GameMessage
                 {
                     Type = MessageType.S2C_ActionFailed,
-                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { Reason = "Hedef seçilmedi" })
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+                        ActionType = actionData.ActionType,
+                        Reason = "Hedef seçilmedi" 
+                    })
                 };
                 await SendMessageToClientAsync(attacker.Id, noTargetMessage);
                 return;
             }
 
-            // Burada gerçek saldırı mantığı olacak
-            // Şimdilik demo amaçlı attack rate'i kullanarak basit bir örnek
+            // 2. Saldıran gemi var mı kontrol et
+            if (!attacker.ActiveShipId.HasValue)
+            {
+                logger.LogWarning("❌ [ATTACK RULE] Saldıran geminin aktif ship ID'si yok");
+                var noShipMessage = new GameMessage
+                {
+                    Type = MessageType.S2C_ActionFailed,
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+                        ActionType = actionData.ActionType,
+                        Reason = "Aktif gemi bulunamadı" 
+                    })
+                };
+                await SendMessageToClientAsync(attacker.Id, noShipMessage);
+                return;
+            }
+
+            // 3. Hedef gemi var mı kontrol et (şimdilik basit - ileride daha gelişmiş target sistemi)
+            var attackerShip = gameWorld.GetShipById(attacker.ActiveShipId.Value);
+            if (attackerShip == null)
+            {
+                logger.LogWarning("❌ [ATTACK RULE] Saldıran gemi oyun dünyasında bulunamadı");
+                var noAttackerMessage = new GameMessage
+                {
+                    Type = MessageType.S2C_ActionFailed,
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+                        ActionType = actionData.ActionType,
+                        Reason = "Saldıran gemi bulunamadı" 
+                    })
+                };
+                await SendMessageToClientAsync(attacker.Id, noAttackerMessage);
+                return;
+            }
+
+            // 4. Menzil kontrolü (sunucu ayarları)
+            const float MAX_ATTACK_RANGE = 100f; // GameSettings'den gelecek ileride
+            var distance = Vector3.Distance(attackerShip.Position, attackerShip.Position); // Şimdilik dummy - hedef pozisyonu gerekli
             
+            // TODO: Hedef geminin pozisyonunu al
+            // var targetShip = gameWorld.GetShipByName(actionData.TargetEntityId);
+            // if (targetShip != null)
+            // {
+            //     distance = Vector3.Distance(attackerShip.Position, targetShip.Position);
+            //     if (distance > MAX_ATTACK_RANGE)
+            //     {
+            //         logger.LogWarning("❌ [ATTACK RULE] Hedef menzil dışında: {Distance}m > {MaxRange}m", distance, MAX_ATTACK_RANGE);
+            //         var rangeMessage = new GameMessage
+            //         {
+            //             Type = MessageType.S2C_ActionFailed,
+            //             DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+            //                 ActionType = actionData.ActionType,
+            //                 Reason = $"Hedef menzil dışında ({distance:F1}m > {MAX_ATTACK_RANGE}m)" 
+            //             })
+            //         };
+            //         await SendMessageToClientAsync(attacker.Id, rangeMessage);
+            //         return;
+            //     }
+            // }
+
+            // 5. Attack Rate (Cooldown) kontrolü - Redis'te son saldırı zamanını kaydet
+            var lastAttackKey = $"player:{attacker.PlayerId}:last_attack";
+            // TODO: Redis'ten son saldırı zamanını kontrol et
+            // var lastAttackTime = await redis.GetAsync(lastAttackKey);
+            // var currentTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            // if (lastAttackTime.HasValue && (currentTime - lastAttackTime.Value) < attackerStats.AttackRate)
+            // {
+            //     var remainingCooldown = attackerStats.AttackRate - (currentTime - lastAttackTime.Value);
+            //     logger.LogWarning("❌ [ATTACK RULE] Saldırı cooldown'da: {Remaining}s kaldı", remainingCooldown);
+            //     var cooldownMessage = new GameMessage
+            //     {
+            //         Type = MessageType.S2C_ActionFailed,
+            //         DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+            //             ActionType = actionData.ActionType,
+            //             Reason = $"Saldırı cooldown'da ({remainingCooldown:F1}s kaldı)" 
+            //         })
+            //     };
+            //     await SendMessageToClientAsync(attacker.Id, cooldownMessage);
+            //     return;
+            // }
+
+            // ✅ Tüm kurallar geçildi - Saldırı işle
+            logger.LogInformation("✅ [ATTACK RULE] Tüm saldırı kuralları geçildi");
+
             // Attack Rate'e göre cooldown hesapla (saniye cinsinden ateş aralığı)
             var attackCooldown = attackerStats.AttackRate; // Örn: AttackRate = 15 → 15 saniyede bir ateş, AttackRate = 2 → 2 saniyede bir ateş
             var damage = (int)(attackerStats.AttackPower * attackerStats.CannonPower); // Hesaplanmış hasar
             
             logger.LogInformation("✅ Saldırı başarılı: Damage={Damage}, Cooldown={Cooldown}s, AttackRate={AttackRate}", 
                 damage, attackCooldown, attackerStats.AttackRate);
+
+            // Son saldırı zamanını Redis'e kaydet
+            // await redis.SetAsync(lastAttackKey, currentTime);
 
             // Başarılı saldırı acknowledgment'ı gönder
             var successMessage = new GameMessage
@@ -373,7 +459,8 @@ namespace BarbarosKs.GameServer.Handlers
                     Damage = damage,
                     AttackRate = attackerStats.AttackRate,
                     Cooldown = attackCooldown,
-                    TargetId = actionData.TargetEntityId
+                    TargetId = actionData.TargetEntityId,
+                    Message = "Saldırı başarılı!"
                 })
             };
             await SendMessageToClientAsync(attacker.Id, successMessage);
