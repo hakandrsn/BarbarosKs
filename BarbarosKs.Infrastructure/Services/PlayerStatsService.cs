@@ -58,6 +58,7 @@ namespace BarbarosKs.Infrastructure.Services
                     // Base stats
                     AttackPower = ship.GetTotalAttackPower(),
                     AttackRate = ship.GetTotalAttackRate(), // YENİ: Hesaplanmış saldırı hızı
+                    Cooldown = ship.GetTotalCooldown(),
                     Armor = ship.GetTotalArmor(),
                     Speed = ship.GetTotalSpeed(),
                     Maneuverability = ship.GetTotalManeuverability(),

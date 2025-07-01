@@ -15,6 +15,7 @@ namespace BarbarosKs.Shared.DTOs
         public float AttackPower { get; set; }
         public float AttackRate { get; set; } // Hesaplanmış saldırı hızı (saniye cinsinden ateş aralığı)
         public float Armor { get; set; }
+        public float Cooldown { get; set; }
         public float Speed { get; set; }
         public float Maneuverability { get; set; }
         public float CannonPower { get; set; }

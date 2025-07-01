@@ -103,7 +103,12 @@ namespace BarbarosKs.Domain.Entities
 
         // --- SAVAŞ STATLARı ---
         public float AttackPower { get; private set; } // Normal saldırı gücü
-        public float AttackRate { get; private set; } // Saldırı hızı (saniye cinsinden ateş aralığı) - Varsayılan: 15 saniye
+
+        public float
+            AttackRate { get; private set; } // Saldırı hızı (saniye cinsinden ateş aralığı) - Varsayılan: 15 saniye
+
+        public float Range { get; private set; } // Menzili (saniye cinsinden)
+        public float Cooldown { get; private set; }
         public float Armor { get; private set; } // Zırh (gelen hasarı azaltma oranı %)
         public float Speed { get; private set; } // Hız
         public float Maneuverability { get; private set; } // Manevra Kabiliyeti
@@ -134,7 +139,7 @@ namespace BarbarosKs.Domain.Entities
 
         // --- GEMİYE ÖZEL PARA BİRİMİ ---
         public int Gold { get; private set; } = 0;
-        
+
         public int Silver { get; private set; } = 5000;
 
         // --- DURUM ---
@@ -327,7 +332,8 @@ namespace BarbarosKs.Domain.Entities
         {
             // Temel statları hesapla (seviye bazlı)
             var baseAttackPower = 5f + (Level * 0.02f);
-            var baseAttackRate = 15f - (Level * 0.05f); // Saldırı aralığı - varsayılan 15 saniye, seviye başına -0.05 saniye (hızlanır)
+            var baseAttackRate =
+                15f - (Level * 0.05f); // Saldırı aralığı - varsayılan 15 saniye, seviye başına -0.05 saniye (hızlanır)
             var baseMaxHull = 200 + (Level * 32);
             var baseArmor = 7f + (Level * 0.08f);
             var baseSpeed = 100f + (Level * 0.5f);
@@ -581,32 +587,37 @@ namespace BarbarosKs.Domain.Entities
         public float GetTotalAttackRate()
         {
             var baseRate = AttackRate; // Temel ateş aralığı (saniye)
-            
+
             // Ekipman bonuslarını hesapla
             var equipmentBonusPercentage = 0f;
             var equipmentFlatBonus = 0f;
-            
-            foreach (var slot in Equipment.Where(e => e.Item != null))
+
+            foreach (var slot in Equipment.Where(e => true))
             {
                 var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
-                if (equipmentProperties != null)
-                {
-                    // Yüzdelik bonus (% azaltma)
-                    equipmentBonusPercentage += equipmentProperties.AttackRateBonus;
-                    
-                    // Flat bonus (saniye azaltma/artırma)
-                    equipmentFlatBonus += equipmentProperties.AttackRateFlat;
-                }
+                if (equipmentProperties == null) continue;
+                // Yüzdelik bonus (% azaltma)
+                equipmentBonusPercentage += equipmentProperties.AttackRateBonus;
+
+                // Flat bonus (saniye azaltma/artırma)
+                equipmentFlatBonus += equipmentProperties.AttackRateFlat;
             }
-            
+
             // Yüzdelik bonusu uygula (hız artışı = süre azalması)
             var rateAfterPercentage = baseRate * (1f - (equipmentBonusPercentage / 100f));
-            
+
             // Flat bonusu uygula
             var finalRate = rateAfterPercentage + equipmentFlatBonus;
-            
+
             // Minimum 2 saniye, maksimum 15 saniye sınırı
             return Math.Max(2f, Math.Min(finalRate, 15f));
+        }
+
+        public float GetTotalCooldown()
+        {
+            var baseCooldown = Cooldown;
+            var crewBonuses = CalculateCrewBonuses();
+            return baseCooldown + crewBonuses.SkillCooldownReduction;
         }
 
         /// <summary>
@@ -616,11 +627,11 @@ namespace BarbarosKs.Domain.Entities
         {
             var baseArmor = Armor;
             var crewBonuses = CalculateCrewBonuses();
-            
+
             // Ekipman bonuslarını hesapla
             var equipmentBonusPercentage = 0f;
             var equipmentFlatBonus = 0f;
-            
+
             foreach (var slot in Equipment.Where(e => e.Item != null))
             {
                 var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
@@ -630,13 +641,13 @@ namespace BarbarosKs.Domain.Entities
                     equipmentFlatBonus += equipmentProperties.ArmorFlat;
                 }
             }
-            
+
             // Tayfa bonuslarını ekle
             var armorWithCrew = baseArmor + crewBonuses.Armor;
-            
+
             // Yüzdelik bonusu uygula
             var armorAfterPercentage = armorWithCrew * (1f + (equipmentBonusPercentage / 100f));
-            
+
             // Flat bonusu uygula
             return armorAfterPercentage + equipmentFlatBonus;
         }
@@ -648,11 +659,11 @@ namespace BarbarosKs.Domain.Entities
         {
             var baseSpeed = Speed;
             var crewBonuses = CalculateCrewBonuses();
-            
+
             // Ekipman bonuslarını hesapla
             var equipmentBonusPercentage = 0f;
             var equipmentFlatBonus = 0f;
-            
+
             foreach (var slot in Equipment.Where(e => e.Item != null))
             {
                 var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
@@ -662,13 +673,13 @@ namespace BarbarosKs.Domain.Entities
                     equipmentFlatBonus += equipmentProperties.SpeedFlat;
                 }
             }
-            
+
             // Tayfa bonuslarını ekle
             var speedWithCrew = baseSpeed + crewBonuses.Speed;
-            
+
             // Yüzdelik bonusu uygula
             var speedAfterPercentage = speedWithCrew * (1f + (equipmentBonusPercentage / 100f));
-            
+
             // Flat bonusu uygula
             return speedAfterPercentage + equipmentFlatBonus;
         }

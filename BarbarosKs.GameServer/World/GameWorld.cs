@@ -77,6 +77,42 @@ namespace BarbarosKs.GameServer.World
         }
 
         /// <summary>
+        /// Entity ID'si ile gemi bulur (NetworkIdentity EntityId için)
+        /// </summary>
+        public Ship? GetShipByEntityId(string entityId)
+        {
+            Console.WriteLine($"🔍 [GAMEWORLD] EntityId ile gemi aranıyor: {entityId}");
+            Console.WriteLine($"🔍 [GAMEWORLD] Aktif gemi sayısı: {_activeShips.Count}");
+            
+            // EntityId genellikle ShipId.ToString() formatında
+            if (Guid.TryParse(entityId, out var shipId))
+            {
+                var found = _activeShips.TryGetValue(shipId, out var ship) ? ship : null;
+                Console.WriteLine($"🔍 [GAMEWORLD] Guid parse başarılı: {shipId}, Sonuç: {(found != null ? found.Name : "null")}");
+                return found;
+            }
+            Console.WriteLine($"❌ [GAMEWORLD] EntityId Guid formatında değil: {entityId}");
+            return null;
+        }
+
+        /// <summary>
+        /// GameObject name ile gemi bulur (fallback için)
+        /// </summary>
+        public Ship? GetShipByName(string shipName)
+        {
+            Console.WriteLine($"🔍 [GAMEWORLD] Name ile gemi aranıyor: {shipName}");
+            
+            foreach (var kvp in _activeShips)
+            {
+                Console.WriteLine($"🔍 [GAMEWORLD] Kontrol edilen gemi: {kvp.Value.Name} (ID: {kvp.Key})");
+            }
+            
+            var found = _activeShips.Values.FirstOrDefault(ship => ship.Name == shipName);
+            Console.WriteLine($"🔍 [GAMEWORLD] Name ile arama sonucu: {(found != null ? found.Name : "null")}");
+            return found;
+        }
+
+        /// <summary>
         /// Unity istemcisinin sahneyi oluşturması için gereken tüm veriyi paketler.
         /// </summary>
         public S2C_WorldStateData GetWorldState(Guid localPlayerId, Guid localShipId)

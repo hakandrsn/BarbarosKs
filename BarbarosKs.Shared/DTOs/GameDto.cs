@@ -42,6 +42,7 @@ namespace BarbarosKs.Shared.DTOs
         S2C_HealthUpdate, // Bir varlığın canı değiştiğinde yayınlanır
         S2C_ActionAcknowledged, // Bir aksiyonun başarıyla gerçekleştirildiğini bildiren yanıt
         S2C_ActionFailed, // Bir aksiyonun neden başarısız olduğunu bildiren yanıt
+        S2C_ProjectileSpawn, // Gülle spawn edildiğinde tüm istemcilere gönderilir
         S2C_Pong
     }
 
@@ -194,6 +195,21 @@ namespace BarbarosKs.Shared.DTOs
     {
         public string ActionType { get; set; } = string.Empty;
         public string Reason { get; set; } = string.Empty; // "Menzil dışında", "Yeterli Vigor yok"
+    }
+
+    /// <summary>
+    /// Gülle spawn edildiğinde tüm istemcilere gönderilen veri.
+    /// </summary>
+    public class S2C_ProjectileSpawnData
+    {
+        public string ProjectileId { get; set; } = string.Empty; // Benzersiz gülle ID'si
+        public string ProjectileType { get; set; } = string.Empty; // Prefab türü (örn: "Cannonball")
+        public string ShooterId { get; set; } = string.Empty; // Ateş eden oyuncunun ID'si
+        public string TargetId { get; set; } = string.Empty; // Hedef varlığın ID'si
+        public Vector3 StartPosition { get; set; }
+        public Vector3 TargetPosition { get; set; }
+        public int Damage { get; set; }
+        public float FlightTime { get; set; } // Gülle'nin uçma süresi
     }
 
     #endregion

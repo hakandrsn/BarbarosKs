@@ -1,13 +1,16 @@
 ﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using System.Numerics;
 using BarbarosKs.Application.Interfaces;
+using BarbarosKs.Domain.Entities;
 using BarbarosKs.GameServer.Core;
 using BarbarosKs.GameServer.World;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
+using StackExchange.Redis;
 
 namespace BarbarosKs.GameServer.Handlers
 {
@@ -18,10 +21,12 @@ namespace BarbarosKs.GameServer.Handlers
         ILogger<GameConnectionHandler> logger,
         GameWorld gameWorld,
         IConfiguration configuration,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        IConnectionMultiplexer redis)
         : IGameMessageHandler
     {
         // Scoped servisleri (DbContext, TokenService) kullanmak için
+        private readonly IDatabase _redisDb = redis.GetDatabase();
 
         private readonly ConcurrentDictionary<string, GameClient> _clients = new();
         private TcpListener? _tcpListener;
@@ -374,9 +379,8 @@ namespace BarbarosKs.GameServer.Handlers
                 return;
             }
 
-            // 3. Hedef gemi var mı kontrol et (şimdilik basit - ileride daha gelişmiş target sistemi)
-            var attackerShip = gameWorld.GetShipById(attacker.ActiveShipId.Value);
-            if (attackerShip == null)
+            // 3. Saldıran gemi oyun dünyasında var mı kontrol et
+            if (!gameWorld.TryGetShip(attacker.ActiveShipId.Value, out var attackerShip) || attackerShip == null)
             {
                 logger.LogWarning("❌ [ATTACK RULE] Saldıran gemi oyun dünyasında bulunamadı");
                 var noAttackerMessage = new GameMessage
@@ -391,51 +395,100 @@ namespace BarbarosKs.GameServer.Handlers
                 return;
             }
 
-            // 4. Menzil kontrolü (sunucu ayarları)
-            const float MAX_ATTACK_RANGE = 100f; // GameSettings'den gelecek ileride
-            var distance = Vector3.Distance(attackerShip.Position, attackerShip.Position); // Şimdilik dummy - hedef pozisyonu gerekli
+            // 4. Menzil kontrolü - Hedef gemi pozisyonunu bul
+            Ship? targetShip = null;
             
-            // TODO: Hedef geminin pozisyonunu al
-            // var targetShip = gameWorld.GetShipByName(actionData.TargetEntityId);
-            // if (targetShip != null)
-            // {
-            //     distance = Vector3.Distance(attackerShip.Position, targetShip.Position);
-            //     if (distance > MAX_ATTACK_RANGE)
-            //     {
-            //         logger.LogWarning("❌ [ATTACK RULE] Hedef menzil dışında: {Distance}m > {MaxRange}m", distance, MAX_ATTACK_RANGE);
-            //         var rangeMessage = new GameMessage
-            //         {
-            //             Type = MessageType.S2C_ActionFailed,
-            //             DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
-            //                 ActionType = actionData.ActionType,
-            //                 Reason = $"Hedef menzil dışında ({distance:F1}m > {MAX_ATTACK_RANGE}m)" 
-            //             })
-            //         };
-            //         await SendMessageToClientAsync(attacker.Id, rangeMessage);
-            //         return;
-            //     }
-            // }
+            logger.LogInformation("🔍 [TARGET SEARCH] Hedef aranıyor: {TargetEntityId}", actionData.TargetEntityId);
+            
+            // Önce EntityId ile bul (Player gemileri için)
+            targetShip = gameWorld.GetShipByEntityId(actionData.TargetEntityId);
+            if (targetShip != null)
+            {
+                logger.LogInformation("✅ [TARGET SEARCH] Hedef EntityId ile bulundu: {ShipName} (ID: {ShipId})", 
+                    targetShip.Name, targetShip.Id);
+            }
+            else
+            {
+                logger.LogInformation("❌ [TARGET SEARCH] EntityId ile bulunamadı, name ile deneniyor...");
+                
+                // EntityId ile bulunamadıysa name ile bul (TestEnemy gibi statik objeler için)
+                targetShip = gameWorld.GetShipByName(actionData.TargetEntityId);
+                if (targetShip != null)
+                {
+                    logger.LogInformation("✅ [TARGET SEARCH] Hedef Name ile bulundu: {ShipName} (ID: {ShipId})", 
+                        targetShip.Name, targetShip.Id);
+                }
+                else
+                {
+                    logger.LogWarning("❌ [TARGET SEARCH] Name ile de bulunamadı");
+                }
+            }
+            
+            // Hala bulunamadıysa hata ver
+            if (targetShip == null)
+            {
+                logger.LogWarning("❌ [ATTACK RULE] Hedef gemi bulunamadı: {TargetId}", actionData.TargetEntityId);
+                var noTargetShipMessage = new GameMessage
+                {
+                    Type = MessageType.S2C_ActionFailed,
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+                        ActionType = actionData.ActionType,
+                        Reason = $"Hedef gemi bulunamadı: {actionData.TargetEntityId}" 
+                    })
+                };
+                await SendMessageToClientAsync(attacker.Id, noTargetShipMessage);
+                return;
+            }
+            
+            // Menzil kontrolü (gerçek hedef pozisyonu ile)
+            const float MAX_ATTACK_RANGE = 100f; // GameSettings'den gelecek ileride
+            var distance = Vector3.Distance(attackerShip.Position, targetShip.Position);
+            
+            if (distance > MAX_ATTACK_RANGE)
+            {
+                logger.LogWarning("❌ [ATTACK RULE] Hedef menzil dışında: {Distance}m > {MaxRange}m", distance, MAX_ATTACK_RANGE);
+                var rangeMessage = new GameMessage
+                {
+                    Type = MessageType.S2C_ActionFailed,
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+                        ActionType = actionData.ActionType,
+                        Reason = $"Hedef menzil dışında ({distance:F1}m > {MAX_ATTACK_RANGE}m)" 
+                    })
+                };
+                await SendMessageToClientAsync(attacker.Id, rangeMessage);
+                return;
+            }
+            
+            logger.LogInformation("✅ [ATTACK RULE] Hedef bulundu ve menzilde: {TargetName} - Mesafe: {Distance}m", 
+                targetShip.Name, distance);
 
             // 5. Attack Rate (Cooldown) kontrolü - Redis'te son saldırı zamanını kaydet
             var lastAttackKey = $"player:{attacker.PlayerId}:last_attack";
-            // TODO: Redis'ten son saldırı zamanını kontrol et
-            // var lastAttackTime = await redis.GetAsync(lastAttackKey);
-            // var currentTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            // if (lastAttackTime.HasValue && (currentTime - lastAttackTime.Value) < attackerStats.AttackRate)
-            // {
-            //     var remainingCooldown = attackerStats.AttackRate - (currentTime - lastAttackTime.Value);
-            //     logger.LogWarning("❌ [ATTACK RULE] Saldırı cooldown'da: {Remaining}s kaldı", remainingCooldown);
-            //     var cooldownMessage = new GameMessage
-            //     {
-            //         Type = MessageType.S2C_ActionFailed,
-            //         DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
-            //             ActionType = actionData.ActionType,
-            //             Reason = $"Saldırı cooldown'da ({remainingCooldown:F1}s kaldı)" 
-            //         })
-            //     };
-            //     await SendMessageToClientAsync(attacker.Id, cooldownMessage);
-            //     return;
-            // }
+            
+            // ✅ Redis'ten son saldırı zamanını kontrol et
+            var lastAttackTimeString = await _redisDb.StringGetAsync(lastAttackKey);
+            var currentTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            
+            if (lastAttackTimeString.HasValue && long.TryParse(lastAttackTimeString, out var lastAttackTime))
+            {
+                var timeSinceLastAttack = currentTime - lastAttackTime;
+                if (timeSinceLastAttack < attackerStats.AttackRate)
+                {
+                    var remainingCooldown = attackerStats.AttackRate - timeSinceLastAttack;
+                    logger.LogWarning("❌ [ATTACK RULE] Saldırı cooldown'da: {Remaining}s kaldı", remainingCooldown);
+                    
+                    var cooldownMessage = new GameMessage
+                    {
+                        Type = MessageType.S2C_ActionFailed,
+                        DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { 
+                            ActionType = actionData.ActionType,
+                            Reason = $"Saldırı cooldown'da ({remainingCooldown:F1}s kaldı)" 
+                        })
+                    };
+                    await SendMessageToClientAsync(attacker.Id, cooldownMessage);
+                    return;
+                }
+            }
 
             // ✅ Tüm kurallar geçildi - Saldırı işle
             logger.LogInformation("✅ [ATTACK RULE] Tüm saldırı kuralları geçildi");
@@ -447,23 +500,56 @@ namespace BarbarosKs.GameServer.Handlers
             logger.LogInformation("✅ Saldırı başarılı: Damage={Damage}, Cooldown={Cooldown}s, AttackRate={AttackRate}", 
                 damage, attackCooldown, attackerStats.AttackRate);
 
-            // Son saldırı zamanını Redis'e kaydet
-            // await redis.SetAsync(lastAttackKey, currentTime);
+            // ✅ Son saldırı zamanını Redis'e kaydet
+            await _redisDb.StringSetAsync(lastAttackKey, currentTime, TimeSpan.FromHours(1)); // 1 saat expire time
 
-            // Başarılı saldırı acknowledgment'ı gönder
+            // ✅ Tüm kurallar geçti - Ateş etme onayı ver!
+            logger.LogInformation("🎯 [ATTACK SUCCESS] Oyuncu {PlayerId} ateş edebilir! Hedef: {TargetId}, Damage: {Damage}, Cooldown: {AttackRate}s", 
+                attacker.PlayerId, actionData.TargetEntityId, damage, attackCooldown);
+            
+            // ✅ İlk olarak ateş eden oyuncuya onay mesajı gönder
             var successMessage = new GameMessage
             {
                 Type = MessageType.S2C_ActionAcknowledged,
-                DataJson = JsonConvert.SerializeObject(new { 
+                DataJson = JsonConvert.SerializeObject(new 
+                {
                     ActionType = actionData.ActionType,
+                    Success = true,
                     Damage = damage,
-                    AttackRate = attackerStats.AttackRate,
+                    AttackRate = attackCooldown,
                     Cooldown = attackCooldown,
                     TargetId = actionData.TargetEntityId,
-                    Message = "Saldırı başarılı!"
+                    TargetName = targetShip.Name,
+                    Distance = distance,
+                    Message = "Ateş etme onaylandı!"
                 })
             };
+            
             await SendMessageToClientAsync(attacker.Id, successMessage);
+            
+            // ✅ Tüm oyunculara gülle spawn mesajı gönder (görsel efekt için)
+            var projectileId = Guid.NewGuid().ToString();
+            var flightTime = distance / 25f; // 25 m/s hız varsayılan (GameSettings'den gelecek)
+            
+            var projectileMessage = new GameMessage
+            {
+                Type = MessageType.S2C_ProjectileSpawn,
+                DataJson = JsonConvert.SerializeObject(new S2C_ProjectileSpawnData
+                {
+                    ProjectileId = projectileId,
+                    ProjectileType = "Cannonball", // WeaponSystem'den gelecek
+                    ShooterId = attacker.Id,
+                    TargetId = actionData.TargetEntityId,
+                    StartPosition = attackerShip.Position,
+                    TargetPosition = targetShip.Position,
+                    Damage = damage,
+                    FlightTime = flightTime
+                })
+            };
+            
+            // Tüm oyunculara broadcast et
+            await BroadcastMessageAsync(projectileMessage);
+            logger.LogInformation("🚀 [PROJECTILE] Gülle spawn mesajı tüm oyunculara gönderildi: {ProjectileId}", projectileId);
         }
 
         private async Task HandlePingAsync(GameClient client, GameMessage message)
