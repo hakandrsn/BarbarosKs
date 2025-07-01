@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using StackExchange.Redis;
 
 Console.WriteLine("🚀 BarbarosKs GameServer başlatılıyor...");
 
@@ -32,10 +33,18 @@ builder.Services.AddDbContext<GameDbContext>(options =>
 
 Console.WriteLine("✅ Database context eklendi");
 
+// Redis configuration
+builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
+{
+    var configuration = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+    return ConnectionMultiplexer.Connect(configuration);
+});
+
 // Servis kayıtları
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
+builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 
 Console.WriteLine("✅ Application servisleri eklendi");
 

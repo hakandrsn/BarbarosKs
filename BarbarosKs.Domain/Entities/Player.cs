@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
-using BarbarosKs.Domain.Enums; // FriendshipStatus gibi enum'lar için
+using BarbarosKs.Domain.Enums;
+using BarbarosKs.Shared.Enums; // FriendshipStatus gibi enum'lar için
 
 namespace BarbarosKs.Domain.Entities
 {

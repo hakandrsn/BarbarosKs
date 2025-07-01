@@ -25,16 +25,28 @@ public class EquipmentProperties : ItemProperties
 {
     // --- SAVAŞ BONUSLARI ---
     [JsonPropertyName("attackPower")] public float AttackPower { get; set; } = 0f;
+    [JsonPropertyName("attackRateBonus")] public float AttackRateBonus { get; set; } = 0f; // Saldırı hızı bonusu (%)
+    [JsonPropertyName("attackRateFlat")] public float AttackRateFlat { get; set; } = 0f; // Saldırı hızı flat (-1 saniye)
     [JsonPropertyName("armor")] public float Armor { get; set; } = 0f;
+    [JsonPropertyName("armorFlat")] public float ArmorFlat { get; set; } = 0f; // Zırh flat bonus
     [JsonPropertyName("speed")] public float Speed { get; set; } = 0f;
+    [JsonPropertyName("speedFlat")] public float SpeedFlat { get; set; } = 0f; // Hız flat bonus
     [JsonPropertyName("maneuverability")] public float Maneuverability { get; set; } = 0f;
+    [JsonPropertyName("maneuverabilityFlat")] public float ManeuverabilityFlat { get; set; } = 0f; // Manevra flat bonus
     [JsonPropertyName("cannonPower")] public float CannonPower { get; set; } = 0f;
+    [JsonPropertyName("cannonPowerFlat")] public float CannonPowerFlat { get; set; } = 0f; // Top gücü flat bonus
     [JsonPropertyName("hitRate")] public float HitRate { get; set; } = 0f;
+    [JsonPropertyName("hitRateFlat")] public float HitRateFlat { get; set; } = 0f; // İsabet flat bonus
     [JsonPropertyName("criticalHitChance")] public float CriticalHitChance { get; set; } = 0f;
+    [JsonPropertyName("criticalHitChanceFlat")] public float CriticalHitChanceFlat { get; set; } = 0f; // Kritik şans flat bonus
     [JsonPropertyName("criticalHitDamage")] public float CriticalHitDamage { get; set; } = 0f;
+    [JsonPropertyName("criticalHitDamageFlat")] public float CriticalHitDamageFlat { get; set; } = 0f; // Kritik hasar flat bonus
     [JsonPropertyName("skillPower")] public float SkillPower { get; set; } = 0f;
+    [JsonPropertyName("skillPowerFlat")] public float SkillPowerFlat { get; set; } = 0f; // Yetenek gücü flat bonus
     [JsonPropertyName("skillCooldownReduction")] public float SkillCooldownReduction { get; set; } = 0f;
+    [JsonPropertyName("skillCooldownReductionFlat")] public float SkillCooldownReductionFlat { get; set; } = 0f; // Yetenek hızı flat bonus
     [JsonPropertyName("dodgeChance")] public float DodgeChance { get; set; } = 0f;
+    [JsonPropertyName("dodgeChanceFlat")] public float DodgeChanceFlat { get; set; } = 0f; // Kaçınma flat bonus
 
     // --- ŞİFA BONUSLARI ---
     [JsonPropertyName("healingPower")] public float HealingPower { get; set; } = 0f;
@@ -52,9 +64,12 @@ public class EquipmentProperties : ItemProperties
 
     public override float CalculateTotalBonus()
     {
-        return AttackPower + Armor + Speed + Maneuverability + CannonPower + 
-               HitRate + CriticalHitChance + CriticalHitDamage + SkillPower + 
-               SkillCooldownReduction + DodgeChance + HealingPower + 
+        return AttackPower + AttackRateBonus + AttackRateFlat + Armor + ArmorFlat + 
+               Speed + SpeedFlat + Maneuverability + ManeuverabilityFlat + 
+               CannonPower + CannonPowerFlat + HitRate + HitRateFlat + 
+               CriticalHitChance + CriticalHitChanceFlat + CriticalHitDamage + CriticalHitDamageFlat + 
+               SkillPower + SkillPowerFlat + SkillCooldownReduction + SkillCooldownReductionFlat + 
+               DodgeChance + DodgeChanceFlat + HealingPower + 
                HealingCannonPower + HealingHitRate + HealingCriticalChance + 
                HealingCriticalMultiplier + HealingRange + MaxHull + MaxVigor + 
                TradeCapacity + ExplorationRange;
@@ -65,16 +80,50 @@ public class EquipmentProperties : ItemProperties
         var descriptions = new List<string>();
 
         if (AttackPower > 0) descriptions.Add($"Saldırı Gücü: +{AttackPower}");
-        if (Armor > 0) descriptions.Add($"Zırh: +{Armor}");
-        if (Speed > 0) descriptions.Add($"Hız: +{Speed}");
-        if (Maneuverability > 0) descriptions.Add($"Manevra: +{Maneuverability}");
-        if (CannonPower > 0) descriptions.Add($"Top Gücü: +{CannonPower}");
+        
+        // Attack Rate bonusları
+        if (AttackRateBonus > 0) descriptions.Add($"Saldırı Hızı: +{AttackRateBonus}%");
+        if (AttackRateFlat != 0) descriptions.Add($"Saldırı Hızı: {AttackRateFlat:+0.0;-0.0}s");
+        
+        // Armor bonusları  
+        if (Armor > 0) descriptions.Add($"Zırh: +{Armor}%");
+        if (ArmorFlat > 0) descriptions.Add($"Zırh: +{ArmorFlat}");
+        
+        // Speed bonusları
+        if (Speed > 0) descriptions.Add($"Hız: +{Speed}%");
+        if (SpeedFlat > 0) descriptions.Add($"Hız: +{SpeedFlat}");
+        
+        // Maneuverability bonusları
+        if (Maneuverability > 0) descriptions.Add($"Manevra: +{Maneuverability}%");
+        if (ManeuverabilityFlat > 0) descriptions.Add($"Manevra: +{ManeuverabilityFlat}");
+        
+        // Cannon Power bonusları
+        if (CannonPower > 0) descriptions.Add($"Top Gücü: +{CannonPower}%");
+        if (CannonPowerFlat > 0) descriptions.Add($"Top Gücü: +{CannonPowerFlat}");
+        
+        // Hit Rate bonusları
         if (HitRate > 0) descriptions.Add($"İsabet Oranı: +{HitRate}%");
+        if (HitRateFlat > 0) descriptions.Add($"İsabet Oranı: +{HitRateFlat}%");
+        
+        // Critical Hit Chance bonusları
         if (CriticalHitChance > 0) descriptions.Add($"Kritik Şansı: +{CriticalHitChance}%");
-        if (CriticalHitDamage > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitDamage}");
-        if (SkillPower > 0) descriptions.Add($"Yetenek Gücü: +{SkillPower}");
+        if (CriticalHitChanceFlat > 0) descriptions.Add($"Kritik Şansı: +{CriticalHitChanceFlat}%");
+        
+        // Critical Hit Damage bonusları
+        if (CriticalHitDamage > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitDamage}%");
+        if (CriticalHitDamageFlat > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitDamageFlat}");
+        
+        // Skill Power bonusları
+        if (SkillPower > 0) descriptions.Add($"Yetenek Gücü: +{SkillPower}%");
+        if (SkillPowerFlat > 0) descriptions.Add($"Yetenek Gücü: +{SkillPowerFlat}");
+        
+        // Skill Cooldown Reduction bonusları
         if (SkillCooldownReduction > 0) descriptions.Add($"Yetenek Hızı: +{SkillCooldownReduction}%");
+        if (SkillCooldownReductionFlat != 0) descriptions.Add($"Yetenek Hızı: {SkillCooldownReductionFlat:+0.0;-0.0}s");
+        
+        // Dodge Chance bonusları
         if (DodgeChance > 0) descriptions.Add($"Kaçınma: +{DodgeChance}%");
+        if (DodgeChanceFlat > 0) descriptions.Add($"Kaçınma: +{DodgeChanceFlat}%");
         
         if (HealingPower > 0) descriptions.Add($"Şifa Gücü: +{HealingPower}");
         if (HealingCannonPower > 0) descriptions.Add($"Şifa Top Gücü: +{HealingCannonPower}");

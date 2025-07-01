@@ -3,6 +3,7 @@ using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Domain.Enums;
 using BarbarosKs.Infrastructure.Data;
+using BarbarosKs.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Player = BarbarosKs.Domain.Entities.Player;

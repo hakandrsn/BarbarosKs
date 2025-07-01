@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Numerics;
 using BarbarosKs.Domain.Enums;
 using BarbarosKs.Domain.ValueObjects;
+using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.Entities
 {
@@ -102,6 +103,7 @@ namespace BarbarosKs.Domain.Entities
 
         // --- SAVAŞ STATLARı ---
         public float AttackPower { get; private set; } // Normal saldırı gücü
+        public float AttackRate { get; private set; } // Saldırı hızı (saniye cinsinden ateş aralığı) - Varsayılan: 15 saniye
         public float Armor { get; private set; } // Zırh (gelen hasarı azaltma oranı %)
         public float Speed { get; private set; } // Hız
         public float Maneuverability { get; private set; } // Manevra Kabiliyeti
@@ -131,7 +133,9 @@ namespace BarbarosKs.Domain.Entities
         public int RequiredExperienceForNextLevel => (int)(Level * 1000 * 1.25);
 
         // --- GEMİYE ÖZEL PARA BİRİMİ ---
-        public int Gold { get; private set; } = 5000;
+        public int Gold { get; private set; } = 0;
+        
+        public int Silver { get; private set; } = 5000;
 
         // --- DURUM ---
         public bool IsInCombat { get; private set; } = false;
@@ -323,6 +327,7 @@ namespace BarbarosKs.Domain.Entities
         {
             // Temel statları hesapla (seviye bazlı)
             var baseAttackPower = 5f + (Level * 0.02f);
+            var baseAttackRate = 15f - (Level * 0.05f); // Saldırı aralığı - varsayılan 15 saniye, seviye başına -0.05 saniye (hızlanır)
             var baseMaxHull = 200 + (Level * 32);
             var baseArmor = 7f + (Level * 0.08f);
             var baseSpeed = 100f + (Level * 0.5f);
@@ -352,6 +357,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 100 + (Level * 8);
                     AttackPower = baseAttackPower * 0.98f; // -2% saldırı gücü
+                    AttackRate = baseAttackRate * 0.92f; // -8% ateş aralığı (daha hızlı ateş - hızlı gemi)
                     Armor = baseArmor;
                     Speed = baseSpeed * 1.05f; // +5% temel hareket hızı
                     Maneuverability = baseManeuverability;
@@ -378,6 +384,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 120 + (Level * 10); // Şifa için daha fazla mana
                     AttackPower = baseAttackPower; // Normal saldırı
+                    AttackRate = baseAttackRate * 1.05f; // +5% ateş aralığı (daha yavaş ateş - healer focus)
                     Armor = baseArmor;
                     Speed = baseSpeed;
                     Maneuverability = baseManeuverability;
@@ -404,6 +411,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 90 + (Level * 7);
                     AttackPower = baseAttackPower * 0.95f; // -5% saldırı gücü
+                    AttackRate = baseAttackRate * 1.08f; // +8% ateş aralığı (daha yavaş ateş - merchant focus)
                     Armor = baseArmor;
                     Speed = baseSpeed;
                     Maneuverability = baseManeuverability;
@@ -430,6 +438,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 110 + (Level * 9);
                     AttackPower = baseAttackPower * 1.02f; // +2% temel saldırı gücü
+                    AttackRate = baseAttackRate * 0.88f; // -12% ateş aralığı (çok hızlı ateş - fighter focus)
                     Armor = baseArmor;
                     Speed = baseSpeed - 2f; // -2 temel hareket hızı
                     Maneuverability = baseManeuverability;
@@ -456,6 +465,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)(baseMaxHull * 1.10f); // +10% dayanıklılık
                     MaxVigor = (int)((100 + (Level * 8)) * 1.10f); // +10% mana
                     AttackPower = baseAttackPower;
+                    AttackRate = baseAttackRate; // Normal ateş aralığı (engineer focus)
                     Armor = baseArmor;
                     Speed = baseSpeed;
                     Maneuverability = baseManeuverability;
@@ -484,6 +494,7 @@ namespace BarbarosKs.Domain.Entities
 
             // Maksimum değerleri kontrol et
             AttackPower = Math.Min(AttackPower, 25f);
+            AttackRate = Math.Max(AttackRate, 2f); // Minimum 2 saniye ateş aralığı
             Armor = Math.Min(Armor, 15f);
             Speed = Math.Min(Speed, 150f);
             Maneuverability = Math.Min(Maneuverability, 100f);
@@ -564,21 +575,102 @@ namespace BarbarosKs.Domain.Entities
         }
 
         /// <summary>
-        /// Tayfa bonusları ile birlikte toplam zırhı döner
+        /// Ekipman bonusları ile birlikte toplam saldırı hızını döner (saniye cinsinden ateş aralığı)
+        /// 15 = 15 saniyede bir ateş, ekipmanlarla minimum 2 saniyeye kadar düşebilir
         /// </summary>
-        public float GetTotalArmor()
+        public float GetTotalAttackRate()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return Armor + crewBonuses.Armor;
+            var baseRate = AttackRate; // Temel ateş aralığı (saniye)
+            
+            // Ekipman bonuslarını hesapla
+            var equipmentBonusPercentage = 0f;
+            var equipmentFlatBonus = 0f;
+            
+            foreach (var slot in Equipment.Where(e => e.Item != null))
+            {
+                var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
+                if (equipmentProperties != null)
+                {
+                    // Yüzdelik bonus (% azaltma)
+                    equipmentBonusPercentage += equipmentProperties.AttackRateBonus;
+                    
+                    // Flat bonus (saniye azaltma/artırma)
+                    equipmentFlatBonus += equipmentProperties.AttackRateFlat;
+                }
+            }
+            
+            // Yüzdelik bonusu uygula (hız artışı = süre azalması)
+            var rateAfterPercentage = baseRate * (1f - (equipmentBonusPercentage / 100f));
+            
+            // Flat bonusu uygula
+            var finalRate = rateAfterPercentage + equipmentFlatBonus;
+            
+            // Minimum 2 saniye, maksimum 15 saniye sınırı
+            return Math.Max(2f, Math.Min(finalRate, 15f));
         }
 
         /// <summary>
-        /// Tayfa bonusları ile birlikte toplam hızı döner
+        /// Tayfa ve ekipman bonusları ile birlikte toplam zırhı döner
+        /// </summary>
+        public float GetTotalArmor()
+        {
+            var baseArmor = Armor;
+            var crewBonuses = CalculateCrewBonuses();
+            
+            // Ekipman bonuslarını hesapla
+            var equipmentBonusPercentage = 0f;
+            var equipmentFlatBonus = 0f;
+            
+            foreach (var slot in Equipment.Where(e => e.Item != null))
+            {
+                var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
+                if (equipmentProperties != null)
+                {
+                    equipmentBonusPercentage += equipmentProperties.Armor;
+                    equipmentFlatBonus += equipmentProperties.ArmorFlat;
+                }
+            }
+            
+            // Tayfa bonuslarını ekle
+            var armorWithCrew = baseArmor + crewBonuses.Armor;
+            
+            // Yüzdelik bonusu uygula
+            var armorAfterPercentage = armorWithCrew * (1f + (equipmentBonusPercentage / 100f));
+            
+            // Flat bonusu uygula
+            return armorAfterPercentage + equipmentFlatBonus;
+        }
+
+        /// <summary>
+        /// Tayfa ve ekipman bonusları ile birlikte toplam hızı döner
         /// </summary>
         public float GetTotalSpeed()
         {
+            var baseSpeed = Speed;
             var crewBonuses = CalculateCrewBonuses();
-            return Speed + crewBonuses.Speed;
+            
+            // Ekipman bonuslarını hesapla
+            var equipmentBonusPercentage = 0f;
+            var equipmentFlatBonus = 0f;
+            
+            foreach (var slot in Equipment.Where(e => e.Item != null))
+            {
+                var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
+                if (equipmentProperties != null)
+                {
+                    equipmentBonusPercentage += equipmentProperties.Speed;
+                    equipmentFlatBonus += equipmentProperties.SpeedFlat;
+                }
+            }
+            
+            // Tayfa bonuslarını ekle
+            var speedWithCrew = baseSpeed + crewBonuses.Speed;
+            
+            // Yüzdelik bonusu uygula
+            var speedAfterPercentage = speedWithCrew * (1f + (equipmentBonusPercentage / 100f));
+            
+            // Flat bonusu uygula
+            return speedAfterPercentage + equipmentFlatBonus;
         }
 
         /// <summary>
@@ -784,6 +876,52 @@ namespace BarbarosKs.Domain.Entities
             if (!activeCrew.Any()) return 0f;
 
             return activeCrew.Average(c => c.CalculateEfficiency());
+        }
+
+        /// <summary>
+        /// Ekipman değişikliği olduğunda tetiklenen event
+        /// </summary>
+        public event Action<Guid>? EquipmentChanged;
+
+        /// <summary>
+        /// Ekipman değiştirildiğinde cache'i invalidate etmek için kullanılır
+        /// </summary>
+        private void OnEquipmentChanged()
+        {
+            UpdatedAt = DateTime.UtcNow;
+            EquipmentChanged?.Invoke(Id);
+        }
+
+        /// <summary>
+        /// Ekipman eşyası ekler
+        /// </summary>
+        public void EquipItem(EquipmentSlot equipmentSlot)
+        {
+            if (equipmentSlot == null) throw new ArgumentNullException(nameof(equipmentSlot));
+            if (equipmentSlot.ShipId != Id) throw new ArgumentException("Equipment slot belongs to different ship");
+
+            // Aynı slot tipindeki mevcut ekipmanı kaldır
+            var existingSlot = Equipment.FirstOrDefault(e => e.SlotType == equipmentSlot.SlotType);
+            if (existingSlot != null)
+            {
+                Equipment.Remove(existingSlot);
+            }
+
+            Equipment.Add(equipmentSlot);
+            OnEquipmentChanged();
+        }
+
+        /// <summary>
+        /// Ekipman eşyasını kaldırır
+        /// </summary>
+        public bool UnequipItem(EquipmentSlotType slotType)
+        {
+            var equipmentSlot = Equipment.FirstOrDefault(e => e.SlotType == slotType);
+            if (equipmentSlot == null) return false;
+
+            Equipment.Remove(equipmentSlot);
+            OnEquipmentChanged();
+            return true;
         }
 
         /// <summary>

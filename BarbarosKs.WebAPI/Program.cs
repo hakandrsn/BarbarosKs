@@ -6,8 +6,37 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Add Redis configuration
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+});
+
+// Add Redis connection multiplexer (with fallback for development)
+builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
+{
+    var configuration = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+    try 
+    {
+        return ConnectionMultiplexer.Connect(configuration + ",abortConnect=false");
+    }
+    catch (Exception ex)
+    {
+        var logger = sp.GetService<ILogger<Program>>();
+        logger?.LogWarning("Redis connection failed: {Error}. Using in-memory cache as fallback.", ex.Message);
+        
+        // Fallback: Redis bağlantısı yapılamazsa null döndür
+        // PlayerStatsService'de buna göre fallback davranış sergileyebiliriz
+        throw new InvalidOperationException("Redis sunucusu çalışmıyor. Lütfen Redis'i başlatın veya geliştirme modunda çalışın.");
+    }
+});
+
+// Register PlayerStatsService
+builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 
 // Add services to the container.
 builder.Services.AddControllers();

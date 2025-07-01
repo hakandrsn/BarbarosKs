@@ -90,7 +90,11 @@
         "frameworks": {
           "net8.0": {
             "targetAlias": "net8.0",
-            "projectReferences": {}
+            "projectReferences": {
+              "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared\\BarbarosKs.Shared.csproj": {
+                "projectPath": "C:\\dev\\Barbaros\\src\\BarbarosKs.Shared\\BarbarosKs.Shared.csproj"
+              }
+            }
           }
         },
         "warningProperties": {

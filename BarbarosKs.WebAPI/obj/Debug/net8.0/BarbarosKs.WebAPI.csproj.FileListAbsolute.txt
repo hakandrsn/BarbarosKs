@@ -608,3 +608,6 @@ C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\ref\BarbarosKs.WebAPI.dll
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\obj\Debug\net8.0\BarbarosKs.WebAPI.MvcApplicationPartsAssemblyInfo.cs
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Shared.dll
 C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.Shared.pdb
+C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\Microsoft.Extensions.Caching.StackExchangeRedis.dll
+C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\Pipelines.Sockets.Unofficial.dll
+C:\dev\Barbaros\src\BarbarosKs.WebAPI\bin\Debug\net8.0\StackExchange.Redis.dll

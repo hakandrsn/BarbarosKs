@@ -1,6 +1,7 @@
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Domain.Enums;
 using BarbarosKs.Domain.ValueObjects;
+using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.Examples;
 

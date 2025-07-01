@@ -17,6 +17,11 @@ namespace BarbarosKs.GameServer.World
         private readonly ConcurrentDictionary<Guid, Ship> _activeShips = new();
         private readonly object _worldLock = new();
 
+        // Network optimizasyonu: Son broadcast edilen pozisyonları takip et
+        private readonly ConcurrentDictionary<Guid, LastBroadcastData> _lastBroadcastPositions = new();
+        private const float BROADCAST_POSITION_THRESHOLD = 0.1f; // 10cm hareket gerekiyor
+        private const float BROADCAST_ROTATION_THRESHOLD = 2f; // 2 derece rotasyon gerekiyor
+
         public GameWorld(ILogger<GameWorld> logger)
         {
             _logger = logger;
@@ -46,6 +51,9 @@ namespace BarbarosKs.GameServer.World
             {
                 if (_activeShips.TryRemove(ship.Id, out _))
                 {
+                    // Network optimizasyonu: Bu geminin son broadcast verilerini de temizle
+                    _lastBroadcastPositions.TryRemove(ship.Id, out _);
+                    
                     removedShipIds.Add(ship.Id);
                     _logger.LogInformation("Gemi dünyadan kaldırıldı: ShipId={ShipId}", ship.Id);
                 }
@@ -171,5 +179,66 @@ namespace BarbarosKs.GameServer.World
                 // periyodik can/vigor yenilenmesi gibi işlemler yapılabilir.
             }
         }
+
+        /// <summary>
+        /// NETWORK OPTIMIZASYON: Pozisyonu değişen gemileri döndürür.
+        /// </summary>
+        public List<Ship> GetShipsWithChangedPositions()
+        {
+            var changedShips = new List<Ship>();
+
+            foreach (var ship in _activeShips.Values)
+            {
+                // Bu geminin daha önce broadcast edilmiş pozisyonu var mı?
+                if (!_lastBroadcastPositions.TryGetValue(ship.Id, out var lastBroadcast))
+                {
+                    // İlk defa - değişiklik var demektir
+                    changedShips.Add(ship);
+                    continue;
+                }
+
+                // Pozisyon/rotasyon değişikliği kontrolü
+                var positionChanged = Vector3.Distance(ship.Position, lastBroadcast.Position) >= BROADCAST_POSITION_THRESHOLD;
+                var rotationChanged = QuaternionAngle(ship.Rotation, lastBroadcast.Rotation) >= BROADCAST_ROTATION_THRESHOLD;
+
+                if (positionChanged || rotationChanged)
+                {
+                    changedShips.Add(ship);
+                }
+            }
+
+            return changedShips;
+        }
+
+        /// <summary>
+        /// Son broadcast edilen pozisyonları günceller.
+        /// </summary>
+        public void UpdateLastBroadcastPositions(List<Ship> broadcastedShips)
+        {
+            foreach (var ship in broadcastedShips)
+            {
+                _lastBroadcastPositions.AddOrUpdate(ship.Id, 
+                    new LastBroadcastData { Position = ship.Position, Rotation = ship.Rotation },
+                    (key, existing) => { existing.Position = ship.Position; existing.Rotation = ship.Rotation; return existing; });
+            }
+        }
+
+        /// <summary>
+        /// Quaternion arasındaki açıyı hesaplar (Unity'deki Quaternion.Angle benzeri).
+        /// </summary>
+        private static float QuaternionAngle(Quaternion a, Quaternion b)
+        {
+            var dot = Math.Abs(Quaternion.Dot(a, b));
+            return (float)(Math.Acos(Math.Min(dot, 1.0)) * 2.0 * 180.0 / Math.PI);
+        }
+    }
+
+    /// <summary>
+    /// Son broadcast edilen pozisyon/rotasyon verilerini tutar.
+    /// </summary>
+    public class LastBroadcastData
+    {
+        public Vector3 Position { get; set; }
+        public Quaternion Rotation { get; set; }
     }
 }

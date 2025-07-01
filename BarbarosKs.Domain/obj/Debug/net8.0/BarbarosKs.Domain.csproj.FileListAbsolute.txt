@@ -45,3 +45,7 @@ C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.dll
 C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\refint\BarbarosKs.Domain.dll
 C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.pdb
 C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\ref\BarbarosKs.Domain.dll
+C:\dev\Barbaros\src\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Shared.dll
+C:\dev\Barbaros\src\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Shared.pdb
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\BarbarosKs.Domain.csproj.AssemblyReference.cache
+C:\dev\Barbaros\src\BarbarosKs.Domain\obj\Debug\net8.0\Barbaros.92BFC00D.Up2Date

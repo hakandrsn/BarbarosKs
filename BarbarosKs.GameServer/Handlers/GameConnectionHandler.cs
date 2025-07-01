@@ -280,18 +280,103 @@ namespace BarbarosKs.GameServer.Handlers
         private async Task HandlePlayerActionAsync(GameClient client, GameMessage message)
         {
             var actionData = JsonConvert.DeserializeObject<C2S_PlayerActionData>(message.DataJson);
-            if (actionData == null || !client.ActiveShipId.HasValue) return;
+            if (actionData == null || !client.ActiveShipId.HasValue || !client.PlayerId.HasValue) return;
 
-            logger.LogInformation("Player action received: {ActionType} from {ClientId}", actionData.ActionType, client.Id);
+            logger.LogInformation("🎯 Player action received: {ActionType} from {ClientId}", actionData.ActionType, client.Id);
             
-            // TODO: Aksiyon mantığını burada işle (saldırı, yetenek kullanımı vb.)
-            // Şimdilik basit bir acknowledgment gönder
-            var ackMessage = new GameMessage
+            // 🚀 YENİ: Redis'ten player stats'larını al
+            using var scope = scopeFactory.CreateScope();
+            var playerStatsService = scope.ServiceProvider.GetRequiredService<IPlayerStatsService>();
+            
+            try
+            {
+                var playerStats = await playerStatsService.GetCachedPlayerStats(client.PlayerId.Value, client.ActiveShipId.Value);
+                
+                if (playerStats == null)
+                {
+                    logger.LogWarning("⚠️ Player stats bulunamadı cache'de: PlayerId={PlayerId}, ShipId={ShipId}", 
+                        client.PlayerId, client.ActiveShipId);
+                    
+                    // Stats cache'de yok, hesapla ve cache'le
+                    playerStats = await playerStatsService.CalculateAndCachePlayerStats(client.PlayerId.Value, client.ActiveShipId.Value);
+                }
+
+                // Action tipine göre işle
+                switch (actionData.ActionType.ToLower())
+                {
+                    case "primaryattack":
+                    case "attack":
+                        await HandleAttackAction(client, actionData, playerStats);
+                        break;
+                    
+                    default:
+                        logger.LogWarning("❌ Bilinmeyen action tipi: {ActionType}", actionData.ActionType);
+                        var failMessage = new GameMessage
+                        {
+                            Type = MessageType.S2C_ActionFailed,
+                            DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { Reason = "Bilinmeyen aksiyon tipi" })
+                        };
+                        await SendMessageToClientAsync(client.Id, failMessage);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "❌ Player action işleme hatası: PlayerId={PlayerId}, ActionType={ActionType}", 
+                    client.PlayerId, actionData.ActionType);
+                
+                var errorMessage = new GameMessage
+                {
+                    Type = MessageType.S2C_ActionFailed,
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { Reason = "Sunucu hatası" })
+                };
+                await SendMessageToClientAsync(client.Id, errorMessage);
+            }
+        }
+
+        /// <summary>
+        /// Redis'ten alınan player stats'ları kullanarak attack action'ını işler
+        /// </summary>
+        private async Task HandleAttackAction(GameClient attacker, C2S_PlayerActionData actionData, PlayerCalculatedStatsDto attackerStats)
+        {
+            logger.LogInformation("⚔️ Attack action: PlayerId={PlayerId}, AttackRate={AttackRate}, AttackPower={AttackPower}", 
+                attacker.PlayerId, attackerStats.AttackRate, attackerStats.AttackPower);
+
+            // Hedef var mı kontrol et
+            if (string.IsNullOrEmpty(actionData.TargetEntityId))
+            {
+                var noTargetMessage = new GameMessage
+                {
+                    Type = MessageType.S2C_ActionFailed,
+                    DataJson = JsonConvert.SerializeObject(new S2C_ActionFailedData { Reason = "Hedef seçilmedi" })
+                };
+                await SendMessageToClientAsync(attacker.Id, noTargetMessage);
+                return;
+            }
+
+            // Burada gerçek saldırı mantığı olacak
+            // Şimdilik demo amaçlı attack rate'i kullanarak basit bir örnek
+            
+            // Attack Rate'e göre cooldown hesapla (saniye cinsinden ateş aralığı)
+            var attackCooldown = attackerStats.AttackRate; // Örn: AttackRate = 15 → 15 saniyede bir ateş, AttackRate = 2 → 2 saniyede bir ateş
+            var damage = (int)(attackerStats.AttackPower * attackerStats.CannonPower); // Hesaplanmış hasar
+            
+            logger.LogInformation("✅ Saldırı başarılı: Damage={Damage}, Cooldown={Cooldown}s, AttackRate={AttackRate}", 
+                damage, attackCooldown, attackerStats.AttackRate);
+
+            // Başarılı saldırı acknowledgment'ı gönder
+            var successMessage = new GameMessage
             {
                 Type = MessageType.S2C_ActionAcknowledged,
-                DataJson = JsonConvert.SerializeObject(new { ActionType = actionData.ActionType })
+                DataJson = JsonConvert.SerializeObject(new { 
+                    ActionType = actionData.ActionType,
+                    Damage = damage,
+                    AttackRate = attackerStats.AttackRate,
+                    Cooldown = attackCooldown,
+                    TargetId = actionData.TargetEntityId
+                })
             };
-            await SendMessageToClientAsync(client.Id, ackMessage);
+            await SendMessageToClientAsync(attacker.Id, successMessage);
         }
 
         private async Task HandlePingAsync(GameClient client, GameMessage message)

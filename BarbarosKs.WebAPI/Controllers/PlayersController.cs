@@ -43,6 +43,34 @@ namespace BarbarosKs.WebAPI.Controllers
         }
         
         /// <summary>
+        /// Oyuncunun sahip olduğu belirli bir geminin detaylı bilgilerini getirir.
+        /// </summary>
+        /// <param name="shipId">Detayları istenen geminin ID'si.</param>
+        [HttpGet("ships/{shipId:guid}/details")] // Route: GET /api/Players/ships/{guid}/details
+        public async Task<ActionResult<ShipDetailDto>> GetShipDetails(Guid shipId)
+        {
+            try
+            {
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null) return Unauthorized();
+
+                var shipDetails = await playerService.GetShipDetailsAsync(accountId.Value, shipId);
+
+                if (shipDetails == null)
+                {
+                    return NotFound(new { Message = "Gemi bulunamadı veya size ait değil." });
+                }
+
+                return Ok(new { Success = true, Data = shipDetails, Message = "Gemi detayları başarıyla getirildi." });
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Gemi detayları alınırken hata oluştu. UserId: {UserId}, ShipId: {ShipId}", GetAccountIdFromToken(), shipId);
+                return StatusCode(500, new { Message = "Sunucu tarafında bir hata oluştu." });
+            }
+        }
+
+        /// <summary>
         /// Oyuncunun oyuna gireceği gemiyi seçer ve aktif olarak işaretler.
         /// </summary>
         /// <param name="shipId">Aktif olarak ayarlanacak geminin ID'si.</param>
@@ -59,10 +87,10 @@ namespace BarbarosKs.WebAPI.Controllers
                 if (!success)
                 {
                     // Servis, gemi bulunamadığı veya oyuncuya ait olmadığı için false dönebilir.
-                    return BadRequest(new { Message = "Gemi aktif olarak ayarlanamadı. Gemi bulunamadı veya size ait değil." });
+                    return BadRequest(new { Success = false, Message = "Gemi aktif olarak ayarlanamadı. Gemi bulunamadı veya size ait değil." });
                 }
                 
-                return Ok(new { Message = "Aktif gemi başarıyla seçildi." });
+                return Ok(new { Success = true, Message = "Aktif gemi başarıyla seçildi." });
             }
             catch(Exception ex)
             {

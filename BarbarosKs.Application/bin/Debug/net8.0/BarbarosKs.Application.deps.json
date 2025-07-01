@@ -17,6 +17,9 @@
       },
       "System.ComponentModel.Annotations/5.0.0": {},
       "BarbarosKs.Domain/1.0.0": {
+        "dependencies": {
+          "BarbarosKs.Shared": "1.0.0"
+        },
         "runtime": {
           "BarbarosKs.Domain.dll": {
             "assemblyVersion": "1.0.0",

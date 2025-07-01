@@ -59,19 +59,23 @@ namespace BarbarosKs.GameServer
         }
 
         /// <summary>
-        /// Dünyadaki tüm aktif gemilerin pozisyonlarını tek bir paket halinde tüm oyunculara gönderir.
+        /// Dünyadaki pozisyonu değişen gemilerin pozisyonlarını tek bir paket halinde tüm oyunculara gönderir.
+        /// OPTIMIZASYON: Sadece hareket eden gemilerin verilerini gönderir.
         /// </summary>
         private void BroadcastTransformUpdates()
         {
-            var activeShips = _gameWorld.GetActiveShips();
-            var ships = activeShips as Ship[] ?? activeShips.ToArray();
-            if (ships.Length == 0) return;
+            // Sadece pozisyonu değişen gemileri al
+            var changedShips = _gameWorld.GetShipsWithChangedPositions();
+            if (changedShips.Count == 0) 
+            {
+                // Hiçbir gemi hareket etmemiş, gereksiz broadcast yapma
+                return;
+            }
 
-            // Sadece pozisyonu değişen gemileri göndermek daha verimli olur.
-            // Şimdilik hepsini gönderiyoruz.
+            // Değişen gemilerin transform verilerini hazırla
             var transformData = new S2C_TransformUpdateData
             {
-                Transforms = ships.ToDictionary(
+                Transforms = changedShips.ToDictionary(
                     ship => ship.Id.ToString(),
                     ship => new S2C_TransformUpdateData.TransformData
                     {
@@ -80,16 +84,19 @@ namespace BarbarosKs.GameServer
                     })
             };
 
-            if(transformData.Transforms.Count == 0) return;
-
             var message = new GameMessage
             {
                 Type = MessageType.S2C_TransformUpdate,
                 DataJson = JsonConvert.SerializeObject(transformData)
             };
 
+            // Son broadcast edilen pozisyonları güncelle
+            _gameWorld.UpdateLastBroadcastPositions(changedShips);
+
             // Bu mesajı tüm bağlı ve kimliği doğrulanmış istemcilere gönder
             _ = _connectionHandler.BroadcastMessageAsync(message);
+
+            _logger.LogDebug("📡 [BROADCAST] {ChangedShipCount} gemi pozisyon güncellendi", changedShips.Count);
         }
 
         public override async Task StopAsync(CancellationToken cancellationToken)
