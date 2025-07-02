@@ -544,6 +544,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("CannonPower")
                         .HasColumnType("real");
 
+                    b.Property<float>("Cooldown")
+                        .HasColumnType("real");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -634,6 +637,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .HasColumnType("real");
 
                     b.Property<float>("PositionZ")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Range")
                         .HasColumnType("real");
 
                     b.Property<float>("RotationW")

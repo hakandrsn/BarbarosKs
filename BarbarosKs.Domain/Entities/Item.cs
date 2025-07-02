@@ -341,5 +341,50 @@ public class Item
         return item;
     }
 
+    /// <summary>
+    /// Cannonball (cephane) oluşturur - Unity'de envanterde değil, cephane bölümünde gözükür
+    /// </summary>
+    public static Item CreateCannonball(string name, string description, int damage, 
+        int maxStackSize = 100, ItemRarity rarity = ItemRarity.Common, int weight = 2)
+    {
+        var item = new Item(name, ItemType.Cannonball, description)
+        {
+            IsConsumable = true,        // Her ateşte tüketilir
+            MaxStackSize = maxStackSize, // Cephane kapasitesi
+            Rarity = rarity,
+            Weight = weight,
+            IsTradable = true,
+            IsUnique = false,
+            IsQuestItem = false,
+            VendorSellPrice = damage * 2,  // Hasar bazlı fiyatlama
+            VendorBuyPrice = damage,
+            CooldownSeconds = 0,        // Ateş hızı ship'e bağlı
+            UsageLimit = -1,           // Sınırsız kullanım (stack bitene kadar)
+            RequiredLevel = 1, // Hasar bazlı seviye
+            
+            // Cannonball özel özellikleri JSON'da
+            PropertiesJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                damage = damage,
+                projectileType = "cannonball",
+                category = "ammunition",  // Unity'de ammunition bölümünde göster
+                isStackable = true,
+                consumeOnUse = true,
+                
+                // Ateş özellikleri (ship'e göre değişecek)
+                baseRange = 100,
+                baseSpeed = 75,
+                baseAccuracy = 0.85f,
+                
+                // Görsel/ses efektleri
+                impactEffect = "explosion_medium",
+                trailEffect = "cannonball_trail",
+                fireSound = "cannon_fire",
+                impactSound = "explosion_impact"
+            })
+        };
+        return item;
+    }
+
     #endregion
 }

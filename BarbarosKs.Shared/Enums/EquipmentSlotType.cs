@@ -11,6 +11,7 @@ namespace BarbarosKs.Shared.Enums
         Mast, // Direk
         Rudder, // Dümen
         Cabin, // Köşk
-        Anchor // Çapa
+        Anchor, // Çapa
+        Cannonball, // Top
     }   
 } 
