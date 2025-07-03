@@ -26,6 +26,10 @@ namespace BarbarosKs.Infrastructure.Data
         public DbSet<Achievement> Achievements { get; set; }
         public DbSet<PlayerAchievement> PlayerAchievements { get; set; }
 
+        // Cannonball System
+        public DbSet<CannonballType> CannonballTypes { get; set; }
+        public DbSet<ShipCannonballInventory> ShipCannonballInventory { get; set; }
+
         /// <summary>
         /// Bu metot, veritabanı modeli oluşturulurken EF Core tarafından çağrılır.
         /// Burada sadece Data Annotations ile yapılamayan karmaşık ayarları, index'leri ve ilişkileri tanımlıyoruz.
@@ -42,10 +46,10 @@ namespace BarbarosKs.Infrastructure.Data
             modelBuilder.Entity<Player>(e => e.HasIndex(p => p.Username).IsUnique());
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.PlayerId));
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.Name).IsUnique());
-            
+
             modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Code).IsUnique());
             modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Name).IsUnique());
-            
+
             modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());
 
             // ===================================================================
@@ -110,6 +114,60 @@ namespace BarbarosKs.Infrastructure.Data
                     .WithMany(p => p.ReceivedMessages)
                     .HasForeignKey(pm => pm.RecipientId)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Player configurations
+            modelBuilder.Entity<Player>(entity =>
+            {
+                entity.HasKey(p => p.Id);
+                entity.Property(p => p.Username).IsRequired().HasMaxLength(50);
+            });
+
+            // Ship configurations
+            modelBuilder.Entity<Ship>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+                entity.Property(s => s.Name).IsRequired().HasMaxLength(100);
+                entity.HasOne(s => s.Player)
+                    .WithMany(p => p.Ships)
+                    .HasForeignKey(s => s.PlayerId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // CannonballType configurations
+            modelBuilder.Entity<CannonballType>(entity =>
+            {
+                entity.HasKey(ct => ct.Id);
+                entity.Property(ct => ct.Code).IsRequired();
+                entity.Property(ct => ct.Name).IsRequired().HasMaxLength(50);
+                entity.Property(ct => ct.Description).IsRequired().HasMaxLength(200);
+
+                // Code field için unique index
+                entity.HasIndex(ct => ct.Code).IsUnique();
+
+                // Name field için unique index (aynı isimde cannonball olmasın)
+                entity.HasIndex(ct => ct.Name).IsUnique();
+            });
+
+            // ShipCannonballInventory configurations
+            modelBuilder.Entity<ShipCannonballInventory>(entity =>
+            {
+                entity.HasKey(sci => sci.Id);
+                entity.Property(sci => sci.Quantity).IsRequired();
+
+                // Foreign key relationships
+                entity.HasOne(sci => sci.Ship)
+                    .WithMany(s => s.CannonballInventory)
+                    .HasForeignKey(sci => sci.ShipId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(sci => sci.CannonballType)
+                    .WithMany()
+                    .HasForeignKey(sci => sci.CannonballTypeId)
+                    .OnDelete(DeleteBehavior.Restrict); // Cannonball tipi silinirse inventory'de kalması için
+
+                // Composite unique index - Bir ship'te aynı cannonball tipinden sadece bir kayıt olsun
+                entity.HasIndex(sci => new { sci.ShipId, sci.CannonballTypeId }).IsUnique();
             });
         }
     }

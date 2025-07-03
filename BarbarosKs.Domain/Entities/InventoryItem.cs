@@ -25,7 +25,7 @@ public class InventoryItem
     [ForeignKey(nameof(ShipId))] public Ship Ship { get; private set; } = null!;
 
 
-    public int Quantity { get; private set; }
+    public int Quantity { get; set; }
 
     /// <summary>
     /// Bu yığına yeni eşya ekler ve maksimum yığın boyutunu kontrol eder.
@@ -38,7 +38,7 @@ public class InventoryItem
 
         Quantity += amount;
     }
-    
+
     /// <summary>
     /// Bu yığından eşya çıkarır.
     /// </summary>
@@ -46,7 +46,7 @@ public class InventoryItem
     {
         if (amount <= 0) throw new ArgumentException("Miktar pozitif olmalı.");
         if (Quantity < amount) throw new InvalidOperationException("Yetersiz miktar.");
-            
+
         Quantity -= amount;
     }
 }

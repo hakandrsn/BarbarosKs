@@ -41,12 +41,19 @@ namespace BarbarosKs.Infrastructure.Services
                     .Include(s => s.Equipment)
                         .ThenInclude(e => e.Item)
                     .Include(s => s.Crew)
+                    .Include(s => s.CannonballInventory) // Yeni cannonball sistemi
+                        .ThenInclude(ci => ci.CannonballType)
                     .FirstOrDefaultAsync(s => s.Id == shipId && s.PlayerId == playerId);
 
                 if (ship == null)
                 {
-                    throw new InvalidOperationException($"Ship not found: {shipId} for player {playerId}");
+                    throw new InvalidOperationException($"Ship not found: ShipId={shipId}, PlayerId={playerId}");
                 }
+
+                // Cannonball bonusları hesapla
+                var cannonballBonuses = ship.GetCannonballBonuses();
+                var activeCannonball = ship.GetActiveCannonball();
+                var activeCannonballType = activeCannonball?.CannonballType;
 
                 // Tüm stat'ları hesapla
                 var calculatedStats = new PlayerCalculatedStatsDto
@@ -65,32 +72,38 @@ namespace BarbarosKs.Infrastructure.Services
                     CannonPower = ship.GetTotalCannonPower(),
                     HitRate = ship.GetTotalHitRate(),
                     CriticalHitChance = ship.GetTotalCriticalHitChance(),
-                    CriticalHitDamage = ship.GetTotalCriticalHitDamage(),
-                    SkillPower = ship.GetTotalSkillPower(),
-                    SkillCooldownReduction = ship.GetTotalSkillCooldownReduction(),
-                    DodgeChance = ship.GetTotalDodgeChance(),
-                    
-                    // Healing stats
-                    HealingPower = ship.GetTotalHealingPower(),
-                    HealingCannonPower = ship.GetTotalHealingCannonPower(),
-                    HealingHitRate = ship.GetTotalHealingHitRate(),
-                    HealingCriticalChance = ship.GetTotalHealingCriticalChance(),
-                    HealingCriticalMultiplier = ship.GetTotalHealingCriticalMultiplier(),
-                    HealingRange = ship.GetTotalHealingRange(),
                     
                     // Other stats
                     MaxHull = ship.GetTotalMaxHull(),
                     MaxVigor = ship.GetTotalMaxVigor(),
                     TradeCapacity = ship.GetTotalTradeCapacity(),
-                    ExplorationRange = ship.GetTotalExplorationRange()
+                    ExplorationRange = ship.GetTotalExplorationRange(),
+                    Range = ship.GetTotalRange(), // Gülle bonusları dahil
+
+                    // Cannonball Stats (YENİ SİSTEM - CODE BASED)
+                    ActiveCannonballTypeId = ship.ActiveCannonballTypeId,
+                    ActiveCannonballCode = activeCannonballType?.Code ?? 0, // Unity için code
+                    ActiveCannonballTypeName = activeCannonballType?.Name ?? "None",
+                    CannonballDamageBonus = cannonballBonuses.DamageBonus,
+                    CannonballRangeBonus = cannonballBonuses.RangeBonus,
+                    CannonballAccuracyBonus = cannonballBonuses.AccuracyBonus,
+                    CannonballCriticalBonus = cannonballBonuses.CriticalChanceBonus,
+                    RemainingCannonballs = cannonballBonuses.RemainingCount,
+                    HasCannonballs = ship.CanFire(),
+                    TotalDamageWithCannonball = ship.GetTotalAttackPower() + cannonballBonuses.DamageBonus,
+
+                    // Unity Prefab Paths (client için) - Code'dan generate edilir
+                    CannonballPrefabPath = activeCannonballType?.PrefabPath ?? string.Empty,
+                    ProjectilePrefabPath = activeCannonballType?.ProjectilePrefabPath ?? string.Empty,
+                    CannonballIconPath = activeCannonballType?.IconPath ?? string.Empty
                 };
 
-                // Redis'e yaz
-                await CachePlayerStats(calculatedStats);
-                
-                _logger.LogInformation("✅ Player stats hesaplandı ve cache'lendi: PlayerId={PlayerId}, AttackRate={AttackRate}", 
-                    playerId, calculatedStats.AttackRate);
-                
+                // Redis'e kaydet
+                await SaveStatsToRedisAsync(calculatedStats);
+
+                _logger.LogInformation("✅ Player stats hesaplandı ve Redis'e kaydedildi: PlayerId={PlayerId}, AttackPower={AttackPower}, ActiveCannonball={ActiveCannonball}, HasCannonballs={HasCannonballs}", 
+                    playerId, calculatedStats.AttackPower, calculatedStats.ActiveCannonballTypeName, calculatedStats.HasCannonballs);
+
                 return calculatedStats;
             }
             catch (Exception ex)
@@ -174,7 +187,7 @@ namespace BarbarosKs.Infrastructure.Services
 
         #region Private Methods
 
-        private async Task CachePlayerStats(PlayerCalculatedStatsDto stats)
+        private async Task SaveStatsToRedisAsync(PlayerCalculatedStatsDto stats)
         {
             var cacheKey = GetCacheKey(stats.PlayerId, stats.ShipId);
             var json = JsonSerializer.Serialize(stats);

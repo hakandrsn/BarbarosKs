@@ -178,7 +178,7 @@ namespace BarbarosKs.Infrastructure.Services
                 }).ToList(),
 
                 // --- GÜLLE SİSTEMİ ---
-                ActiveCannonballType = ship.ActiveCannonballType,
+                ActiveCannonballType = ship.ActiveCannonballTypeId?.ToString(),
 
                 // --- META VERİLER ---
                 CreatedAt = ship.CreatedAt,

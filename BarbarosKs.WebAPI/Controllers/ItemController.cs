@@ -149,27 +149,74 @@ namespace BarbarosKs.WebAPI.Controllers
         }
 
         /// <summary>
-        /// Cannonball tipindeki itemları getirir (hasar sistemi için)
+        /// Cannonball tipindeki tüm itemları getirir
         /// </summary>
-        /// <returns>Cannonball item listesi</returns>
         [HttpGet("cannonballs")]
         public async Task<ActionResult<IEnumerable<ItemDto>>> GetCannonballs()
         {
-            try
-            {
-                var cannonballs = await _itemService.GetCannonballsAsync();
+            var cannonballs = await _itemService.GetCannonballsAsync();
+            return Ok(cannonballs);
+        }
 
-                return Ok(new 
-                { 
-                    Type = "Cannonball",
-                    Count = cannonballs.Count(),
-                    Items = cannonballs 
-                });
-            }
-            catch (Exception ex)
+        /// <summary>
+        /// Ship'in sahip olduğu cannonball'ları getirir
+        /// </summary>
+        [HttpGet("ship/{shipId}/cannonballs")]
+        public async Task<ActionResult<IEnumerable<InventoryItemDto>>> GetShipCannonballs(Guid shipId)
+        {
+            var cannonballs = await _itemService.GetShipCannonballsAsync(shipId);
+            return Ok(cannonballs);
+        }
+
+        /// <summary>
+        /// Ship'e cannonball ekler
+        /// </summary>
+        [HttpPost("ship/{shipId}/cannonballs/{cannonballItemId}")]
+        public async Task<ActionResult<bool>> AddCannonballToShip(Guid shipId, int cannonballItemId, [FromQuery] int quantity = 1)
+        {
+            if (quantity <= 0)
             {
-                _logger.LogError(ex, "Cannonball listesi getirme sırasında hata");
-                return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
+                return BadRequest("Quantity must be greater than 0");
+            }
+
+            var result = await _itemService.AddCannonballToShipAsync(shipId, cannonballItemId, quantity);
+            
+            if (result)
+            {
+                return Ok(new { success = true, message = $"Cannonball added successfully (x{quantity})" });
+            }
+            else
+            {
+                return BadRequest(new { success = false, message = "Failed to add cannonball to ship" });
+            }
+        }
+
+        /// <summary>
+        /// Ship'in aktif cannonball tipini değiştirir
+        /// </summary>
+        [HttpPut("ship/{shipId}/active-cannonball")]
+        public async Task<ActionResult<bool>> SetActiveCannonball(Guid shipId, [FromBody] SetActiveCannonballRequest request)
+        {
+            if (string.IsNullOrEmpty(request.CannonballTypeCode))
+            {
+                return BadRequest("Cannonball type code is required");
+            }
+
+            // String code'u int'e parse et
+            if (!int.TryParse(request.CannonballTypeCode, out var cannonballTypeCode))
+            {
+                return BadRequest("Invalid cannonball type code format");
+            }
+
+            var result = await _itemService.SetActiveCannonballAsync(shipId, cannonballTypeCode);
+            
+            if (result)
+            {
+                return Ok(new { success = true, message = "Active cannonball changed successfully" });
+            }
+            else
+            {
+                return BadRequest(new { success = false, message = "Failed to change active cannonball" });
             }
         }
 

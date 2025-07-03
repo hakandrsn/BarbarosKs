@@ -1,7 +1,6 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Domain.Entities;
-using BarbarosKs.Domain.Enums;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.Enums;
 using Microsoft.EntityFrameworkCore;

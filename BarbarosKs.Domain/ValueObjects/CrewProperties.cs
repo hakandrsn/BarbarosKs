@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using BarbarosKs.Domain.Enums;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.ValueObjects;

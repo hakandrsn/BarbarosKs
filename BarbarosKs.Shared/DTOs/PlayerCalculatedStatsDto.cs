@@ -39,5 +39,23 @@ namespace BarbarosKs.Shared.DTOs
         public int MaxVigor { get; set; }
         public int TradeCapacity { get; set; }
         public float ExplorationRange { get; set; }
+        public float Range { get; set; } // Saldırı menzili
+        
+        // Cannonball Stats (YENİ SİSTEM)
+        public int? ActiveCannonballTypeId { get; set; } = null;
+        public int ActiveCannonballCode { get; set; } = 0; // Unity için code
+        public string ActiveCannonballTypeName { get; set; } = "None";
+        public int CannonballDamageBonus { get; set; } = 0;
+        public float CannonballRangeBonus { get; set; } = 0f;
+        public float CannonballAccuracyBonus { get; set; } = 0f;
+        public float CannonballCriticalBonus { get; set; } = 0f;
+        public int RemainingCannonballs { get; set; } = 0;
+        public bool HasCannonballs { get; set; } = false;
+        public float TotalDamageWithCannonball { get; set; } = 0f;
+        
+        // Unity Prefab Paths (client için) - Code'dan generate edilir
+        public string CannonballPrefabPath { get; set; } = string.Empty;
+        public string ProjectilePrefabPath { get; set; } = string.Empty;
+        public string CannonballIconPath { get; set; } = string.Empty;
     }
 } 

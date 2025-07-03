@@ -1,9 +1,13 @@
 // GameServer/Program.cs
 
+using System.Collections.Concurrent;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.GameServer;
 using BarbarosKs.GameServer.Core;
 using BarbarosKs.GameServer.Handlers;
+using BarbarosKs.GameServer.Handlers.Actions;
+using BarbarosKs.GameServer.Handlers.Messaging;
+using BarbarosKs.GameServer.Handlers.Validation;
 using BarbarosKs.GameServer.World;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
@@ -45,15 +49,44 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
 builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
+builder.Services.AddScoped<ICannonballService, CannonballService>();
 
 Console.WriteLine("✅ Application servisleri eklendi");
 
 // GameServer servisleri
 builder.Services.AddSingleton<GameWorld>();
+
+// Client dictionary - MessageBroadcaster ile paylaşılır
+builder.Services.AddSingleton<ConcurrentDictionary<string, GameClient>>();
+
+// Messaging services
+builder.Services.AddSingleton<IMessageBroadcaster, MessageBroadcaster>();
+
+// Validation Chain - Chain of Responsibility pattern
+builder.Services.AddScoped<AmmoValidationHandler>();
+builder.Services.AddScoped<CooldownValidationHandler>();
+builder.Services.AddScoped<IValidationHandler>(sp =>
+{
+    // Validation chain'ini oluştur: Ammo -> Cooldown
+    var ammoHandler = sp.GetRequiredService<AmmoValidationHandler>();
+    var cooldownHandler = sp.GetRequiredService<CooldownValidationHandler>();
+    
+    ammoHandler.SetNext(cooldownHandler);
+    return ammoHandler;
+});
+
+// Action Handlers - Strategy pattern
+builder.Services.AddScoped<IActionHandler, AttackActionHandler>();
+
+// Specialized Handlers
+builder.Services.AddScoped<JoinGameActionHandler>();
+builder.Services.AddScoped<MessageRouter>();
+
+// Main Connection Handler
 builder.Services.AddSingleton<GameConnectionHandler>();
 builder.Services.AddHostedService<Worker>();
 
-Console.WriteLine("✅ GameServer servisleri eklendi");
+Console.WriteLine("✅ GameServer servisleri eklendi (Refactored with MMO Patterns)");
 
 // Configuration ekle
 builder.Services.AddSingleton<IConfiguration>(builder.Configuration);

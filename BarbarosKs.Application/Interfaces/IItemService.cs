@@ -70,5 +70,29 @@ namespace BarbarosKs.Application.Interfaces
         /// <param name="playerId">Player ID'si</param>
         /// <returns>Player'ın inventory'sindeki item listesi</returns>
         Task<IEnumerable<InventoryItemDto>> GetPlayerItemsAsync(int playerId);
+
+        /// <summary>
+        /// Ship'in sahip olduğu cannonball'ları getirir
+        /// </summary>
+        /// <param name="shipId">Ship ID'si</param>
+        /// <returns>Ship'in inventory'sindeki cannonball listesi</returns>
+        Task<IEnumerable<InventoryItemDto>> GetShipCannonballsAsync(Guid shipId);
+
+        /// <summary>
+        /// Ship'e cannonball ekler (satın alma veya loot için)
+        /// </summary>
+        /// <param name="shipId">Ship ID'si</param>
+        /// <param name="cannonballItemId">Cannonball Item ID'si</param>
+        /// <param name="quantity">Eklenecek miktar</param>
+        /// <returns>Ekleme işlemi başarılı mı</returns>
+        Task<bool> AddCannonballToShipAsync(Guid shipId, int cannonballItemId, int quantity);
+
+        /// <summary>
+        /// Ship'in aktif cannonball tipini değiştirir
+        /// </summary>
+        /// <param name="shipId">Ship ID'si</param>
+        /// <param name="cannonballTypeCode">Cannonball item code'u</param>
+        /// <returns>Değiştirme işlemi başarılı mı</returns>
+        Task<bool> SetActiveCannonballAsync(Guid shipId, int cannonballTypeCode);
     }
 } 

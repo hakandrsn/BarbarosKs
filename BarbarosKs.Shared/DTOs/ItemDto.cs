@@ -3,6 +3,9 @@ using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Shared.DTOs
 {
+    /// <summary>
+    /// Item DTO'su - Entity'den dönüştürülmüş item verisi
+    /// </summary>
     public class ItemDto
     {
         public int Id { get; set; }
@@ -55,5 +58,16 @@ namespace BarbarosKs.Shared.DTOs
         public bool IsEquipment => EquipmentSlot.HasValue;
         public bool IsBroken => IsEquipment && Durability <= 0;
         public float DurabilityPercentage => MaxDurability > 0 ? (float)Durability / MaxDurability * 100f : 100f;
+    }
+
+    /// <summary>
+    /// Aktif cannonball değiştirme isteği DTO'su
+    /// </summary>
+    public class SetActiveCannonballRequest
+    {
+        /// <summary>
+        /// Aktif yapılacak cannonball'ın item code'u
+        /// </summary>
+        public string CannonballTypeCode { get; set; } = string.Empty;
     }
 }

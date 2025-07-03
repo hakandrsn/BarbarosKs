@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
-using BarbarosKs.Domain.Enums;
 using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.Shared.Enums;
 

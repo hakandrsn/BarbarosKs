@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using BarbarosKs.Domain.Enums;
+using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.Entities
 {

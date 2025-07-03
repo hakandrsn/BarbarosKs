@@ -114,6 +114,9 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
 builder.Services.AddScoped<IItemService, ItemService>();
+builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
+builder.Services.AddScoped<ICannonballService, CannonballService>();
+
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
 
@@ -132,5 +135,18 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Database seeding
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    
+    // Apply migrations
+    await context.Database.MigrateAsync();
+    
+    // Seed cannonball types
+    await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
+}
 
 app.Run();

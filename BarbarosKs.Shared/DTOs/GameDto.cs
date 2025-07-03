@@ -115,9 +115,14 @@ namespace BarbarosKs.Shared.DTOs
     /// </summary>
     public class C2S_PlayerActionData
     {
-        public string ActionType { get; set; } = string.Empty; // "PrimaryAttack", "UseAbility_Heal"
+        public string ActionType { get; set; } = string.Empty; // "Attack", "UseAbility_Heal"
 
-        public string? TargetEntityId { get; set; }
+        public string? TargetEntityId { get; set; } // Legacy field
+        public Guid? TargetId { get; set; } // Yeni Guid field
+        
+        // Position bilgileri (projectile spawn için)
+        public Vector3 SourcePosition { get; set; } // Saldırının başladığı pozisyon
+        public Vector3 TargetPosition { get; set; } // Hedeflenen pozisyon
 
         // Aksiyona özel ek parametreler (örn: kullanılacak gülle tipi)
         public Dictionary<string, object> Parameters { get; set; } = new Dictionary<string, object>();
@@ -198,18 +203,73 @@ namespace BarbarosKs.Shared.DTOs
     }
 
     /// <summary>
+    /// Action result codes for standardized response handling
+    /// </summary>
+    public enum ActionResultCode
+    {
+        Success = 0,
+        Miss = 1,
+        Cooldown = 2,
+        InsufficientAmmo = 3,
+        InsufficientVigor = 4,
+        OutOfRange = 5,
+        InvalidTarget = 6,
+        ServerError = 7,
+        Blocked = 8,
+        Stunned = 9,
+        ValidationFailed = 10
+    }
+
+    /// <summary>
+    /// Player action types for game actions
+    /// </summary>
+    public enum ActionType
+    {
+        Attack = 0,
+        UseSkill = 1,
+        Heal = 2,
+        Move = 3,
+        Interact = 4,
+        Reload = 5
+    }
+
+    /// <summary>
+    /// Oyuncunun yaptığı aksiyonun sonucunu bildiren standardize edilmiş mesaj
+    /// </summary>
+    public class S2C_ActionAcknowledgedData
+    {
+        public Guid PlayerId { get; set; }
+        public string ActionType { get; set; } = string.Empty; // "Attack", "UseSkill", etc.
+        public bool IsSuccess { get; set; } = true;
+        public ActionResultCode ResultCode { get; set; } = ActionResultCode.Success;
+        public string Message { get; set; } = string.Empty; // User-friendly message
+        
+        // Optional action-specific data
+        public Dictionary<string, object> ActionData { get; set; } = new Dictionary<string, object>();
+    }
+
+    /// <summary>
     /// Gülle spawn edildiğinde tüm istemcilere gönderilen veri.
+    /// Code-based prefab system ile güncellendi.
     /// </summary>
     public class S2C_ProjectileSpawnData
     {
-        public string ProjectileId { get; set; } = string.Empty; // Benzersiz gülle ID'si
-        public string ProjectileType { get; set; } = string.Empty; // Prefab türü (örn: "Cannonball")
-        public string ShooterId { get; set; } = string.Empty; // Ateş eden oyuncunun ID'si
-        public string TargetId { get; set; } = string.Empty; // Hedef varlığın ID'si
-        public Vector3 StartPosition { get; set; }
-        public Vector3 TargetPosition { get; set; }
-        public int Damage { get; set; }
+        public Guid ProjectileId { get; set; } = Guid.NewGuid(); // Benzersiz gülle ID'si
+        public int CannonballCode { get; set; } = 0; // Unity prefab eşleştirme için code
+        public string ProjectileType { get; set; } = string.Empty; // Gülle tipi adı (UI için)
+        public Guid ShooterId { get; set; } // Ateş eden oyuncunun ID'si
+        public Guid? TargetId { get; set; } // Hedef varlığın ID'si (optional)
+        public Vector3 SourcePosition { get; set; } // Başlangıç pozisyonu
+        public Vector3 TargetPosition { get; set; } // Hedef pozisyonu
+        public int Damage { get; set; } // Hasar değeri
         public float FlightTime { get; set; } // Gülle'nin uçma süresi
+        
+        // Unity Prefab Paths (Code'dan generate edilir)
+        public string PrefabPath { get; set; } = string.Empty; // "Prefabs/Projectiles/StandardIronProjectile"
+        public string IconPath { get; set; } = string.Empty; // UI icon (opsiyonel)
+        
+        // Special Effects (opsiyonel)
+        public string SpecialEffects { get; set; } = "{}"; // JSON format special effects
     }
 
     #endregion

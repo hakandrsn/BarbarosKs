@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Numerics;
-using BarbarosKs.Domain.Enums;
 using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.Shared.Enums;
 
@@ -157,7 +156,7 @@ namespace BarbarosKs.Domain.Entities
         public ICollection<InventoryItem> Hold { get; private set; } = new List<InventoryItem>();
 
         // --- GÜLLE SİSTEMİ ---
-        public string? ActiveCannonballType { get; private set; } // Aktif olarak seçili gülle tipi (ItemId gibi)
+        public int? ActiveCannonballTypeId { get; private set; } // Aktif olarak seçili gülle tipi ID'si
 
         public DateTime CreatedAt { get; private set; }
         public DateTime UpdatedAt { get; private set; }
@@ -169,6 +168,9 @@ namespace BarbarosKs.Domain.Entities
         // --- TAYFA İLİŞKİSİ ---
         public ICollection<ShipCrew> Crew { get; private set; } = new List<ShipCrew>();
         public ICollection<EquipmentSlot> Equipment { get; private set; } = new List<EquipmentSlot>();
+        
+        // --- CANNONBALL ENVANTERİ ---
+        public ICollection<ShipCannonballInventory> CannonballInventory { get; private set; } = new List<ShipCannonballInventory>();
 
         #endregion
 
@@ -302,7 +304,7 @@ namespace BarbarosKs.Domain.Entities
             // if (cannonballInHold == null || cannonballInHold.Quantity <= 0)
             //     throw new InvalidOperationException("Bu gülle ambarınızda mevcut değil.");
 
-            ActiveCannonballType = cannonballItemType;
+            ActiveCannonballTypeId = int.Parse(cannonballItemType);
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -311,7 +313,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public bool TryFireCannonball()
         {
-            if (string.IsNullOrEmpty(ActiveCannonballType)) return false;
+            if (!ActiveCannonballTypeId.HasValue) return false;
 
             // İlgili gülle item'ını ambarda bul ve miktarını azalt.
             // if(TryRemoveFromHold(activeCannonballItemId, 1)) { ... }
@@ -355,6 +357,7 @@ namespace BarbarosKs.Domain.Entities
             var baseHealingCriticalChance = 3f + (Level * 0.02f);
             var baseHealingCriticalMultiplier = 1.2f + (Level * 0.003f);
             var baseHealingRange = 40f + (Level * 0.2f);
+            var baseRange = 20f + (Level * 0.005f);
 
             // Gemi tipine göre özelleştirmeler ve bonuslar
             switch (shipType)
@@ -384,6 +387,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHoldWeight = (int)(TradeCapacity * 0.5f);
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance;
+                    Range = baseRange * 1.05f;
                     break;
 
                 case ShipType.Marta: // Healer - Şifa odaklı, yük kapasitesi artışı
@@ -411,6 +415,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHoldWeight = (int)(TradeCapacity * 0.5f);
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance;
+                    Range = baseRange;
                     break;
 
                 case ShipType.Aziz: // Merchant - Ticaret odaklı, düşük saldırı
@@ -438,6 +443,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHoldWeight = (int)(TradeCapacity * 0.6f); // Ticaret için daha fazla ağırlık
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance * 1.01f; // +1% item düşürme ihtimali (dodge olarak temsil)
+                    Range = baseRange;
                     break;
 
                 case ShipType.Zoro: // Fighter - Savaş odaklı, yavaş ama güçlü
@@ -465,6 +471,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHoldWeight = (int)(TradeCapacity * 0.5f);
                     ExplorationRange = baseExplorationRange + 10f; // +10 saldırı menzili (exploration olarak temsil)
                     DodgeChance = baseDodgeChance;
+                    Range = baseRange;
                     break;
 
                 case ShipType.Bazengineer: // Engineer - Dayanıklılık ve tamir odaklı
@@ -492,6 +499,7 @@ namespace BarbarosKs.Domain.Entities
                     MaxHoldWeight = (int)(TradeCapacity * 0.5f);
                     ExplorationRange = baseExplorationRange;
                     DodgeChance = baseDodgeChance;
+                    Range = baseRange * 1.03f;
                     break;
 
                 default:
@@ -513,6 +521,7 @@ namespace BarbarosKs.Domain.Entities
             TradeCapacity = Math.Min(TradeCapacity, 700);
             ExplorationRange = Math.Min(ExplorationRange, 75f);
             DodgeChance = Math.Min(DodgeChance, 2f);
+            Range = Math.Min(Range, 40f);
 
             // Şifa topu maksimum değerleri kontrol et
             HealingPower = Math.Min(HealingPower, 15f);
@@ -703,24 +712,6 @@ namespace BarbarosKs.Domain.Entities
         }
 
         /// <summary>
-        /// Tayfa bonusları ile birlikte toplam isabet oranını döner
-        /// </summary>
-        public float GetTotalHitRate()
-        {
-            var crewBonuses = CalculateCrewBonuses();
-            return HitRate + crewBonuses.HitRate;
-        }
-
-        /// <summary>
-        /// Tayfa bonusları ile birlikte toplam kritik şansını döner
-        /// </summary>
-        public float GetTotalCriticalHitChance()
-        {
-            var crewBonuses = CalculateCrewBonuses();
-            return CriticalHitChance + crewBonuses.CriticalHitChance;
-        }
-
-        /// <summary>
         /// Tayfa bonusları ile birlikte toplam kritik hasarını döner
         /// </summary>
         public float GetTotalCriticalHitDamage()
@@ -847,6 +838,52 @@ namespace BarbarosKs.Domain.Entities
         }
 
         /// <summary>
+        /// Gülle bonusları ile birlikte toplam saldırı menzilini döner
+        /// </summary>
+        public float GetTotalRange()
+        {
+            var baseRange = Range;
+            var cannonballBonuses = GetCannonballBonuses();
+            return baseRange + cannonballBonuses.RangeBonus;
+        }
+
+        /// <summary>
+        /// Gülle bonusları ile birlikte toplam hit rate (doğruluk) döner
+        /// </summary>
+        public float GetTotalHitRate()
+        {
+            var baseHitRate = HitRate;
+            var crewBonuses = CalculateCrewBonuses();
+            var cannonballBonuses = GetCannonballBonuses();
+            
+            return Math.Min(100f, baseHitRate + crewBonuses.HitRate + cannonballBonuses.AccuracyBonus);
+        }
+
+        /// <summary>
+        /// Gülle bonusları ile birlikte toplam kritik şansı döner
+        /// </summary>
+        public float GetTotalCriticalHitChance()
+        {
+            var baseCritical = CriticalHitChance;
+            var crewBonuses = CalculateCrewBonuses();
+            var cannonballBonuses = GetCannonballBonuses();
+            
+            return Math.Min(15f, baseCritical + crewBonuses.CriticalHitChance + cannonballBonuses.CriticalChanceBonus);
+        }
+
+        /// <summary>
+        /// Gülle ile birlikte toplam hasarı hesaplar (AttackPower + CannonPower + Cannonball Damage)
+        /// </summary>
+        public float GetTotalDamageWithCannonball()
+        {
+            var baseAttackPower = GetTotalAttackPower();
+            var cannonPower = GetTotalCannonPower();
+            var cannonballBonuses = GetCannonballBonuses();
+            
+            return (baseAttackPower * cannonPower) + cannonballBonuses.DamageBonus;
+        }
+
+        /// <summary>
         /// Aktif tayfa üyelerinin listesini döner
         /// </summary>
         public IEnumerable<ShipCrew> GetActiveCrew()
@@ -958,6 +995,184 @@ namespace BarbarosKs.Domain.Entities
             crewMember.SetActive(false);
             UpdatedAt = DateTime.UtcNow;
             return true;
+        }
+
+        #endregion
+
+        #region Gülle Yönetimi
+
+        /// <summary>
+        /// Geminin sahip olduğu tüm cannonball'ları getirir
+        /// </summary>
+        public IEnumerable<ShipCannonballInventory> GetAvailableCannonballs()
+        {
+            return CannonballInventory.Where(ci => 
+                ci.Quantity > 0 && 
+                ci.CannonballType != null && 
+                ci.CannonballType.IsActive
+            ).OrderByDescending(ci => ci.CannonballType!.BaseDamage); // Güçlü gülleler önce
+        }
+
+        /// <summary>
+        /// Aktif olarak seçili cannonball'ı getirir
+        /// </summary>
+        public ShipCannonballInventory? GetActiveCannonball()
+        {
+            if (!ActiveCannonballTypeId.HasValue)
+            {
+                // Default olarak en güçlü gülle
+                return GetAvailableCannonballs().FirstOrDefault();
+            }
+
+            return CannonballInventory.FirstOrDefault(ci => 
+                ci.CannonballTypeId == ActiveCannonballTypeId.Value && 
+                ci.Quantity > 0 && 
+                ci.CannonballType != null && 
+                ci.CannonballType.IsActive
+            );
+        }
+
+        /// <summary>
+        /// Cannonball tipini değiştirir
+        /// </summary>
+        public void SetActiveCannonball(int cannonballTypeId)
+        {
+            var cannonball = CannonballInventory.FirstOrDefault(ci => 
+                ci.CannonballTypeId == cannonballTypeId && 
+                ci.Quantity > 0
+            );
+
+            if (cannonball != null)
+            {
+                ActiveCannonballTypeId = cannonballTypeId;
+                UpdatedAt = DateTime.UtcNow;
+            }
+        }
+
+        /// <summary>
+        /// Gülle tüketir (ateş ettiğinde çağrılır)
+        /// </summary>
+        public bool ConsumeCannonball()
+        {
+            var activeCannonball = GetActiveCannonball();
+            if (activeCannonball == null || activeCannonball.Quantity <= 0)
+                return false;
+
+            activeCannonball.ConsumeCannonballs(1);
+            
+            // Gülle biterse başka bir gülle seç
+            if (activeCannonball.Quantity <= 0)
+            {
+                var nextCannonball = GetAvailableCannonballs().FirstOrDefault();
+                ActiveCannonballTypeId = nextCannonball?.CannonballTypeId;
+            }
+
+            UpdatedAt = DateTime.UtcNow;
+            return true;
+        }
+
+        /// <summary>
+        /// Ateş edebilir mi kontrol eder (gülle var mı?)
+        /// </summary>
+        public bool CanFire()
+        {
+            var activeCannonball = GetActiveCannonball();
+            return activeCannonball != null && activeCannonball.Quantity > 0;
+        }
+
+        /// <summary>
+        /// Aktif güllenin özelliklerini getirir
+        /// </summary>
+        public CannonballType? GetActiveCannonballType()
+        {
+            var activeCannonball = GetActiveCannonball();
+            return activeCannonball?.CannonballType;
+        }
+
+        /// <summary>
+        /// Aktif güllenin hasar değerini getirir
+        /// </summary>
+        public int GetActiveCannonballDamage()
+        {
+            var activeCannonballType = GetActiveCannonballType();
+            return activeCannonballType?.BaseDamage ?? 0;
+        }
+
+        /// <summary>
+        /// Aktif güllenin menzil bonusunu getirir
+        /// </summary>
+        public float GetActiveCannonballRangeBonus()
+        {
+            var activeCannonballType = GetActiveCannonballType();
+            return activeCannonballType?.RangeBonus ?? 0f;
+        }
+
+        /// <summary>
+        /// Aktif güllenin toplam bonuslarını hesaplar
+        /// </summary>
+        public CannonballBonuses GetCannonballBonuses()
+        {
+            var activeCannonball = GetActiveCannonball();
+            var activeCannonballType = activeCannonball?.CannonballType;
+            
+            if (activeCannonball == null || activeCannonballType == null)
+                return new CannonballBonuses();
+
+            return new CannonballBonuses
+            {
+                DamageBonus = activeCannonballType.BaseDamage,
+                RangeBonus = activeCannonballType.RangeBonus,
+                AccuracyBonus = activeCannonballType.AccuracyBonus,
+                CriticalChanceBonus = activeCannonballType.CriticalChanceBonus,
+                CannonballType = activeCannonballType.Name,
+                RemainingCount = activeCannonball.Quantity
+            };
+        }
+
+        /// <summary>
+        /// Ship'e cannonball ekler
+        /// </summary>
+        public bool AddCannonballs(int cannonballTypeId, int quantity)
+        {
+            var existingInventory = CannonballInventory.FirstOrDefault(ci => ci.CannonballTypeId == cannonballTypeId);
+            
+            if (existingInventory != null)
+            {
+                // Varsa mevcut stoğa ekle
+                var cannonballType = existingInventory.CannonballType;
+                if (cannonballType == null) return false;
+                
+                return existingInventory.AddCannonballs(quantity, cannonballType.MaxStackSize);
+            }
+            else
+            {
+                // Yoksa yeni inventory oluştur
+                var newInventory = new ShipCannonballInventory(Id, cannonballTypeId, quantity);
+                CannonballInventory.Add(newInventory);
+                UpdatedAt = DateTime.UtcNow;
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Cannonball tipini siler (quantity = 0 yapar)
+        /// </summary>
+        public void RemoveCannonballs(int cannonballTypeId)
+        {
+            var inventory = CannonballInventory.FirstOrDefault(ci => ci.CannonballTypeId == cannonballTypeId);
+            if (inventory != null)
+            {
+                inventory.SetQuantity(0, int.MaxValue);
+                
+                // Aktif gülle buysa başka birini seç
+                if (ActiveCannonballTypeId == cannonballTypeId)
+                {
+                    var nextCannonball = GetAvailableCannonballs().FirstOrDefault();
+                    ActiveCannonballTypeId = nextCannonball?.CannonballTypeId;
+                }
+                
+                UpdatedAt = DateTime.UtcNow;
+            }
         }
 
         #endregion
