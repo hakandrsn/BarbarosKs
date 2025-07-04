@@ -13,13 +13,13 @@ namespace BarbarosKs.GameServer.World
     /// </summary>
     public class GameWorld
     {
-        private readonly ILogger<GameWorld> _logger;
-        private readonly ShipStatsManager? _statsManager;
-        private readonly GameStateManager? _stateManager;
-        private readonly CombatManager? _combatManager;
-        private readonly AOIManager? _aoiManager;
-        private readonly AmmoManager? _ammoManager;
-        private readonly AbilityManager? _abilityManager;
+        private ILogger<GameWorld> _logger;
+        private ShipStatsManager? _shipStatsManager;
+        private GameStateManager? _gameStateManager;
+        private CombatManager? _combatManager;
+        private AOIManager? _aoiManager;
+        private AmmoManager? _ammoManager;
+        private AbilityManager? _abilityManager;
 
         // Artık dünyadaki aktif gemileri Ship.Id'leri ile saklıyoruz.
         private readonly ConcurrentDictionary<Guid, Ship> _activeShips = new();
@@ -39,15 +39,16 @@ namespace BarbarosKs.GameServer.World
         /// Manager'ları inject eder (circular dependency'yi önlemek için)
         /// </summary>
         public void InjectManagers(
-            ShipStatsManager statsManager, 
-            GameStateManager stateManager, 
+            ShipStatsManager shipStatsManager, 
+            GameStateManager gameStateManager, 
             CombatManager combatManager,
             AOIManager aoiManager,
             AmmoManager ammoManager,
             AbilityManager abilityManager)
         {
-            _statsManager = statsManager;
-            _stateManager = stateManager;
+            
+            _shipStatsManager = shipStatsManager;
+            _gameStateManager = gameStateManager;
             _combatManager = combatManager;
             _aoiManager = aoiManager;
             _ammoManager = ammoManager;
@@ -290,7 +291,7 @@ namespace BarbarosKs.GameServer.World
                 ship.UpdateTransform(position, rotation);
                 
                 // GameStateManager ile position sync
-                if (_stateManager != null)
+                if (_gameStateManager != null)
                 {
                     var shipPosition = new ShipPosition
                     {
@@ -300,7 +301,7 @@ namespace BarbarosKs.GameServer.World
                         Timestamp = DateTime.UtcNow
                     };
                     
-                    await _stateManager.UpdateShipPositionAsync(shipId, shipPosition);
+                    await _gameStateManager.UpdateShipPositionAsync(shipId, shipPosition);
                 }
                 ;
                 // Velocity şimdilik ship entity'sinde saklanmıyor, gerekirse Ship domain modelini güncelle

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.Entities
@@ -459,6 +460,11 @@ namespace BarbarosKs.Domain.Entities
         public string GetCategory()
         {
             return ItemCategoryCode.GetCategoryName(Code);
+        }
+
+        public CannonballBonuses GetBonuses()
+        {
+            return CannonballBonuses.CreateEmpty(); // TO DO burada bonuslar olacak
         }
 
         /// <summary>

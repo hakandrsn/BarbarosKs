@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BarbarosKs.Domain")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4af00929b44c2dbb29880db0320ab131c869bc30")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+88dcff3df783f85c1858621228b5e3e1d915c0e1")]
 [assembly: System.Reflection.AssemblyProductAttribute("BarbarosKs.Domain")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BarbarosKs.Domain")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

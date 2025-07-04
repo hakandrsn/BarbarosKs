@@ -90,6 +90,12 @@ namespace BarbarosKs.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        public void UpdateQuantity(int quantity)
+        {
+            Quantity += quantity;
+            UpdatedAt = DateTime.UtcNow;       
+        }
+
         /// <summary>
         /// Cannonball var mı kontrol eder
         /// </summary>

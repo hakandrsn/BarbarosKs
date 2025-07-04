@@ -191,13 +191,13 @@ namespace BarbarosKs.GameServer.Managers
             {
                 var cannonballBonuses = await _cannonballService.GetShipCannonballBonusesAsync(shipId);
                 
-                return new StatsBonusDto
+                return new StatsBonusDto // TO DO burası yanlış düzelt
                 {
-                    AttackPower = cannonballBonuses.AttackPower,
-                    CannonPower = cannonballBonuses.CannonPower,
-                    HitRate = cannonballBonuses.HitRate,
-                    CriticalHitChance = cannonballBonuses.CriticalHitChance,
-                    CriticalHitDamage = cannonballBonuses.CriticalHitDamage
+                    AttackPower = cannonballBonuses.DamageBonus,
+                    CannonPower = cannonballBonuses.RangeBonus,
+                    HitRate = cannonballBonuses.AccuracyBonus,
+                    CriticalHitChance = cannonballBonuses.CriticalChanceBonus,
+                    CriticalHitDamage = cannonballBonuses.CriticalChanceBonus * cannonballBonuses.DamageBonus
                 };
             }
             catch (Exception ex)

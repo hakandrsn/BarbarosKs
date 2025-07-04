@@ -458,7 +458,7 @@ namespace BarbarosKs.Infrastructure.Services
                     return new CannonballBonuses();
                 }
 
-                return cannonballType.Bonuses;
+                return cannonballType.GetBonuses();
             }
             catch (Exception ex)
             {
@@ -506,7 +506,7 @@ namespace BarbarosKs.Infrastructure.Services
                 var cannonballType = await _context.CannonballTypes
                     .FirstOrDefaultAsync(ct => ct.Code == item.Code);
 
-                return cannonballType?.Bonuses ?? new CannonballBonuses();
+                return cannonballType?.GetBonuses() ?? new CannonballBonuses();
             }
             catch (Exception ex)
             {
