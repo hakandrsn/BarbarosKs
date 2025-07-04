@@ -1,4 +1,5 @@
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Domain.ValueObjects;
 
 namespace BarbarosKs.Application.Interfaces
 {
@@ -67,6 +68,21 @@ namespace BarbarosKs.Application.Interfaces
         /// Ship'in cannonball tüketimini işler (ateş etme)
         /// </summary>
         Task<bool> ConsumeCannonballAsync(Guid shipId);
+
+        /// <summary>
+        /// Ship'in cannonball miktarını günceller
+        /// </summary>
+        Task<bool> UpdateShipCannonballQuantityAsync(Guid shipId, int cannonballTypeId, int quantity);
+
+        /// <summary>
+        /// Cannonball bonuslarını getirir
+        /// </summary>
+        Task<CannonballBonuses> GetCannonballBonusesAsync(int cannonballTypeId);
+
+        /// <summary>
+        /// Ship'in aktif cannonball bonuslarını getirir
+        /// </summary>
+        Task<CannonballBonuses> GetShipCannonballBonusesAsync(Guid shipId);
 
         #endregion
 

@@ -4,7 +4,7 @@ namespace BarbarosKs.Shared.Enums
     {
         Player = 1,
         Manager = 2,
-        Analyst = 3,
+        Support = 3,
         Admin = 99
     }
 }

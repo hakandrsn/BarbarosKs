@@ -8,6 +8,7 @@ using BarbarosKs.GameServer.Handlers;
 using BarbarosKs.GameServer.Handlers.Actions;
 using BarbarosKs.GameServer.Handlers.Messaging;
 using BarbarosKs.GameServer.Handlers.Validation;
+using BarbarosKs.GameServer.Managers;
 using BarbarosKs.GameServer.World;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
@@ -50,6 +51,8 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
 builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 builder.Services.AddScoped<ICannonballService, CannonballService>();
+builder.Services.AddScoped<ICrewService, CrewService>();
+builder.Services.AddScoped<IItemService, ItemService>();
 
 Console.WriteLine("✅ Application servisleri eklendi");
 
@@ -61,6 +64,14 @@ builder.Services.AddSingleton<ConcurrentDictionary<string, GameClient>>();
 
 // Messaging services
 builder.Services.AddSingleton<IMessageBroadcaster, MessageBroadcaster>();
+
+// MMO Manager servisleri
+builder.Services.AddSingleton<ShipStatsManager>();
+builder.Services.AddSingleton<GameStateManager>();
+builder.Services.AddSingleton<CombatManager>();
+builder.Services.AddSingleton<AOIManager>();
+builder.Services.AddSingleton<AmmoManager>();
+builder.Services.AddSingleton<AbilityManager>();
 
 // Validation Chain - Chain of Responsibility pattern
 builder.Services.AddScoped<AmmoValidationHandler>();

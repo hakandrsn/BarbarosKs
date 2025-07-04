@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
+using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Infrastructure.Services
 {
@@ -407,6 +409,110 @@ namespace BarbarosKs.Infrastructure.Services
             if (cannonballType == null) return 0;
 
             return cannonballType.PurchasePrice * quantity;
+        }
+
+        /// <summary>
+        /// Ship'in cannonball miktarını günceller
+        /// </summary>
+        public async Task<bool> UpdateShipCannonballQuantityAsync(Guid shipId, int cannonballTypeId, int quantity)
+        {
+            try
+            {
+                var inventory = await _context.ShipCannonballInventory
+                    .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CannonballTypeId == cannonballTypeId);
+
+                if (inventory == null)
+                {
+                    _logger.LogWarning("❌ Ship cannonball inventory bulunamadı: ShipId={ShipId}, TypeId={TypeId}", shipId, cannonballTypeId);
+                    return false;
+                }
+
+                inventory.UpdateQuantity(quantity);
+                await _context.SaveChangesAsync();
+
+                _logger.LogDebug("✅ Ship cannonball quantity güncellendi: ShipId={ShipId}, TypeId={TypeId}, Quantity={Quantity}", 
+                    shipId, cannonballTypeId, quantity);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Ship cannonball quantity güncelleme hatası: ShipId={ShipId}, TypeId={TypeId}", shipId, cannonballTypeId);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Cannonball bonuslarını getirir
+        /// </summary>
+        public async Task<CannonballBonuses> GetCannonballBonusesAsync(int cannonballTypeId)
+        {
+            try
+            {
+                var cannonballType = await _context.CannonballTypes
+                    .FirstOrDefaultAsync(ct => ct.Id == cannonballTypeId);
+
+                if (cannonballType == null)
+                {
+                    _logger.LogWarning("❌ Cannonball tipi bulunamadı: {Id}", cannonballTypeId);
+                    return new CannonballBonuses();
+                }
+
+                return cannonballType.Bonuses;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Cannonball bonusları getirme hatası: {Id}", cannonballTypeId);
+                return new CannonballBonuses();
+            }
+        }
+
+        /// <summary>
+        /// Ship'in aktif cannonball bonuslarını getirir
+        /// </summary>
+        public async Task<CannonballBonuses> GetShipCannonballBonusesAsync(Guid shipId)
+        {
+            try
+            {
+                var ship = await _context.Ships
+                    .Include(s => s.Equipment)
+                    .FirstOrDefaultAsync(s => s.Id == shipId);
+
+                if (ship == null)
+                {
+                    _logger.LogWarning("❌ Ship bulunamadı: {ShipId}", shipId);
+                    return new CannonballBonuses();
+                }
+
+                // Aktif cannonball slot'unu bul
+                var activeCannonballSlot = ship.Equipment
+                    .FirstOrDefault(e => e.SlotType == EquipmentSlotType.ActiveCannonball);
+
+                if (activeCannonballSlot?.ItemId == null)
+                {
+                    return new CannonballBonuses();
+                }
+
+                // Item'dan cannonball type'ını bul
+                var item = await _context.Items
+                    .FirstOrDefaultAsync(i => i.Id == activeCannonballSlot.ItemId);
+
+                if (item == null)
+                {
+                    return new CannonballBonuses();
+                }
+
+                // Cannonball type'ını bul ve bonusları getir
+                var cannonballType = await _context.CannonballTypes
+                    .FirstOrDefaultAsync(ct => ct.Code == item.Code);
+
+                return cannonballType?.Bonuses ?? new CannonballBonuses();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Ship cannonball bonusları getirme hatası: {ShipId}", shipId);
+                return new CannonballBonuses();
+            }
         }
 
         #endregion

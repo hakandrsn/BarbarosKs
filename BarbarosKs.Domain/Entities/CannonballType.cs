@@ -33,7 +33,7 @@ namespace BarbarosKs.Domain.Entities
         // Combat Stats
         public int BaseDamage { get; private set; } = 50;
         public float RangeBonus { get; private set; } = 0f;
-        public float AccuracyBonus { get; private set; } = 0f;
+        public float AccuracyBonus { get; private set; } = 0f; // kesinlik
         public float CriticalChanceBonus { get; private set; } = 0f;
         public float SpeedMultiplier { get; private set; } = 1f; // Gülle hızı çarpanı
         
@@ -46,8 +46,8 @@ namespace BarbarosKs.Domain.Entities
         public ItemRarity Rarity { get; private set; } = ItemRarity.Common;
         
         // Stacking
-        public int MaxStackSize { get; private set; } = 100;
-        public int Weight { get; private set; } = 2; // Kg per cannonball
+        public int MaxStackSize { get; private set; } = 10000;
+        public int Weight { get; private set; } = 1; // Kg 100 per cannonball
         
         // Special Effects (JSON)
         [MaxLength(1000)]
@@ -170,59 +170,99 @@ namespace BarbarosKs.Domain.Entities
         #region Factory Methods
 
         /// <summary>
-        /// Standard iron cannonball oluşturur
+        /// Taş güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateStandardIron()
+        public static CannonballType CreateStoneCannonball()
         {
             var cannonball = new CannonballType(
-                CannonballCodes.STANDARD_IRON,
-                "Standard Iron Cannonball",
-                "Basic iron cannonball for standard damage"
+                CannonballCodes.STONE_CANNONBALL,
+                "Taş Güllesi",
+                "Temel taş güllesi, düşük hasarlı ama ucuz"
             );
 
-            cannonball.UpdateStats(50, 0f, 0f, 0f);
+            cannonball.UpdateStats(40, 0f, 0f, 0f);
+            cannonball.UpdatePricing(50, 25);
+            cannonball.UpdateRequirements(1, ItemRarity.Common);
+            cannonball.UpdateStacking(100, 1);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"stone_impact\", \"trailEffect\": \"stone_trail\"}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Demir gülle oluşturur
+        /// </summary>
+        public static CannonballType CreateIronCannonball()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.IRON_CANNONBALL,
+                "Demir Gülle",
+                "Standart demir gülle, orta hasarlı"
+            );
+
+            cannonball.UpdateStats(60, 0f, 0f, 0f);
             cannonball.UpdatePricing(100, 50);
             cannonball.UpdateRequirements(1, ItemRarity.Common);
             cannonball.UpdateStacking(100, 2);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"explosion_small\", \"trailEffect\": \"iron_trail\"}");
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"iron_impact\", \"trailEffect\": \"iron_trail\"}");
 
             return cannonball;
         }
 
         /// <summary>
-        /// Heavy iron cannonball oluşturur
+        /// Zırh delici gülle oluşturur
         /// </summary>
-        public static CannonballType CreateHeavyIron()
+        public static CannonballType CreateArmorPiercing()
         {
             var cannonball = new CannonballType(
-                CannonballCodes.HEAVY_IRON,
-                "Heavy Iron Cannonball",
-                "Heavy damage cannonball with armor piercing capability"
+                CannonballCodes.ARMOR_PIERCING,
+                "Zırh Delici Gülle",
+                "Zırh delici özelliği olan gülle, yüksek hasar"
             );
 
-            cannonball.UpdateStats(120, 10f, 5f, 2f);
-            cannonball.UpdatePricing(240, 120);
+            cannonball.UpdateStats(80, 5f, 5f, 2f);
+            cannonball.UpdatePricing(200, 100);
             cannonball.UpdateRequirements(5, ItemRarity.Rare);
-            cannonball.UpdateStacking(50, 4);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"explosion_medium\", \"trailEffect\": \"heavy_trail\", \"armorPiercing\": 25}");
+            cannonball.UpdateStacking(50, 3);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"armor_pierce_impact\", \"trailEffect\": \"piercing_trail\", \"armorPiercing\": 25}");
 
             return cannonball;
         }
 
         /// <summary>
-        /// Incendiary cannonball oluşturur
+        /// Zincir güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateIncendiary()
+        public static CannonballType CreateChainShot()
         {
             var cannonball = new CannonballType(
-                CannonballCodes.INCENDIARY,
-                "Incendiary Cannonball",
-                "Fire-based cannonball that deals burn damage over time"
+                CannonballCodes.CHAIN_SHOT,
+                "Zincir Güllesi",
+                "Yelkenlere ve tayfaya ekstra hasar veren zincir güllesi"
             );
 
-            cannonball.UpdateStats(60, 5f, 0f, 5f);
+            cannonball.UpdateStats(70, 10f, 0f, 3f);
+            cannonball.UpdatePricing(250, 125);
+            cannonball.UpdateRequirements(6, ItemRarity.Rare);
+            cannonball.UpdateStacking(40, 4);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"chain_impact\", \"trailEffect\": \"chain_trail\", \"sailDamage\": 50, \"crewDamage\": 30}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Alevli gülle oluşturur
+        /// </summary>
+        public static CannonballType CreateFireBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.FIRE_BALL,
+                "Alevli Gülle",
+                "Sürekli ateş hasarı veren alevli gülle"
+            );
+
+            cannonball.UpdateStats(65, 5f, 0f, 5f);
             cannonball.UpdatePricing(300, 150);
-            cannonball.UpdateRequirements(8, ItemRarity.Epic);
+            cannonball.UpdateRequirements(8, ItemRarity.Rare);
             cannonball.UpdateStacking(30, 3);
             cannonball.UpdateSpecialEffects("{\"impactEffect\": \"fire_explosion\", \"trailEffect\": \"fire_trail\", \"burnDamage\": 20, \"burnDuration\": 5}");
 
@@ -230,61 +270,181 @@ namespace BarbarosKs.Domain.Entities
         }
 
         /// <summary>
-        /// Lightning cannonball oluşturur
+        /// Şok güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateLightning()
+        public static CannonballType CreateShockBall()
         {
             var cannonball = new CannonballType(
-                CannonballCodes.LIGHTNING,
-                "Lightning Cannonball",
-                "Electrified cannonball with chain lightning effect"
+                CannonballCodes.SHOCK_BALL,
+                "Şok Güllesi",
+                "Elektrik hasarı veren ve zincir etkisi olan gülle"
             );
 
-            cannonball.UpdateStats(90, 0f, 10f, 8f);
-            cannonball.UpdatePricing(500, 250);
-            cannonball.UpdateRequirements(12, ItemRarity.Epic);
+            cannonball.UpdateStats(75, 0f, 10f, 8f);
+            cannonball.UpdatePricing(400, 200);
+            cannonball.UpdateRequirements(10, ItemRarity.Rare);
             cannonball.UpdateStacking(25, 2);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"lightning_explosion\", \"trailEffect\": \"lightning_trail\", \"chainTargets\": 3, \"chainDamage\": 30}");
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"shock_explosion\", \"trailEffect\": \"lightning_trail\", \"chainTargets\": 3, \"chainDamage\": 30}");
 
             return cannonball;
         }
 
         /// <summary>
-        /// Shrapnel cannonball oluşturur
+        /// Çivili gülle oluşturur
         /// </summary>
-        public static CannonballType CreateShrapnel()
+        public static CannonballType CreateSpikedBall()
         {
             var cannonball = new CannonballType(
-                CannonballCodes.SHRAPNEL,
-                "Shrapnel Cannonball",
-                "Explosive cannonball that creates multiple fragments on impact"
+                CannonballCodes.SPIKED_BALL,
+                "Çivili Gülle",
+                "Çivili yüzey ile kritik hasarı artıran gülle"
             );
 
-            cannonball.UpdateStats(80, 0f, 5f, 3f);
+            cannonball.UpdateStats(90, 5f, 5f, 15f);
+            cannonball.UpdatePricing(600, 300);
+            cannonball.UpdateRequirements(15, ItemRarity.Epic);
+            cannonball.UpdateStacking(20, 4);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"spike_explosion\", \"trailEffect\": \"spike_trail\", \"bleedDamage\": 25, \"bleedDuration\": 8}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Mahvedici gülle oluşturur
+        /// </summary>
+        public static CannonballType CreateDevastatingBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.DEVASTATING_BALL,
+                "Mahvedici Gülle",
+                "Efsanevi güç ile çok yüksek hasar veren gülle"
+            );
+
+            cannonball.UpdateStats(150, 20f, 15f, 20f);
+            cannonball.UpdatePricing(800, 400);
+            cannonball.UpdateRequirements(18, ItemRarity.Epic);
+            cannonball.UpdateStacking(15, 5);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"devastation_explosion\", \"trailEffect\": \"devastation_trail\", \"areaDamage\": 80, \"areaRadius\": 12}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Şarapnel güllesi oluşturur
+        /// </summary>
+        public static CannonballType CreateShrapnelBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.SHRAPNEL_BALL,
+                "Şarapnel Güllesi",
+                "Patlama anında çok sayıda parçacığa ayrılan gülle"
+            );
+
+            cannonball.UpdateStats(110, 0f, 5f, 12f);
+            cannonball.UpdatePricing(700, 350);
+            cannonball.UpdateRequirements(16, ItemRarity.Epic);
+            cannonball.UpdateStacking(18, 4);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"shrapnel_explosion\", \"trailEffect\": \"metal_trail\", \"fragments\": 15, \"spreadRadius\": 10}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Zehirli gülle oluşturur
+        /// </summary>
+        public static CannonballType CreatePoisonBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.POISON_BALL,
+                "Zehirli Gülle",
+                "Zehir hasarı veren gülle, sürekli hasar verir"
+            );
+
+            cannonball.UpdateStats(55, 0f, 0f, 4f);
+            cannonball.UpdatePricing(280, 140);
+            cannonball.UpdateRequirements(7, ItemRarity.Rare);
+            cannonball.UpdateStacking(35, 3);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"poison_cloud\", \"trailEffect\": \"poison_trail\", \"poisonDamage\": 15, \"poisonDuration\": 8}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Buz güllesi oluşturur
+        /// </summary>
+        public static CannonballType CreateIceBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.ICE_BALL,
+                "Buz Güllesi",
+                "Dondurucu gülle, düşmanı yavaşlatır"
+            );
+
+            cannonball.UpdateStats(50, 0f, 8f, 3f);
+            cannonball.UpdatePricing(260, 130);
+            cannonball.UpdateRequirements(6, ItemRarity.Rare);
+            cannonball.UpdateStacking(40, 2);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"ice_explosion\", \"trailEffect\": \"ice_trail\", \"slowEffect\": 50, \"slowDuration\": 6}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Mistik gülle oluşturur
+        /// </summary>
+        public static CannonballType CreateMysticBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.MYSTIC_BALL,
+                "Mistik Gülle",
+                "Büyülü gülle, mana hasarı verir"
+            );
+
+            cannonball.UpdateStats(70, 8f, 3f, 6f);
             cannonball.UpdatePricing(350, 175);
-            cannonball.UpdateRequirements(10, ItemRarity.Epic);
-            cannonball.UpdateStacking(40, 3);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"shrapnel_explosion\", \"trailEffect\": \"metal_trail\", \"fragments\": 15, \"spreadRadius\": 8}");
+            cannonball.UpdateRequirements(9, ItemRarity.Rare);
+            cannonball.UpdateStacking(30, 2);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"mystic_explosion\", \"trailEffect\": \"mystic_trail\", \"manaDrain\": 30, \"magicDamage\": 25}");
 
             return cannonball;
         }
 
         /// <summary>
-        /// Dragon's Breath legendary cannonball oluşturur
+        /// Işık güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateDragonsBreath()
+        public static CannonballType CreateLightBall()
         {
             var cannonball = new CannonballType(
-                CannonballCodes.DRAGONS_BREATH,
-                "Dragon's Breath Cannonball",
-                "Legendary fire cannonball infused with dragon essence"
+                CannonballCodes.LIGHT_BALL,
+                "Işık Güllesi",
+                "Kutsal gülle, karanlık yaratıklara ekstra hasar"
             );
 
-            cannonball.UpdateStats(200, 25f, 15f, 20f);
-            cannonball.UpdatePricing(1000, 500);
-            cannonball.UpdateRequirements(20, ItemRarity.Legendary);
-            cannonball.UpdateStacking(10, 5);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"dragon_fire_explosion\", \"trailEffect\": \"dragon_fire_trail\", \"burnDamage\": 50, \"burnDuration\": 10, \"fireAreaDamage\": 100, \"fireAreaRadius\": 15}");
+            cannonball.UpdateStats(65, 12f, 10f, 8f);
+            cannonball.UpdatePricing(380, 190);
+            cannonball.UpdateRequirements(11, ItemRarity.Rare);
+            cannonball.UpdateStacking(25, 2);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"holy_explosion\", \"trailEffect\": \"light_trail\", \"holyDamage\": 40, \"blindEffect\": 3}");
+
+            return cannonball;
+        }
+
+        /// <summary>
+        /// Karanlık gülle oluşturur
+        /// </summary>
+        public static CannonballType CreateDarkBall()
+        {
+            var cannonball = new CannonballType(
+                CannonballCodes.DARK_BALL,
+                "Karanlık Gülle",
+                "Kara büyü güllesi, can emerek hasarını artırır"
+            );
+
+            cannonball.UpdateStats(75, 5f, 0f, 10f);
+            cannonball.UpdatePricing(420, 210);
+            cannonball.UpdateRequirements(12, ItemRarity.Rare);
+            cannonball.UpdateStacking(20, 3);
+            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"dark_explosion\", \"trailEffect\": \"shadow_trail\", \"lifeDrain\": 20, \"curseEffect\": 5}");
 
             return cannonball;
         }

@@ -116,6 +116,7 @@ builder.Services.AddScoped<IPlayerService, PlayerService>();
 builder.Services.AddScoped<IItemService, ItemService>();
 builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 builder.Services.AddScoped<ICannonballService, CannonballService>();
+builder.Services.AddScoped<ICrewService, CrewService>();
 
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
@@ -147,6 +148,16 @@ using (var scope = app.Services.CreateScope())
     
     // Seed cannonball types
     await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
+    await RoleSeeder.SeedRolesAsync(context, logger);
+    
+    // Seed all game items
+    await ItemSeeder.SeedItemsAsync(context);
+    
+    // Seed all crafting recipes
+    await RecipeSeeder.SeedRecipesAsync(context);
+    
+    // Seed crew types
+    await CrewSeeder.SeedCrewTypesAsync(context);
 }
 
 app.Run();

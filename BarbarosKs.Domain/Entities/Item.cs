@@ -269,6 +269,15 @@ public class Item
         UpdatedAt = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// Item code'unu günceller
+    /// </summary>
+    public void UpdateCode(int newCode)
+    {
+        Code = newCode;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     #endregion
 
     #region Factory Methods

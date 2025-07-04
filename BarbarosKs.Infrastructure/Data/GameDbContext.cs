@@ -29,6 +29,10 @@ namespace BarbarosKs.Infrastructure.Data
         // Cannonball System
         public DbSet<CannonballType> CannonballTypes { get; set; }
         public DbSet<ShipCannonballInventory> ShipCannonballInventory { get; set; }
+        
+        // Crew System
+        public DbSet<CrewType> CrewTypes { get; set; }
+        public DbSet<ShipCrewInventory> ShipCrewInventories { get; set; }
 
         /// <summary>
         /// Bu metot, veritabanı modeli oluşturulurken EF Core tarafından çağrılır.
@@ -168,6 +172,50 @@ namespace BarbarosKs.Infrastructure.Data
 
                 // Composite unique index - Bir ship'te aynı cannonball tipinden sadece bir kayıt olsun
                 entity.HasIndex(sci => new { sci.ShipId, sci.CannonballTypeId }).IsUnique();
+            });
+
+            // CrewType configurations
+            modelBuilder.Entity<CrewType>(entity =>
+            {
+                entity.HasKey(ct => ct.Id);
+                entity.Property(ct => ct.Code).IsRequired();
+                entity.Property(ct => ct.Name).IsRequired().HasMaxLength(100);
+                entity.Property(ct => ct.Description).IsRequired().HasMaxLength(500);
+                entity.Property(ct => ct.Role).IsRequired();
+                entity.Property(ct => ct.Tier).IsRequired();
+                entity.Property(ct => ct.Rarity).IsRequired();
+                
+                // Code field için unique index
+                entity.HasIndex(ct => ct.Code).IsUnique();
+                
+                // Name field için unique index (aynı isimde crew olmasın)
+                entity.HasIndex(ct => ct.Name).IsUnique();
+                
+                // Role ve Tier kombinasyonu için index (performance için)
+                entity.HasIndex(ct => new { ct.Role, ct.Tier });
+            });
+
+            // ShipCrewInventory configurations
+            modelBuilder.Entity<ShipCrewInventory>(entity =>
+            {
+                entity.HasKey(sci => sci.Id);
+                entity.Property(sci => sci.Quantity).IsRequired();
+                entity.Property(sci => sci.CreatedAt).IsRequired();
+                entity.Property(sci => sci.UpdatedAt).IsRequired();
+
+                // Foreign key relationships
+                entity.HasOne(sci => sci.Ship)
+                    .WithMany(s => s.CrewInventory)
+                    .HasForeignKey(sci => sci.ShipId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(sci => sci.CrewType)
+                    .WithMany()
+                    .HasForeignKey(sci => sci.CrewTypeId)
+                    .OnDelete(DeleteBehavior.Restrict); // Crew tipi silinirse inventory'de kalması için
+
+                // Composite unique index - Bir ship'te aynı crew tipinden sadece bir kayıt olsun
+                entity.HasIndex(sci => new { sci.ShipId, sci.CrewTypeId }).IsUnique();
             });
         }
     }

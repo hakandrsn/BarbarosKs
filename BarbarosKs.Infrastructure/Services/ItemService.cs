@@ -31,7 +31,7 @@ namespace BarbarosKs.Infrastructure.Services
                         item = Item.CreateEquipment(
                             request.Name,
                             request.Description,
-                            request.EquipmentSlot ?? EquipmentSlotType.Cannonball,
+                            request.EquipmentSlot ?? EquipmentSlotType.ActiveCannonball,
                             request.RequiredLevel,
                             request.Rarity,
                             request.Durability);
@@ -53,7 +53,7 @@ namespace BarbarosKs.Infrastructure.Services
                             }
                             catch
                             {
-                                // Varsayılan damage kullan
+                                // Varsayılan damage kullan (50)
                             }
                         }
 
@@ -98,13 +98,7 @@ namespace BarbarosKs.Infrastructure.Services
                 // Private field'lar için Item entity'sinde update metodları olmalı
 
                 // Code field'ını set et (unique olması gerekiyor)
-                var codeProperty = typeof(Item).GetProperty("Code");
-                if (codeProperty != null)
-                {
-                    // Unique code oluştur: ItemType + Random number
-                    var uniqueCode = $"{(int)request.Type}{DateTime.UtcNow.Ticks % 100000:D5}";
-                    codeProperty.SetValue(item, int.Parse(uniqueCode.Substring(0, Math.Min(uniqueCode.Length, 9))));
-                }
+                item.UpdateCode(GenerateItemCode(request.Type, request.Rarity));
 
                 // Icon ve Sprite field'larını set et (tüm tipler için)
                 if (!string.IsNullOrEmpty(request.Icon))
@@ -418,6 +412,56 @@ namespace BarbarosKs.Infrastructure.Services
                     shipId, cannonballTypeCode);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Item tipine ve rarity'ye göre uygun code oluşturur
+        /// </summary>
+        private int GenerateItemCode(ItemType itemType, ItemRarity rarity)
+        {
+            return itemType switch
+            {
+                ItemType.Cannonball => rarity switch
+                {
+                    ItemRarity.Common => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_STANDARD, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_STANDARD)),
+                    ItemRarity.Rare or ItemRarity.Uncommon => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_SPECIAL, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_SPECIAL)),
+                    ItemRarity.Epic or ItemRarity.Legendary or ItemRarity.Mythical => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_LEGENDARY, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_LEGENDARY)),
+                    _ => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_STANDARD, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_STANDARD))
+                },
+                ItemType.Equipment => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.ARMOR, GetNextItemCode(ItemCategoryCode.ARMOR)),
+                ItemType.Material => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.MATERIALS, GetNextItemCode(ItemCategoryCode.MATERIALS)),
+                ItemType.Consumable => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CONSUMABLES, GetNextItemCode(ItemCategoryCode.CONSUMABLES)),
+                ItemType.QuestItem => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.QUEST_ITEMS, GetNextItemCode(ItemCategoryCode.QUEST_ITEMS)),
+                _ => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.MATERIALS, GetNextItemCode(ItemCategoryCode.MATERIALS))
+            };
+        }
+
+        /// <summary>
+        /// Belirli kategori için en yüksek mevcut kodu getirir
+        /// </summary>
+        private int GetNextCannonballCode(int categoryBase)
+        {
+            var maxCode = context.Items
+                .Where(i => i.Code >= categoryBase && i.Code < categoryBase + 1000)
+                .Select(i => i.Code)
+                .DefaultIfEmpty(categoryBase)
+                .Max();
+            
+            return maxCode;
+        }
+
+        /// <summary>
+        /// Belirli kategori için en yüksek mevcut kodu getirir (genel items)
+        /// </summary>
+        private int GetNextItemCode(int categoryBase)
+        {
+            var maxCode = context.Items
+                .Where(i => i.Code >= categoryBase && i.Code < categoryBase + 1000)
+                .Select(i => i.Code)
+                .DefaultIfEmpty(categoryBase)
+                .Max();
+            
+            return maxCode;
         }
 
         /// <summary>

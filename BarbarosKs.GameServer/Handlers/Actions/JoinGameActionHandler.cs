@@ -95,7 +95,7 @@ namespace BarbarosKs.GameServer.Handlers.Actions
 
             // 5. Add ship to world
             _logger.LogInformation("🔍 [JOIN] Adding ship to game world...");
-            _gameWorld.AddShipToWorld(ship);
+            await _gameWorld.AddShipToWorldAsync(ship);
 
             if (player != null)
             {

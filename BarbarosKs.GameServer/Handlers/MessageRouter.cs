@@ -129,7 +129,7 @@ namespace BarbarosKs.GameServer.Handlers
             if (client?.ActiveShipId == null) return;
 
             // Oyuncunun gemisinin pozisyonunu oyun dünyasında güncelle
-            gameWorld.UpdateShipTransform(client.ActiveShipId.Value, transformData.Position, transformData.Rotation, transformData.Velocity);
+            await gameWorld.UpdateShipTransformAsync(client.ActiveShipId.Value, transformData.Position, transformData.Rotation, transformData.Velocity);
             
             logger.LogDebug("🔄 [ROUTER] Transform update: ClientId={ClientId}, ShipId={ShipId}", clientId, client.ActiveShipId);
         }

@@ -1,13 +1,16 @@
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.GameServer.Handlers;
+using BarbarosKs.GameServer.Managers;
 using BarbarosKs.GameServer.World;
 using BarbarosKs.Shared.DTOs;
+using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 
 namespace BarbarosKs.GameServer
 {
     /// <summary>
     /// GameServer'ın ana çalışma döngüsünü yöneten BackgroundService.
+    /// MMO manager'ları ile entegre edilmiş
     /// </summary>
     public class Worker : BackgroundService
     {
@@ -15,13 +18,14 @@ namespace BarbarosKs.GameServer
         private readonly GameConnectionHandler _connectionHandler;
         private readonly GameWorld _gameWorld;
         private readonly Timer _gameLoopTimer;
+        private readonly IServiceProvider _serviceProvider;
 
-        // IConfiguration'ı artık doğrudan kullanmıyoruz, onu Handler'a devrettik.
-        public Worker(ILogger<Worker> logger, GameConnectionHandler connectionHandler, GameWorld gameWorld)
+        public Worker(ILogger<Worker> logger, GameConnectionHandler connectionHandler, GameWorld gameWorld, IServiceProvider serviceProvider)
         {
             _logger = logger;
             _connectionHandler = connectionHandler;
             _gameWorld = gameWorld;
+            _serviceProvider = serviceProvider;
             _gameLoopTimer = new Timer(GameLoop, null, Timeout.Infinite, Timeout.Infinite);
         }
 
@@ -30,10 +34,39 @@ namespace BarbarosKs.GameServer
         /// </summary>
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("Game Worker starting at: {time}", DateTimeOffset.Now);
+            _logger.LogInformation("🚀 Game Worker starting at: {time}", DateTimeOffset.Now);
+
+            // Manager'ları inject et (circular dependency'yi önlemek için)
+            try
+            {
+                using var scope = _serviceProvider.CreateScope();
+                var statsManager = scope.ServiceProvider.GetRequiredService<ShipStatsManager>();
+                var stateManager = scope.ServiceProvider.GetRequiredService<GameStateManager>();
+                var combatManager = scope.ServiceProvider.GetRequiredService<CombatManager>();
+                var aoiManager = scope.ServiceProvider.GetRequiredService<AOIManager>();
+                var ammoManager = scope.ServiceProvider.GetRequiredService<AmmoManager>();
+                var abilityManager = scope.ServiceProvider.GetRequiredService<AbilityManager>();
+                
+                _gameWorld.InjectManagers(statsManager, stateManager, combatManager, aoiManager, ammoManager, abilityManager);
+                
+                _logger.LogInformation("✅ All MMO Managers injected successfully");
+                _logger.LogInformation("📊 Stats Manager: Real-time ship stats with Redis caching");
+                _logger.LogInformation("🌍 State Manager: Global state synchronization");
+                _logger.LogInformation("⚔️ Combat Manager: Advanced combat system with ammo integration");
+                _logger.LogInformation("👁️ AOI Manager: 200m radius optimization for performance");
+                _logger.LogInformation("🎯 Ammo Manager: Space attack ammunition system");
+                _logger.LogInformation("✨ Ability Manager: Skills and abilities foundation");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Failed to inject MMO managers");
+                throw;
+            }
 
             // Oyun döngüsünü başlat (16ms = ~62.5 FPS)
             _gameLoopTimer.Change(TimeSpan.Zero, TimeSpan.FromMilliseconds(16));
+
+            _logger.LogInformation("🎮 Game loop started at 62.5 FPS");
 
             // Ağ dinleyicisini, bu servis durdurulana kadar çalışacak şekilde başlat
             await _connectionHandler.StartAsync(stoppingToken);

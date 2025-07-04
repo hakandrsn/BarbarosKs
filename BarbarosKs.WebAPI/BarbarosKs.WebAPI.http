@@ -4,3 +4,236 @@ GET {{BarbarosKs.WebAPI_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+### Auth endpoints
+
+POST {{url}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "Admin123!"
+}
+
+###
+
+POST {{url}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "testuser@example.com",
+  "password": "TestUser123!",
+  "username": "testuser"
+}
+
+###
+
+### Test İç Testler
+
+GET {{url}}/api/players
+Authorization: Bearer {{token}}
+
+###
+
+GET {{url}}/api/players/stats
+Authorization: Bearer {{token}}
+
+###
+
+POST {{url}}/api/players/update-stats
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "level": 5,
+  "experience": 15000,
+  "gold": 5000,
+  "silver": 12000,
+  "hull": 200,
+  "vigor": 150,
+  "attackPower": 45,
+  "range": 85,
+  "armor": 30,
+  "speed": 70,
+  "maneuverability": 60,
+  "cannonPower": 55,
+  "hitRate": 75,
+  "criticalHitChance": 18,
+  "criticalHitDamage": 200,
+  "skillPower": 40,
+  "skillCooldownReduction": 12,
+  "dodgeChance": 20,
+  "healingPower": 30,
+  "healingCannonPower": 25,
+  "healingHitRate": 80,
+  "healingCriticalChance": 15,
+  "healingCriticalMultiplier": 180,
+  "healingRange": 50,
+  "maxHull": 250,
+  "maxVigor": 180,
+  "tradeCapacity": 100,
+  "explorationRange": 120
+}
+
+###
+
+GET {{url}}/api/item
+Authorization: Bearer {{token}}
+
+###
+
+POST {{url}}/api/item/create
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test Item",
+  "type": "Weapon",
+  "rarity": "Common",
+  "weight": 10,
+  "value": 100,
+  "description": "Test item description"
+}
+
+###
+
+GET {{url}}/api/cannonball
+Authorization: Bearer {{token}}
+
+###
+
+GET {{url}}/api/cannonball/active
+Authorization: Bearer {{token}}
+
+###
+
+GET {{url}}/api/cannonball/by-tier/1
+Authorization: Bearer {{token}}
+
+###
+
+# Crew API Endpoints
+### Crew system health check
+GET {{url}}/api/crew/health
+
+###
+
+### Get all crew types
+GET {{url}}/api/crew/types
+Authorization: Bearer {{token}}
+
+###
+
+### Get active crew types only
+GET {{url}}/api/crew/types/active
+Authorization: Bearer {{token}}
+
+###
+
+### Get crew types by role (Gunner)
+GET {{url}}/api/crew/types/by-role/Gunner
+Authorization: Bearer {{token}}
+
+###
+
+### Get crew types by tier (1 = Novice)
+GET {{url}}/api/crew/types/by-tier/1
+Authorization: Bearer {{token}}
+
+###
+
+### Get crew type by ID
+GET {{url}}/api/crew/types/1
+Authorization: Bearer {{token}}
+
+###
+
+### Get crew type by code
+GET {{url}}/api/crew/types/by-code/130101
+Authorization: Bearer {{token}}
+
+###
+
+### Get ship crew inventory (replace with actual ship ID)
+GET {{url}}/api/crew/inventory/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+###
+
+### Get ship crew by role
+GET {{url}}/api/crew/inventory/00000000-0000-0000-0000-000000000001/by-role/Gunner
+Authorization: Bearer {{token}}
+
+###
+
+### Add crew to ship
+POST {{url}}/api/crew/inventory/00000000-0000-0000-0000-000000000001/add?crewTypeId=1&quantity=2
+Authorization: Bearer {{token}}
+
+###
+
+### Remove crew from ship
+DELETE {{url}}/api/crew/inventory/00000000-0000-0000-0000-000000000001/remove?crewTypeId=1&quantity=1
+Authorization: Bearer {{token}}
+
+###
+
+### Get active crew slots
+GET {{url}}/api/crew/slots/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+###
+
+### Get crew bonuses
+GET {{url}}/api/crew/bonuses/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+###
+
+### Get monthly salary cost
+GET {{url}}/api/crew/salary/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+###
+
+### Hire crew
+POST {{url}}/api/crew/hire/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "crewTypeId": 1,
+  "quantity": 1
+}
+
+###
+
+### Fire crew
+DELETE {{url}}/api/crew/fire/00000000-0000-0000-0000-000000000001?crewTypeId=1&quantity=1
+Authorization: Bearer {{token}}
+
+###
+
+### Calculate hire cost
+GET {{url}}/api/crew/hire-cost/1?quantity=3
+Authorization: Bearer {{token}}
+
+###
+
+### Calculate fire value
+GET {{url}}/api/crew/fire-value/1?quantity=2
+Authorization: Bearer {{token}}
+
+###
+
+### Get combat ready crew
+GET {{url}}/api/crew/combat-ready/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+###
+
+### Check if can hire more crew
+GET {{url}}/api/crew/can-hire/00000000-0000-0000-0000-000000000001?additionalCrew=5
+Authorization: Bearer {{token}}
+
+###

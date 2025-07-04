@@ -171,6 +171,9 @@ namespace BarbarosKs.Domain.Entities
         
         // --- CANNONBALL ENVANTERİ ---
         public ICollection<ShipCannonballInventory> CannonballInventory { get; private set; } = new List<ShipCannonballInventory>();
+        
+        // --- CREW ENVANTERİ ---
+        public ICollection<ShipCrewInventory> CrewInventory { get; private set; } = new List<ShipCrewInventory>();
 
         #endregion
 
@@ -536,57 +539,248 @@ namespace BarbarosKs.Domain.Entities
 
         #endregion
 
-        #region Tayfa Bonus Metotları
+        #region Yeni Stat Sistemi - Cache'li ve Optimized
+
+        // Cache fields
+        private ShipStats? _cachedStats;
+        private AllStatBonuses? _cachedEquipmentBonuses;
+        private AllStatBonuses? _cachedCrewBonuses;
+        private CannonballBonuses? _cachedCannonballBonuses;
+        private DateTime _lastStatsUpdate = DateTime.MinValue;
 
         /// <summary>
-        /// Aktif tayfa üyelerinin sağladığı toplam bonusları hesaplar
+        /// Ana metot - Tüm statları hesaplar ve cache'ler (GameServer için)
         /// </summary>
-        public CrewProperties CalculateCrewBonuses()
+        public ShipStats GetCalculatedStats()
         {
-            var totalBonuses = new CrewProperties();
+            // Cache geçerliyse direkt döndür
+            if (_cachedStats != null && _lastStatsUpdate > UpdatedAt)
+                return _cachedStats;
+
+            // Base statları al
+            var baseStats = GetBaseStats();
+
+            // Tüm bonusları hesapla
+            var totalBonuses = CalculateAllBonuses();
+
+            // Cannonball bonuslarını al
+            var cannonballBonuses = GetCannonballBonuses();
+
+            // Final statları hesapla
+            _cachedStats = ApplyBonusesToStats(baseStats, totalBonuses, cannonballBonuses);
+            _lastStatsUpdate = DateTime.UtcNow;
+
+            return _cachedStats;
+        }
+
+        /// <summary>
+        /// Sadece gülle değiştiğinde çağrılır - Performance optimization
+        /// </summary>
+        public ShipStats GetCalculatedStatsWithNewCannonball()
+        {
+            if (_cachedStats == null)
+                return GetCalculatedStats();
+
+            // Sadece cannonball bonuslarını yeniden hesapla
+            var newCannonballBonuses = GetCannonballBonuses();
+            _cachedCannonballBonuses = newCannonballBonuses;
+
+            // Eski statları al ve cannonball kısmını güncelle
+            var updatedStats = _cachedStats.Copy();
+            updatedStats.CannonballDamage = newCannonballBonuses.DamageBonus;
+            updatedStats.CannonballRangeBonus = newCannonballBonuses.RangeBonus;
+            updatedStats.CannonballAccuracyBonus = newCannonballBonuses.AccuracyBonus;
+            updatedStats.CannonballCriticalBonus = newCannonballBonuses.CriticalChanceBonus;
+
+            _cachedStats = updatedStats;
+            return _cachedStats;
+        }
+
+        /// <summary>
+        /// Gemi tipine göre base statları hesaplar
+        /// </summary>
+        private ShipStats GetBaseStats()
+        {
+            // InitializeStatsByType metodundan base değerleri al
+            var tempShip = new Ship("temp", Type, Guid.Empty);
+            tempShip.Level = this.Level;
+            tempShip.InitializeStatsByType(Type);
+
+            return new ShipStats
+            {
+                AttackPower = tempShip.AttackPower,
+                AttackRate = tempShip.AttackRate,
+                Range = tempShip.Range,
+                Cooldown = tempShip.Cooldown,
+                Armor = tempShip.Armor,
+                Speed = tempShip.Speed,
+                Maneuverability = tempShip.Maneuverability,
+                CannonPower = tempShip.CannonPower,
+                HitRate = tempShip.HitRate,
+                CriticalHitChance = tempShip.CriticalHitChance,
+                CriticalHitDamage = tempShip.CriticalHitDamage,
+                SkillPower = tempShip.SkillPower,
+                SkillCooldownReduction = tempShip.SkillCooldownReduction,
+                DodgeChance = tempShip.DodgeChance,
+                HealingPower = tempShip.HealingPower,
+                HealingCannonPower = tempShip.HealingCannonPower,
+                HealingHitRate = tempShip.HealingHitRate,
+                HealingCriticalChance = tempShip.HealingCriticalChance,
+                HealingCriticalMultiplier = tempShip.HealingCriticalMultiplier,
+                HealingRange = tempShip.HealingRange,
+                MaxHull = tempShip.MaxHull,
+                MaxVigor = tempShip.MaxVigor,
+                TradeCapacity = tempShip.TradeCapacity,
+                ExplorationRange = tempShip.ExplorationRange,
+                BaseHitChance = 80f // Default %80 hit chance
+            };
+        }
+
+        /// <summary>
+        /// Tüm bonusları toplar (Equipment + Crew)
+        /// </summary>
+        private AllStatBonuses CalculateAllBonuses()
+        {
+            var equipmentBonuses = CalculateEquipmentBonuses();
+            var crewBonuses = CalculateCrewBonuses();
+
+            return equipmentBonuses + crewBonuses;
+        }
+
+        /// <summary>
+        /// Ekipman bonuslarını hesaplar
+        /// </summary>
+        private AllStatBonuses CalculateEquipmentBonuses()
+        {
+            if (_cachedEquipmentBonuses != null && _lastStatsUpdate > UpdatedAt)
+                return _cachedEquipmentBonuses;
+
+            var totalBonuses = new AllStatBonuses();
+
+            foreach (var equipment in Equipment.Where(e => e.Item != null))
+            {
+                var itemProperties = equipment.Item.GetProperties<ItemProperties>();
+                if (itemProperties?.IsActive == true)
+                {
+                    totalBonuses += itemProperties.ToStatBonuses();
+                }
+            }
+
+            _cachedEquipmentBonuses = totalBonuses;
+            return totalBonuses;
+        }
+
+        /// <summary>
+        /// Tayfa bonuslarını hesaplar
+        /// </summary>
+        private AllStatBonuses CalculateCrewBonuses()
+        {
+            if (_cachedCrewBonuses != null && _lastStatsUpdate > UpdatedAt)
+                return _cachedCrewBonuses;
+
+            var totalBonuses = new AllStatBonuses();
 
             if (Crew == null || !Crew.Any())
+            {
+                _cachedCrewBonuses = totalBonuses;
                 return totalBonuses;
+            }
 
             foreach (var crewMember in Crew.Where(c => c.IsActive && c.CanWork()))
             {
                 var bonuses = crewMember.GetEffectiveBonuses();
                 if (bonuses == null) continue;
 
-                // Bonusları topla
-                totalBonuses.AttackPower += bonuses.AttackPower;
-                totalBonuses.Armor += bonuses.Armor;
-                totalBonuses.Speed += bonuses.Speed;
-                totalBonuses.Maneuverability += bonuses.Maneuverability;
-                totalBonuses.CannonPower += bonuses.CannonPower;
-                totalBonuses.HitRate += bonuses.HitRate;
-                totalBonuses.CriticalHitChance += bonuses.CriticalHitChance;
-                totalBonuses.CriticalHitDamage += bonuses.CriticalHitDamage;
-                totalBonuses.SkillPower += bonuses.SkillPower;
-                totalBonuses.SkillCooldownReduction += bonuses.SkillCooldownReduction;
-                totalBonuses.DodgeChance += bonuses.DodgeChance;
-                totalBonuses.HealingPower += bonuses.HealingPower;
-                totalBonuses.HealingCannonPower += bonuses.HealingCannonPower;
-                totalBonuses.HealingHitRate += bonuses.HealingHitRate;
-                totalBonuses.HealingCriticalChance += bonuses.HealingCriticalChance;
-                totalBonuses.HealingCriticalMultiplier += bonuses.HealingCriticalMultiplier;
-                totalBonuses.HealingRange += bonuses.HealingRange;
-                totalBonuses.MaxHull += bonuses.MaxHull;
-                totalBonuses.MaxVigor += bonuses.MaxVigor;
-                totalBonuses.TradeCapacity += bonuses.TradeCapacity;
-                totalBonuses.ExplorationRange += bonuses.ExplorationRange;
+                // CrewProperties'i AllStatBonuses'a dönüştür (flat bonus olarak)
+                totalBonuses.AttackPower += new StatBonus(bonuses.AttackPower, 0f);
+                totalBonuses.Armor += new StatBonus(bonuses.Armor, 0f);
+                totalBonuses.Speed += new StatBonus(bonuses.Speed, 0f);
+                totalBonuses.Maneuverability += new StatBonus(bonuses.Maneuverability, 0f);
+                totalBonuses.CannonPower += new StatBonus(bonuses.CannonPower, 0f);
+                totalBonuses.HitRate += new StatBonus(bonuses.HitRate, 0f);
+                totalBonuses.CriticalHitChance += new StatBonus(bonuses.CriticalHitChance, 0f);
+                totalBonuses.CriticalHitDamage += new StatBonus(bonuses.CriticalHitDamage, 0f);
+                totalBonuses.SkillPower += new StatBonus(bonuses.SkillPower, 0f);
+                totalBonuses.SkillCooldownReduction += new StatBonus(bonuses.SkillCooldownReduction, 0f);
+                totalBonuses.DodgeChance += new StatBonus(bonuses.DodgeChance, 0f);
+                totalBonuses.HealingPower += new StatBonus(bonuses.HealingPower, 0f);
+                totalBonuses.HealingCannonPower += new StatBonus(bonuses.HealingCannonPower, 0f);
+                totalBonuses.HealingHitRate += new StatBonus(bonuses.HealingHitRate, 0f);
+                totalBonuses.HealingCriticalChance += new StatBonus(bonuses.HealingCriticalChance, 0f);
+                totalBonuses.HealingCriticalMultiplier += new StatBonus(bonuses.HealingCriticalMultiplier, 0f);
+                totalBonuses.HealingRange += new StatBonus(bonuses.HealingRange, 0f);
+                totalBonuses.MaxHull += new StatBonus(bonuses.MaxHull, 0f);
+                totalBonuses.MaxVigor += new StatBonus(bonuses.MaxVigor, 0f);
+                totalBonuses.TradeCapacity += new StatBonus(bonuses.TradeCapacity, 0f);
+                totalBonuses.ExplorationRange += new StatBonus(bonuses.ExplorationRange, 0f);
             }
 
+            _cachedCrewBonuses = totalBonuses;
             return totalBonuses;
         }
+
+        /// <summary>
+        /// Base stats + bonusları = Final stats
+        /// </summary>
+        private ShipStats ApplyBonusesToStats(ShipStats baseStats, AllStatBonuses bonuses, CannonballBonuses cannonballBonuses)
+        {
+            return new ShipStats
+            {
+                AttackPower = bonuses.AttackPower.ApplyToBase(baseStats.AttackPower),
+                AttackRate = bonuses.AttackRate.ApplyToBase(baseStats.AttackRate),
+                Range = bonuses.Range.ApplyToBase(baseStats.Range),
+                Cooldown = bonuses.Cooldown.ApplyToBase(baseStats.Cooldown),
+                Armor = bonuses.Armor.ApplyToBase(baseStats.Armor),
+                Speed = bonuses.Speed.ApplyToBase(baseStats.Speed),
+                Maneuverability = bonuses.Maneuverability.ApplyToBase(baseStats.Maneuverability),
+                CannonPower = bonuses.CannonPower.ApplyToBase(baseStats.CannonPower),
+                HitRate = bonuses.HitRate.ApplyToBase(baseStats.HitRate),
+                CriticalHitChance = bonuses.CriticalHitChance.ApplyToBase(baseStats.CriticalHitChance),
+                CriticalHitDamage = bonuses.CriticalHitDamage.ApplyToBase(baseStats.CriticalHitDamage),
+                SkillPower = bonuses.SkillPower.ApplyToBase(baseStats.SkillPower),
+                SkillCooldownReduction = bonuses.SkillCooldownReduction.ApplyToBase(baseStats.SkillCooldownReduction),
+                DodgeChance = bonuses.DodgeChance.ApplyToBase(baseStats.DodgeChance),
+                HealingPower = bonuses.HealingPower.ApplyToBase(baseStats.HealingPower),
+                HealingCannonPower = bonuses.HealingCannonPower.ApplyToBase(baseStats.HealingCannonPower),
+                HealingHitRate = bonuses.HealingHitRate.ApplyToBase(baseStats.HealingHitRate),
+                HealingCriticalChance = bonuses.HealingCriticalChance.ApplyToBase(baseStats.HealingCriticalChance),
+                HealingCriticalMultiplier = bonuses.HealingCriticalMultiplier.ApplyToBase(baseStats.HealingCriticalMultiplier),
+                HealingRange = bonuses.HealingRange.ApplyToBase(baseStats.HealingRange),
+                MaxHull = (int)bonuses.MaxHull.ApplyToBase(baseStats.MaxHull),
+                MaxVigor = (int)bonuses.MaxVigor.ApplyToBase(baseStats.MaxVigor),
+                TradeCapacity = (int)bonuses.TradeCapacity.ApplyToBase(baseStats.TradeCapacity),
+                ExplorationRange = bonuses.ExplorationRange.ApplyToBase(baseStats.ExplorationRange),
+                
+                // Cannonball bonusları
+                CannonballDamage = cannonballBonuses.DamageBonus,
+                CannonballRangeBonus = cannonballBonuses.RangeBonus,
+                CannonballAccuracyBonus = cannonballBonuses.AccuracyBonus,
+                CannonballCriticalBonus = cannonballBonuses.CriticalChanceBonus,
+                
+                BaseHitChance = 80f // Default %80 hit chance
+            };
+        }
+
+        /// <summary>
+        /// Cache'i invalidate eder (ekipman/tayfa değiştiğinde)
+        /// </summary>
+        public void InvalidateStatsCache()
+        {
+            _cachedStats = null;
+            _cachedEquipmentBonuses = null;
+            _cachedCrewBonuses = null;
+            _lastStatsUpdate = DateTime.MinValue;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        #region Legacy Methods - Yeni sistemden statları alır
 
         /// <summary>
         /// Tayfa bonusları ile birlikte toplam saldırı gücünü döner
         /// </summary>
         public float GetTotalAttackPower()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return AttackPower + crewBonuses.AttackPower;
+            return GetCalculatedStats().AttackPower;
         }
 
         /// <summary>
@@ -595,38 +789,12 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalAttackRate()
         {
-            var baseRate = AttackRate; // Temel ateş aralığı (saniye)
-
-            // Ekipman bonuslarını hesapla
-            var equipmentBonusPercentage = 0f;
-            var equipmentFlatBonus = 0f;
-
-            foreach (var slot in Equipment.Where(e => true))
-            {
-                var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
-                if (equipmentProperties == null) continue;
-                // Yüzdelik bonus (% azaltma)
-                equipmentBonusPercentage += equipmentProperties.AttackRateBonus;
-
-                // Flat bonus (saniye azaltma/artırma)
-                equipmentFlatBonus += equipmentProperties.AttackRateFlat;
-            }
-
-            // Yüzdelik bonusu uygula (hız artışı = süre azalması)
-            var rateAfterPercentage = baseRate * (1f - (equipmentBonusPercentage / 100f));
-
-            // Flat bonusu uygula
-            var finalRate = rateAfterPercentage + equipmentFlatBonus;
-
-            // Minimum 2 saniye, maksimum 15 saniye sınırı
-            return Math.Max(2f, Math.Min(finalRate, 15f));
+            return GetCalculatedStats().AttackRate;
         }
 
         public float GetTotalCooldown()
         {
-            var baseCooldown = Cooldown;
-            var crewBonuses = CalculateCrewBonuses();
-            return baseCooldown + crewBonuses.SkillCooldownReduction;
+            return GetCalculatedStats().Cooldown;
         }
 
         /// <summary>
@@ -634,31 +802,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalArmor()
         {
-            var baseArmor = Armor;
-            var crewBonuses = CalculateCrewBonuses();
-
-            // Ekipman bonuslarını hesapla
-            var equipmentBonusPercentage = 0f;
-            var equipmentFlatBonus = 0f;
-
-            foreach (var slot in Equipment.Where(e => e.Item != null))
-            {
-                var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
-                if (equipmentProperties != null)
-                {
-                    equipmentBonusPercentage += equipmentProperties.Armor;
-                    equipmentFlatBonus += equipmentProperties.ArmorFlat;
-                }
-            }
-
-            // Tayfa bonuslarını ekle
-            var armorWithCrew = baseArmor + crewBonuses.Armor;
-
-            // Yüzdelik bonusu uygula
-            var armorAfterPercentage = armorWithCrew * (1f + (equipmentBonusPercentage / 100f));
-
-            // Flat bonusu uygula
-            return armorAfterPercentage + equipmentFlatBonus;
+            return GetCalculatedStats().Armor;
         }
 
         /// <summary>
@@ -666,31 +810,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalSpeed()
         {
-            var baseSpeed = Speed;
-            var crewBonuses = CalculateCrewBonuses();
-
-            // Ekipman bonuslarını hesapla
-            var equipmentBonusPercentage = 0f;
-            var equipmentFlatBonus = 0f;
-
-            foreach (var slot in Equipment.Where(e => e.Item != null))
-            {
-                var equipmentProperties = slot.Item.GetProperties<EquipmentProperties>();
-                if (equipmentProperties != null)
-                {
-                    equipmentBonusPercentage += equipmentProperties.Speed;
-                    equipmentFlatBonus += equipmentProperties.SpeedFlat;
-                }
-            }
-
-            // Tayfa bonuslarını ekle
-            var speedWithCrew = baseSpeed + crewBonuses.Speed;
-
-            // Yüzdelik bonusu uygula
-            var speedAfterPercentage = speedWithCrew * (1f + (equipmentBonusPercentage / 100f));
-
-            // Flat bonusu uygula
-            return speedAfterPercentage + equipmentFlatBonus;
+            return GetCalculatedStats().Speed;
         }
 
         /// <summary>
@@ -698,8 +818,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalManeuverability()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return Maneuverability + crewBonuses.Maneuverability;
+            return GetCalculatedStats().Maneuverability;
         }
 
         /// <summary>
@@ -707,8 +826,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalCannonPower()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return CannonPower + crewBonuses.CannonPower;
+            return GetCalculatedStats().CannonPower;
         }
 
         /// <summary>
@@ -716,8 +834,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalCriticalHitDamage()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return CriticalHitDamage + crewBonuses.CriticalHitDamage;
+            return GetCalculatedStats().CriticalHitDamage;
         }
 
         /// <summary>
@@ -725,8 +842,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalSkillPower()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return SkillPower + crewBonuses.SkillPower;
+            return GetCalculatedStats().SkillPower;
         }
 
         /// <summary>
@@ -734,8 +850,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalSkillCooldownReduction()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return SkillCooldownReduction + crewBonuses.SkillCooldownReduction;
+            return GetCalculatedStats().SkillCooldownReduction;
         }
 
         /// <summary>
@@ -743,8 +858,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalDodgeChance()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return DodgeChance + crewBonuses.DodgeChance;
+            return GetCalculatedStats().DodgeChance;
         }
 
         /// <summary>
@@ -752,8 +866,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHealingPower()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return HealingPower + crewBonuses.HealingPower;
+            return GetCalculatedStats().HealingPower;
         }
 
         /// <summary>
@@ -761,8 +874,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHealingCannonPower()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return HealingCannonPower + crewBonuses.HealingCannonPower;
+            return GetCalculatedStats().HealingCannonPower;
         }
 
         /// <summary>
@@ -770,8 +882,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHealingHitRate()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return HealingHitRate + crewBonuses.HealingHitRate;
+            return GetCalculatedStats().HealingHitRate;
         }
 
         /// <summary>
@@ -779,8 +890,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHealingCriticalChance()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return HealingCriticalChance + crewBonuses.HealingCriticalChance;
+            return GetCalculatedStats().HealingCriticalChance;
         }
 
         /// <summary>
@@ -788,8 +898,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHealingCriticalMultiplier()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return HealingCriticalMultiplier + crewBonuses.HealingCriticalMultiplier;
+            return GetCalculatedStats().HealingCriticalMultiplier;
         }
 
         /// <summary>
@@ -797,8 +906,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHealingRange()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return HealingRange + crewBonuses.HealingRange;
+            return GetCalculatedStats().HealingRange;
         }
 
         /// <summary>
@@ -806,8 +914,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public int GetTotalMaxHull()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return MaxHull + crewBonuses.MaxHull;
+            return GetCalculatedStats().MaxHull;
         }
 
         /// <summary>
@@ -815,8 +922,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public int GetTotalMaxVigor()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return MaxVigor + crewBonuses.MaxVigor;
+            return GetCalculatedStats().MaxVigor;
         }
 
         /// <summary>
@@ -824,8 +930,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public int GetTotalTradeCapacity()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return TradeCapacity + crewBonuses.TradeCapacity;
+            return GetCalculatedStats().TradeCapacity;
         }
 
         /// <summary>
@@ -833,8 +938,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalExplorationRange()
         {
-            var crewBonuses = CalculateCrewBonuses();
-            return ExplorationRange + crewBonuses.ExplorationRange;
+            return GetCalculatedStats().ExplorationRange;
         }
 
         /// <summary>
@@ -842,9 +946,8 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalRange()
         {
-            var baseRange = Range;
-            var cannonballBonuses = GetCannonballBonuses();
-            return baseRange + cannonballBonuses.RangeBonus;
+            var stats = GetCalculatedStats();
+            return stats.Range + stats.CannonballRangeBonus;
         }
 
         /// <summary>
@@ -852,11 +955,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalHitRate()
         {
-            var baseHitRate = HitRate;
-            var crewBonuses = CalculateCrewBonuses();
-            var cannonballBonuses = GetCannonballBonuses();
-            
-            return Math.Min(100f, baseHitRate + crewBonuses.HitRate + cannonballBonuses.AccuracyBonus);
+            return GetCalculatedStats().FinalHitChance;
         }
 
         /// <summary>
@@ -864,11 +963,8 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalCriticalHitChance()
         {
-            var baseCritical = CriticalHitChance;
-            var crewBonuses = CalculateCrewBonuses();
-            var cannonballBonuses = GetCannonballBonuses();
-            
-            return Math.Min(15f, baseCritical + crewBonuses.CriticalHitChance + cannonballBonuses.CriticalChanceBonus);
+            var stats = GetCalculatedStats();
+            return Math.Min(15f, stats.CriticalHitChance + stats.CannonballCriticalBonus);
         }
 
         /// <summary>
@@ -876,12 +972,42 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalDamageWithCannonball()
         {
-            var baseAttackPower = GetTotalAttackPower();
-            var cannonPower = GetTotalCannonPower();
-            var cannonballBonuses = GetCannonballBonuses();
-            
-            return (baseAttackPower * cannonPower) + cannonballBonuses.DamageBonus;
+            return GetCalculatedStats().TotalDamage;
         }
+
+        /// <summary>
+        /// İsabet kontrolü yapar (%80 default hit chance + bonuslar)
+        /// </summary>
+        public bool RollHitChance()
+        {
+            return GetCalculatedStats().RollHitChance();
+        }
+
+        /// <summary>
+        /// Kritik vuruş kontrolü yapar
+        /// </summary>
+        public bool RollCriticalHit()
+        {
+            return GetCalculatedStats().RollCriticalHit();
+        }
+
+        /// <summary>
+        /// Rastgele hasar hesaplar (±20% varyasyon)
+        /// </summary>
+        public float CalculateRandomDamage()
+        {
+            return GetCalculatedStats().CalculateRandomDamage();
+        }
+
+        /// <summary>
+        /// Hasar aralığını getirir
+        /// </summary>
+        public (float Min, float Max) GetDamageRange()
+        {
+            return GetCalculatedStats().GetDamageRange();
+        }
+
+        #endregion
 
         /// <summary>
         /// Aktif tayfa üyelerinin listesini döner
@@ -936,8 +1062,16 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         private void OnEquipmentChanged()
         {
-            UpdatedAt = DateTime.UtcNow;
+            InvalidateStatsCache();
             EquipmentChanged?.Invoke(Id);
+        }
+
+        /// <summary>
+        /// Tayfa değiştirildiğinde cache'i invalidate etmek için kullanılır
+        /// </summary>
+        private void OnCrewChanged()
+        {
+            InvalidateStatsCache();
         }
 
         /// <summary>
@@ -981,7 +1115,7 @@ namespace BarbarosKs.Domain.Entities
             if (crewMember.ShipId != Id) throw new ArgumentException("Crew member belongs to different ship");
 
             Crew.Add(crewMember);
-            UpdatedAt = DateTime.UtcNow;
+            OnCrewChanged();
         }
 
         /// <summary>
@@ -993,7 +1127,7 @@ namespace BarbarosKs.Domain.Entities
             if (crewMember == null) return false;
 
             crewMember.SetActive(false);
-            UpdatedAt = DateTime.UtcNow;
+            OnCrewChanged();
             return true;
         }
 
@@ -1046,6 +1180,12 @@ namespace BarbarosKs.Domain.Entities
             {
                 ActiveCannonballTypeId = cannonballTypeId;
                 UpdatedAt = DateTime.UtcNow;
+                
+                // Sadece cannonball statlarını güncelle (performance optimization)
+                if (_cachedStats != null)
+                {
+                    GetCalculatedStatsWithNewCannonball();
+                }
             }
         }
 
@@ -1183,6 +1323,38 @@ namespace BarbarosKs.Domain.Entities
         {
             if (amount <= 0) return;
             Gold += amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Geminin altınını artırır (public method)
+        /// </summary>
+        public void AddGoldToShip(int amount)
+        {
+            if (amount <= 0) return;
+            Gold += amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Geminin altınını azaltır (public method)
+        /// </summary>
+        public bool TrySpendGold(int amount)
+        {
+            if (amount <= 0 || Gold < amount) return false;
+            Gold -= amount;
+            UpdatedAt = DateTime.UtcNow;
+            return true;
+        }
+
+        /// <summary>
+        /// Geminin altın miktarını direkt set eder (public method)
+        /// </summary>
+        public void SetGold(int amount)
+        {
+            if (amount < 0) return;
+            Gold = amount;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         #endregion

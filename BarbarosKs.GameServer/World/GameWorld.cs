@@ -2,16 +2,24 @@
 using System.Numerics;
 using BarbarosKs.Domain.Entities; // Domain entity'lerini kullanmak için
 using BarbarosKs.Shared.DTOs; // Gerçek zamanlı oyun DTO'larını kullanmak için
+using BarbarosKs.GameServer.Managers; // Manager'ları kullanmak için
 
 namespace BarbarosKs.GameServer.World
 {
     /// <summary>
     /// Oyun dünyasındaki tüm aktif varlıkları (gemiler, NPC'ler) yönetir,
     /// oyun döngüsünü çalıştırır ve aksiyonları işler.
+    /// MMO manager'ları ile entegre edilmiş
     /// </summary>
     public class GameWorld
     {
         private readonly ILogger<GameWorld> _logger;
+        private readonly ShipStatsManager? _statsManager;
+        private readonly GameStateManager? _stateManager;
+        private readonly CombatManager? _combatManager;
+        private readonly AOIManager? _aoiManager;
+        private readonly AmmoManager? _ammoManager;
+        private readonly AbilityManager? _abilityManager;
 
         // Artık dünyadaki aktif gemileri Ship.Id'leri ile saklıyoruz.
         private readonly ConcurrentDictionary<Guid, Ship> _activeShips = new();
@@ -28,14 +36,54 @@ namespace BarbarosKs.GameServer.World
         }
 
         /// <summary>
+        /// Manager'ları inject eder (circular dependency'yi önlemek için)
+        /// </summary>
+        public void InjectManagers(
+            ShipStatsManager statsManager, 
+            GameStateManager stateManager, 
+            CombatManager combatManager,
+            AOIManager aoiManager,
+            AmmoManager ammoManager,
+            AbilityManager abilityManager)
+        {
+            _statsManager = statsManager;
+            _stateManager = stateManager;
+            _combatManager = combatManager;
+            _aoiManager = aoiManager;
+            _ammoManager = ammoManager;
+            _abilityManager = abilityManager;
+            
+            // Cross-manager injections
+            combatManager.InjectManagers(ammoManager, aoiManager);
+        }
+
+        /// <summary>
         /// Bir oyuncunun seçtiği gemiyi oyun dünyasına ekler.
         /// </summary>
-        public void AddShipToWorld(Ship ship)
+        public async Task AddShipToWorldAsync(Ship ship)
         {
             if (_activeShips.TryAdd(ship.Id, ship))
             {
                 _logger.LogInformation("Gemi dünyaya eklendi: ShipId={ShipId}, PlayerId={PlayerId}", ship.Id,
                     ship.PlayerId);
+                
+                // Ammo sistemini başlat
+                if (_ammoManager != null)
+                {
+                    await _ammoManager.InitializeShipAmmoAsync(ship.Id);
+                }
+
+                // Ability sistemini başlat
+                if (_abilityManager != null)
+                {
+                    _abilityManager.InitializeShipAbilities(ship.Id, ship.Level);
+                }
+
+                // AOI sistemini başlat
+                if (_aoiManager != null)
+                {
+                    _aoiManager.UpdatePlayerAOI(ship.PlayerId, ship.Id, ship.Position);
+                }
             }
         }
 
@@ -53,6 +101,22 @@ namespace BarbarosKs.GameServer.World
                 {
                     // Network optimizasyonu: Bu geminin son broadcast verilerini de temizle
                     _lastBroadcastPositions.TryRemove(ship.Id, out _);
+                    
+                    // Manager cleanup
+                    if (_ammoManager != null)
+                    {
+                        _ammoManager.RemoveShipAmmoState(ship.Id);
+                    }
+                    
+                    if (_abilityManager != null)
+                    {
+                        _abilityManager.RemoveShipAbilityState(ship.Id);
+                    }
+                    
+                    if (_aoiManager != null)
+                    {
+                        _aoiManager.RemovePlayerAOI(ship.PlayerId);
+                    }
                     
                     removedShipIds.Add(ship.Id);
                     _logger.LogInformation("Gemi dünyadan kaldırıldı: ShipId={ShipId}", ship.Id);
@@ -143,61 +207,101 @@ namespace BarbarosKs.GameServer.World
 
         /// <summary>
         /// Bir geminin aksiyon isteğini işler (örn: saldırı).
+        /// Yeni CombatManager ile entegre edilmiş
         /// </summary>
-        public Task<S2C_ActionFailedData?> ProcessShipAction(Ship actingShip, C2S_PlayerActionData actionData)
+        public async Task<S2C_ActionFailedData?> ProcessShipAction(Ship actingShip, C2S_PlayerActionData actionData)
         {
-            return actionData.ActionType switch
+            if (_combatManager == null)
             {
-                "PrimaryAttack" => ProcessAttackAction(actingShip, actionData),
-                // "UseAbility_Heal" => ProcessHealAbility(actingShip, actionData),
-                _ => Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData
-                    { Reason = "Bilinmeyen aksiyon tipi." })
-            };
-        }
-
-        private Task<S2C_ActionFailedData?> ProcessAttackAction(Ship attacker, C2S_PlayerActionData actionData)
-        {
-            // Hedef ID'si var mı ve dünyada böyle bir gemi var mı?
-            if (!Guid.TryParse(actionData.TargetEntityId, out var targetShipId) ||
-                !_activeShips.TryGetValue(targetShipId, out var targetShip))
-            {
-                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData
-                    { Reason = "Hedef bulunamadı." });
+                return new S2C_ActionFailedData { Reason = "Combat system not initialized" };
             }
 
-            // Menzil kontrolü
-            var distance = Vector3.Distance(attacker.Position, targetShip.Position);
-            var attackRange = 25f; // TODO: Bu değeri geminin statlarından al
-            if (distance > attackRange)
+            try
             {
-                return Task.FromResult<S2C_ActionFailedData?>(new S2C_ActionFailedData
-                    { Reason = "Hedef menzil dışında." });
+                var result = actionData.ActionType switch
+                {
+                    "PrimaryAttack" => await ProcessPrimaryAttackAction(actingShip, actionData),
+                    "UseAbility_Heal" => await ProcessSpecialAbilityAction(actingShip, "heal"),
+                    "UseAbility_Rage" => await ProcessSpecialAbilityAction(actingShip, "rage"),
+                    "UseAbility_Shield" => await ProcessSpecialAbilityAction(actingShip, "shield"),
+                    "UseAbility_AOE" => await ProcessAOEAttackAction(actingShip, actionData),
+                    _ => await Task.FromResult(new S2C_ActionFailedData { Reason = "Bilinmeyen aksiyon tipi." })
+                };
+
+                return result;
             }
-
-            // TODO: Cooldown (bekleme süresi) kontrolü
-
-            // Hasarı hesapla
-            var damage = 25; // TODO: Bu değeri geminin statlarından ve gülle tipinden hesapla
-
-            // Entity'nin kendi metodunu kullanarak hasarı uygula
-            targetShip.TakeDamage(damage);
-
-            _logger.LogInformation("Saldırı işlendi: Attacker={AttackerId}, Target={TargetId}, Damage={Damage}",
-                attacker.Id, targetShip.Id, damage);
-
-            // Başarılı olduğuna dair null dönüyoruz.
-            // Gerçek hasar ve can güncellemesi ayrı bir S2C_HealthUpdate mesajıyla tüm client'lara yayınlanacak.
-            return Task.FromResult<S2C_ActionFailedData?>(null);
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error processing ship action for {ShipId}", actingShip.Id);
+                return new S2C_ActionFailedData { Reason = "Internal server error" };
+            }
         }
 
         /// <summary>
-        /// Bir geminin pozisyon ve rotasyon verilerini günceller.
+        /// Primary attack - CombatManager ile
         /// </summary>
-        public void UpdateShipTransform(Guid shipId, Vector3 position, Quaternion rotation, Vector3 velocity)
+        private async Task<S2C_ActionFailedData?> ProcessPrimaryAttackAction(Ship actingShip, C2S_PlayerActionData actionData)
+        {
+            if (!Guid.TryParse(actionData.TargetEntityId, out var targetShipId))
+            {
+                return new S2C_ActionFailedData { Reason = "Invalid target ID" };
+            }
+
+            var combatResult = await _combatManager!.ProcessPrimaryAttackAsync(actingShip.Id, targetShipId);
+            
+            return combatResult.IsSuccess ? null : new S2C_ActionFailedData { Reason = combatResult.Message };
+        }
+
+        /// <summary>
+        /// Special abilities - CombatManager ile
+        /// </summary>
+        private async Task<S2C_ActionFailedData?> ProcessSpecialAbilityAction(Ship actingShip, string abilityType)
+        {
+            var combatResult = await _combatManager!.ProcessSpecialAbilityAsync(actingShip.Id, abilityType);
+            
+            return combatResult.IsSuccess ? null : new S2C_ActionFailedData { Reason = combatResult.Message };
+        }
+
+        /// <summary>
+        /// AOE attack - CombatManager ile
+        /// </summary>
+        private async Task<S2C_ActionFailedData?> ProcessAOEAttackAction(Ship actingShip, C2S_PlayerActionData actionData)
+        {
+            if (!Guid.TryParse(actionData.TargetEntityId, out var targetShipId))
+            {
+                return new S2C_ActionFailedData { Reason = "Invalid target ID" };
+            }
+
+            var combatResult = await _combatManager!.ProcessSpecialAbilityAsync(actingShip.Id, "aoe", targetShipId);
+            
+            return combatResult.IsSuccess ? null : new S2C_ActionFailedData { Reason = combatResult.Message };
+        }
+
+
+
+        /// <summary>
+        /// Bir geminin pozisyon ve rotasyon verilerini günceller.
+        /// GameStateManager ile senkronize edilmiş
+        /// </summary>
+        public async Task UpdateShipTransformAsync(Guid shipId, Vector3 position, Quaternion rotation, Vector3 velocity)
         {
             if (_activeShips.TryGetValue(shipId, out var ship))
             {
                 ship.UpdateTransform(position, rotation);
+                
+                // GameStateManager ile position sync
+                if (_stateManager != null)
+                {
+                    var shipPosition = new ShipPosition
+                    {
+                        Position = position,
+                        Rotation = rotation,
+                        Velocity = velocity,
+                        Timestamp = DateTime.UtcNow
+                    };
+                    
+                    await _stateManager.UpdateShipPositionAsync(shipId, shipPosition);
+                }
                 ;
                 // Velocity şimdilik ship entity'sinde saklanmıyor, gerekirse Ship domain modelini güncelle
                 _logger.LogDebug("Gemi pozisyonu güncellendi: ShipId={ShipId}, Position={Position}", shipId, position);

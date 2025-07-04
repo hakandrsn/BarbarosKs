@@ -1,0 +1,8 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+**KURAL** İçerikleri her zaman ingilizce oluştur yorum satırlarını her zaman türkçe yaz
+**KURAL** design patterne uygun işlemler yap
+**KURAL** Shared prpojesi için netstander2.1 versiyonuna uyumlu kodlar yaz.

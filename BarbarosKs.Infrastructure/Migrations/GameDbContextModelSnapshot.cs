@@ -258,6 +258,77 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("CannonballTypes");
                 });
 
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.CrewType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("HireCost")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InventoryStackSize")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxSlots")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MonthlySalary")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Rarity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tier")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Role", "Tier");
+
+                    b.ToTable("CrewTypes");
+                });
+
             modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -560,11 +631,39 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CraftingTime")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ResultItemId")
                         .HasColumnType("integer");
 
                     b.Property<int>("ResultItemQuantity")
                         .HasColumnType("integer");
+
+                    b.Property<int>("SkillRequirement")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
@@ -880,6 +979,37 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("ShipCrew");
                 });
 
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrewInventory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CrewTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CrewTypeId");
+
+                    b.HasIndex("ShipId", "CrewTypeId")
+                        .IsUnique();
+
+                    b.ToTable("ShipCrewInventories");
+                });
+
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1114,6 +1244,25 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Ship");
                 });
 
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrewInventory", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.CrewType", "CrewType")
+                        .WithMany()
+                        .HasForeignKey("CrewTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("CrewInventory")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CrewType");
+
+                    b.Navigation("Ship");
+                });
+
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipLog", b =>
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
@@ -1158,6 +1307,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("CannonballInventory");
 
                     b.Navigation("Crew");
+
+                    b.Navigation("CrewInventory");
 
                     b.Navigation("Equipment");
 
