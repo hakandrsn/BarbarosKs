@@ -33,6 +33,7 @@ Console.WriteLine("✅ Logging konfigürasyonu tamamlandı");
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 Console.WriteLine($"🔍 Database bağlantısı: {connectionString}");
 
+// DbContext - Scoped (proper connection pooling için)
 builder.Services.AddDbContext<GameDbContext>(options =>
     options.UseNpgsql(connectionString));
 
@@ -45,7 +46,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
     return ConnectionMultiplexer.Connect(configuration);
 });
 
-// Servis kayıtları
+// Application Services - Scoped (proper DbContext lifecycle için)
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
@@ -65,7 +66,8 @@ builder.Services.AddSingleton<ConcurrentDictionary<string, GameClient>>();
 // Messaging services
 builder.Services.AddSingleton<IMessageBroadcaster, MessageBroadcaster>();
 
-// MMO Manager servisleri
+// MMO Manager servisleri - Singleton (performance + state management)
+// NOT: Bu manager'lar IServiceScopeFactory kullanarak scoped servisleri çağırır
 builder.Services.AddSingleton<ShipStatsManager>();
 builder.Services.AddSingleton<GameStateManager>();
 builder.Services.AddSingleton<CombatManager>();
@@ -73,10 +75,10 @@ builder.Services.AddSingleton<AOIManager>();
 builder.Services.AddSingleton<AmmoManager>();
 builder.Services.AddSingleton<AbilityManager>();
 
-// Validation Chain - Chain of Responsibility pattern
-builder.Services.AddScoped<AmmoValidationHandler>();
-builder.Services.AddScoped<CooldownValidationHandler>();
-builder.Services.AddScoped<IValidationHandler>(sp =>
+// Validation Chain - Transient (kısa ömürlü validation için)
+builder.Services.AddTransient<AmmoValidationHandler>();
+builder.Services.AddTransient<CooldownValidationHandler>();
+builder.Services.AddTransient<IValidationHandler>(sp =>
 {
     // Validation chain'ini oluştur: Ammo -> Cooldown
     var ammoHandler = sp.GetRequiredService<AmmoValidationHandler>();
@@ -86,10 +88,10 @@ builder.Services.AddScoped<IValidationHandler>(sp =>
     return ammoHandler;
 });
 
-// Action Handlers - Strategy pattern
-builder.Services.AddScoped<IActionHandler, AttackActionHandler>();
+// Action Handlers - Transient (kısa ömürlü action handling için)
+builder.Services.AddTransient<IActionHandler, AttackActionHandler>();
 
-// Specialized Handlers
+// Specialized Handlers - Scoped (DB access gerektiğinde)
 builder.Services.AddScoped<JoinGameActionHandler>();
 builder.Services.AddScoped<MessageRouter>();
 
@@ -97,7 +99,7 @@ builder.Services.AddScoped<MessageRouter>();
 builder.Services.AddSingleton<GameConnectionHandler>();
 builder.Services.AddHostedService<Worker>();
 
-Console.WriteLine("✅ GameServer servisleri eklendi (Refactored with MMO Patterns)");
+Console.WriteLine("✅ GameServer servisleri eklendi (MMO Architecture ile)");
 
 // Configuration ekle
 builder.Services.AddSingleton<IConfiguration>(builder.Configuration);

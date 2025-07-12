@@ -3,6 +3,7 @@ using System.Text.Json;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.Enums;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
@@ -11,15 +12,14 @@ namespace BarbarosKs.GameServer.Managers
     /// <summary>
     /// MMO oyunu için real-time ship stats yönetimi
     /// Redis caching ve performans optimizasyonu ile
+    /// IServiceScopeFactory pattern kullanır (MMO architecture için)
     /// </summary>
     public class ShipStatsManager
     {
         private readonly ILogger<ShipStatsManager> _logger;
         private readonly IConnectionMultiplexer _redis;
         private readonly IDatabase _database;
-        private readonly ICrewService _crewService;
-        private readonly ICannonballService _cannonballService;
-        private readonly IItemService _itemService;
+        private readonly IServiceScopeFactory _scopeFactory;
 
         // Memory cache for frequently accessed stats
         private readonly ConcurrentDictionary<Guid, CachedShipStats> _statsCache = new();
@@ -33,16 +33,12 @@ namespace BarbarosKs.GameServer.Managers
         public ShipStatsManager(
             ILogger<ShipStatsManager> logger,
             IConnectionMultiplexer redis,
-            ICrewService crewService,
-            ICannonballService cannonballService,
-            IItemService itemService)
+            IServiceScopeFactory scopeFactory)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _redis = redis ?? throw new ArgumentNullException(nameof(redis));
             _database = _redis.GetDatabase();
-            _crewService = crewService ?? throw new ArgumentNullException(nameof(crewService));
-            _cannonballService = cannonballService ?? throw new ArgumentNullException(nameof(cannonballService));
-            _itemService = itemService ?? throw new ArgumentNullException(nameof(itemService));
+            _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         }
 
         /// <summary>
@@ -102,6 +98,7 @@ namespace BarbarosKs.GameServer.Managers
 
         /// <summary>
         /// Ship'in tam statslarını hesaplar (tüm bonuslar dahil)
+        /// MMO pattern: Her calculation için yeni scope yaratır
         /// </summary>
         private async Task<ShipStatsDto> CalculateFullStatsAsync(Guid shipId)
         {
@@ -109,10 +106,16 @@ namespace BarbarosKs.GameServer.Managers
 
             try
             {
+                // Scope yaratıp scoped servisleri al
+                using var scope = _scopeFactory.CreateScope();
+                var crewService = scope.ServiceProvider.GetRequiredService<ICrewService>();
+                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
+                var itemService = scope.ServiceProvider.GetRequiredService<IItemService>();
+
                 // Paralel olarak tüm bonusları hesapla
-                var crewTask = CalculateCrewBonusesAsync(shipId);
-                var equipmentTask = CalculateEquipmentBonusesAsync(shipId);
-                var cannonballTask = CalculateCannonballBonusesAsync(shipId);
+                var crewTask = CalculateCrewBonusesAsync(shipId, crewService);
+                var equipmentTask = CalculateEquipmentBonusesAsync(shipId, itemService);
+                var cannonballTask = CalculateCannonballBonusesAsync(shipId, cannonballService);
 
                 await Task.WhenAll(crewTask, equipmentTask, cannonballTask);
 
@@ -153,11 +156,11 @@ namespace BarbarosKs.GameServer.Managers
             }
         }
 
-        private async Task<StatsBonusDto> CalculateCrewBonusesAsync(Guid shipId)
+        private async Task<StatsBonusDto> CalculateCrewBonusesAsync(Guid shipId, ICrewService crewService)
         {
             try
             {
-                var crewBonuses = await _crewService.GetTotalCrewBonusesAsync(shipId);
+                var crewBonuses = await crewService.GetTotalCrewBonusesAsync(shipId);
                 
                 return new StatsBonusDto
                 {
@@ -178,18 +181,18 @@ namespace BarbarosKs.GameServer.Managers
             }
         }
 
-        private async Task<StatsBonusDto> CalculateEquipmentBonusesAsync(Guid shipId)
+        private async Task<StatsBonusDto> CalculateEquipmentBonusesAsync(Guid shipId, IItemService itemService)
         {
             // TODO: Equipment service integration
             await Task.CompletedTask;
             return new StatsBonusDto();
         }
 
-        private async Task<StatsBonusDto> CalculateCannonballBonusesAsync(Guid shipId)
+        private async Task<StatsBonusDto> CalculateCannonballBonusesAsync(Guid shipId, ICannonballService cannonballService)
         {
             try
             {
-                var cannonballBonuses = await _cannonballService.GetShipCannonballBonusesAsync(shipId);
+                var cannonballBonuses = await cannonballService.GetShipCannonballBonusesAsync(shipId);
                 
                 return new StatsBonusDto // TO DO burası yanlış düzelt
                 {

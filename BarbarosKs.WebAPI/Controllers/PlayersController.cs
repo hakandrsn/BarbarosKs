@@ -21,6 +21,7 @@ namespace BarbarosKs.WebAPI.Controllers
             try
             {
                 var accountId = GetAccountIdFromToken();
+                Console.WriteLine($"Token'deki uid claim'i: {accountId}");
                 if (accountId == null)
                 {
                     return Unauthorized(new { Message = "Geçersiz veya eksik token." });

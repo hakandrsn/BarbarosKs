@@ -20,7 +20,8 @@ namespace BarbarosKs.GameServer
         private readonly Timer _gameLoopTimer;
         private readonly IServiceProvider _serviceProvider;
 
-        public Worker(ILogger<Worker> logger, GameConnectionHandler connectionHandler, GameWorld gameWorld, IServiceProvider serviceProvider)
+        public Worker(ILogger<Worker> logger, GameConnectionHandler connectionHandler, GameWorld gameWorld,
+            IServiceProvider serviceProvider)
         {
             _logger = logger;
             _connectionHandler = connectionHandler;
@@ -46,9 +47,10 @@ namespace BarbarosKs.GameServer
                 var aoiManager = scope.ServiceProvider.GetRequiredService<AOIManager>();
                 var ammoManager = scope.ServiceProvider.GetRequiredService<AmmoManager>();
                 var abilityManager = scope.ServiceProvider.GetRequiredService<AbilityManager>();
-                
-                _gameWorld.InjectManagers(statsManager, stateManager, combatManager, aoiManager, ammoManager, abilityManager);
-                
+
+                _gameWorld.InjectManagers(statsManager, stateManager, combatManager, aoiManager, ammoManager,
+                    abilityManager);
+
                 _logger.LogInformation("✅ All MMO Managers injected successfully");
                 _logger.LogInformation("📊 Stats Manager: Real-time ship stats with Redis caching");
                 _logger.LogInformation("🌍 State Manager: Global state synchronization");
@@ -71,7 +73,7 @@ namespace BarbarosKs.GameServer
             // Ağ dinleyicisini, bu servis durdurulana kadar çalışacak şekilde başlat
             await _connectionHandler.StartAsync(stoppingToken);
         }
-        
+
         /// <summary>
         /// Her 16 milisaniyede bir çalışan ana oyun döngüsü metodu.
         /// </summary>
@@ -99,7 +101,7 @@ namespace BarbarosKs.GameServer
         {
             // Sadece pozisyonu değişen gemileri al
             var changedShips = _gameWorld.GetShipsWithChangedPositions();
-            if (changedShips.Count == 0) 
+            if (changedShips.Count == 0)
             {
                 // Hiçbir gemi hareket etmemiş, gereksiz broadcast yapma
                 return;
@@ -110,11 +112,8 @@ namespace BarbarosKs.GameServer
             {
                 Transforms = changedShips.ToDictionary(
                     ship => ship.Id.ToString(),
-                    ship => new S2C_TransformUpdateData.TransformData
-                    {
-                        Position = ship.Position,
-                        Rotation = ship.Rotation
-                    })
+                    ship => new S2C_TransformUpdateData.TransformData(ship.Position, ship.Rotation)
+                )
             };
 
             var message = new GameMessage

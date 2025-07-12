@@ -1,4 +1,5 @@
-﻿using BarbarosKs.Shared.DTOs;
+﻿using BarbarosKs.Domain.Entities;
+using BarbarosKs.Shared.DTOs;
 
 namespace BarbarosKs.Application.Interfaces
 {
@@ -24,7 +25,7 @@ namespace BarbarosKs.Application.Interfaces
         /// <param name="accountId">İsteği yapan kullanıcının hesap ID'si (güvenlik için).</param>
         /// <param name="shipId">Detayları istenen geminin ID'si.</param>
         /// <returns>Gemiye ait tüm detayları içeren tam bir ShipDto.</returns>
-        Task<ShipDetailDto?> GetShipDetailsAsync(Guid accountId, Guid shipId);
+        Task<Ship?> GetShipDetailsAsync(Guid accountId, Guid shipId);
 
         /// <summary>
         /// Oyuncunun oyuna giriş yapacağı aktif gemiyi ayarlar.

@@ -83,7 +83,8 @@ namespace BarbarosKs.Shared.DTOs
         // --- AMBAR (HOLD) SİSTEMİ ---
         public int MaxHoldWeight { get; set; } = 100; // Kg
         public List<InventoryItemDto> Hold { get; set; } = new List<InventoryItemDto>();
-
+        
+        public Guid PlayerId { get; private set; }
 
         // --- GÜLLE SİSTEMİ ---
         public string? ActiveCannonballType { get;  set; } // Aktif olarak seçili gülle tipi (ItemId gibi)

@@ -36,7 +36,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
 });
 
 // Register PlayerStatsService
-builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
+// builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 
 // Add services to the container.
 builder.Services.AddControllers();
@@ -146,18 +146,18 @@ using (var scope = app.Services.CreateScope())
     // Apply migrations
     await context.Database.MigrateAsync();
     
-    // Seed cannonball types
-    await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
-    await RoleSeeder.SeedRolesAsync(context, logger);
-    
-    // Seed all game items
-    await ItemSeeder.SeedItemsAsync(context);
-    
-    // Seed all crafting recipes
-    await RecipeSeeder.SeedRecipesAsync(context);
-    
-    // Seed crew types
-    await CrewSeeder.SeedCrewTypesAsync(context);
+    // // Seed cannonball types
+    // await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
+    // await RoleSeeder.SeedRolesAsync(context, logger);
+    //
+    // // Seed all game items
+    // await ItemSeeder.SeedItemsAsync(context);
+    //
+    // // Seed all crafting recipes
+    // await RecipeSeeder.SeedRecipesAsync(context);
+    //
+    // // Seed crew types
+    // await CrewSeeder.SeedCrewTypesAsync(context);
 }
 
 app.Run();

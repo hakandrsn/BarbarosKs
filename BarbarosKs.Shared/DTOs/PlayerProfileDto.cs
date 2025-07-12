@@ -11,7 +11,7 @@ namespace BarbarosKs.Shared.DTOs
     public class CharacterSelectionDto
     {
         public PlayerProfileDto PlayerProfile { get; set; } = new PlayerProfileDto();
-        public List<ShipSummaryDto> Ships { get; set; } = new List<ShipSummaryDto>();
+        public List<ShipDetailDto> Ships { get; set; } = new List<ShipDetailDto>();
     }
 
     /// <summary>

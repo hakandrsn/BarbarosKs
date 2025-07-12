@@ -4,6 +4,7 @@ using BarbarosKs.Domain.Entities;
 using BarbarosKs.GameServer.World;
 using BarbarosKs.Shared.DTOs;
 using Microsoft.Extensions.Logging;
+using Vector3 = System.Numerics.Vector3;
 
 namespace BarbarosKs.GameServer.Managers
 {

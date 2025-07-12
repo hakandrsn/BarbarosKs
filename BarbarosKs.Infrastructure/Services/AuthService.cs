@@ -35,7 +35,7 @@ namespace BarbarosKs.Infrastructure.Services
             var newPlayer = new Player(request.Username, newAccount.Id, newAccount);
 
             // 2. Player'ın AddShip metoduyla gemiyi oluştur ve koleksiyona ekle.
-            newPlayer.AddShip("Barbaros" + new Random(), ShipType.Gonzales);
+            newPlayer.AddShip(request.Username, ShipType.Gonzales);
 
             // 3. Player'ı Account'a ata.
             newAccount.SetPlayer(newPlayer);

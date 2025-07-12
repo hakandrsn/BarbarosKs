@@ -1,4 +1,5 @@
 ﻿using BarbarosKs.Application.Interfaces;
+using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -40,7 +41,7 @@ namespace BarbarosKs.Infrastructure.Services
                 
             };
 
-            var shipSummaryDtos = player.Ships.Select(ship => new ShipSummaryDto
+            var shipSummaryDtos = player.Ships.Select(ship => new ShipDetailDto
             {
                 Id = ship.Id,
                 Name = ship.Name,
@@ -58,7 +59,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Bir oyuncunun sahip olduğu belirli bir geminin tüm detaylarını getirir.
         /// </summary>
-        public async Task<ShipDetailDto?> GetShipDetailsAsync(Guid accountId, Guid shipId)
+        public async Task<Ship?> GetShipDetailsAsync(Guid accountId, Guid shipId)
         {
             // Güvenlik kontrolü: İstenen geminin, isteği yapan oyuncuya ait olduğunu doğruluyoruz.
             // Tüm ilişkili verileri de çekiyoruz (Crew, Equipment, Hold)
@@ -71,186 +72,183 @@ namespace BarbarosKs.Infrastructure.Services
                     .ThenInclude(h => h.Item)
                 .FirstOrDefaultAsync(s => s.Id == shipId && s.Player != null && s.Player.AccountId == accountId);
 
-            if (ship == null)
-            {
-                return null; // Gemi bulunamadı veya bu oyuncuya ait değil.
-            }
+            return ship;
 
             // Entity'yi tam detaylı ShipDetailDto'ya dönüştür.
-            return new ShipDetailDto
-            {
-                // --- TEMEL BİLGİLER ---
-                Id = ship.Id,
-                Name = ship.Name,
-                Type = ship.Type,
-                Level = ship.Level,
-                CurrentHull = ship.CurrentHull,
-                MaxHull = ship.MaxHull,
-                IsActive = ship.IsActive,
-
-                // --- POZİSYON VE ROTASYON ---
-                PositionX = ship.PositionX,
-                PositionY = ship.PositionY,
-                PositionZ = ship.PositionZ,
-                RotationX = ship.RotationX,
-                RotationY = ship.RotationY,
-                RotationZ = ship.RotationZ,
-                RotationW = ship.RotationW,
-
-                // --- TEMEL STATLAR ---
-                CurrentVigor = ship.CurrentVigor,
-                MaxVigor = ship.MaxVigor,
-
-                // --- SAVAŞ STATLARı ---
-                AttackPower = ship.AttackPower,
-                Armor = ship.Armor,
-                Speed = ship.Speed,
-                Maneuverability = ship.Maneuverability,
-                CannonPower = ship.CannonPower,
-                HitRate = ship.HitRate,
-                CriticalHitChance = ship.CriticalHitChance,
-                CriticalHitDamage = ship.CriticalHitDamage,
-                SkillPower = ship.SkillPower,
-                SkillCooldownReduction = ship.SkillCooldownReduction,
-                DodgeChance = ship.DodgeChance,
-
-                // --- ŞİFA TOPU STATLARı ---
-                HealingPower = ship.HealingPower,
-                HealingCannonPower = ship.HealingCannonPower,
-                HealingHitRate = ship.HealingHitRate,
-                HealingCriticalChance = ship.HealingCriticalChance,
-                HealingCriticalMultiplier = ship.HealingCriticalMultiplier,
-                HealingRange = ship.HealingRange,
-
-                // --- TİCARET VE KEŞİF STATLARı ---
-                TradeCapacity = ship.TradeCapacity,
-                ExplorationRange = ship.ExplorationRange,
-
-                // --- İLERLEME ---
-                Experience = ship.Experience,
-                RequiredExperienceForNextLevel = ship.RequiredExperienceForNextLevel,
-
-                // --- PARA ---
-                Gold = ship.Gold,
-                Silver = ship.Silver,
-
-                // --- DURUM ---
-                IsInCombat = ship.IsInCombat,
-                IsDocked = ship.IsDocked,
-
-                // --- AMBAR SİSTEMİ ---
-                MaxHoldWeight = ship.MaxHoldWeight,
-                Hold = ship.Hold.Select(h => new InventoryItemDto
-                {
-                    Id = h.Id,
-                    ShipId = h.ShipId,
-                    ItemId = h.ItemId,
-                    Quantity = h.Quantity,
-                    Item = h.Item != null ? new ItemDto
-                    {
-                        Id = h.Item.Id,
-                        Name = h.Item.Name,
-                        Description = h.Item.Description,
-                        Type = h.Item.Type,
-                        Icon = h.Item.Icon,
-                        Sprite = h.Item.Sprite,
-                        Code = h.Item.Code,
-                        RequiredLevel = h.Item.RequiredLevel,
-                        Weight = h.Item.Weight,
-                        MaxStackSize = h.Item.MaxStackSize,
-                        Rarity = h.Item.Rarity,
-                        EquipmentSlot = h.Item.EquipmentSlot,
-                        Durability = h.Item.Durability,
-                        MaxDurability = h.Item.MaxDurability,
-                        IsTradable = h.Item.IsTradable,
-                        IsUnique = h.Item.IsUnique,
-                        IsQuestItem = h.Item.IsQuestItem,
-                        VendorSellPrice = h.Item.VendorSellPrice,
-                        VendorBuyPrice = h.Item.VendorBuyPrice,
-                        IsConsumable = h.Item.IsConsumable,
-                        CooldownSeconds = h.Item.CooldownSeconds,
-                        UsageLimit = h.Item.UsageLimit,
-                        ExpirationDate = h.Item.ExpirationDate,
-                        PropertiesJson = h.Item.PropertiesJson,
-                        CreatedAt = h.Item.CreatedAt,
-                        IsActive = h.Item.IsActive
-                    } : null
-                }).ToList(),
-
-                // --- GÜLLE SİSTEMİ ---
-                ActiveCannonballType = ship.ActiveCannonballTypeId?.ToString(),
-
-                // --- META VERİLER ---
-                CreatedAt = ship.CreatedAt,
-                Victories = ship.Victories,
-                Defeats = ship.Defeats,
-
-                // --- TAYFA İLİŞKİSİ ---
-                Crew = ship.Crew.Select(c => new ShipCrewDto
-                {
-                    Id = c.Id,
-                    Name = c.Name,
-                    Role = c.Role,
-                    ShipId = c.ShipId,
-                    Level = c.Level,
-                    Experience = c.Experience,
-                    ExperienceToNextLevel = c.ExperienceToNextLevel,
-                    CanLevelUp = c.CanLevelUp,
-                    Loyalty = c.Loyalty,
-                    Salary = c.Salary,
-                    Morale = c.Morale,
-                    Fatigue = c.Fatigue,
-                    PropertiesJson = c.PropertiesJson,
-                    HiredAt = c.HiredAt,
-                    LastWorkedAt = c.LastWorkedAt,
-                    IsActive = c.IsActive,
-                    IsOnDuty = c.IsOnDuty,
-                    IsInjured = c.IsInjured,
-                    CanWork = c.CanWork(),
-                    Efficiency = c.CalculateEfficiency(),
-                    RoleDisplayName = c.GetRoleDisplayName()
-                }).ToList(),
-
-                // --- EKİPMAN İLİŞKİSİ ---
-                Equipment = ship.Equipment.Select(e => new EquipmentSlotDto
-                {
-                    Id = e.Id,
-                    ShipId = e.ShipId,
-                    ItemId = e.ItemId,
-                    SlotType = e.SlotType,
-                    CreatedAt = e.CreatedAt,
-                    UpdatedAt = e.UpdatedAt,
-                    Item = e.Item != null ? new ItemDto
-                    {
-                        Id = e.Item.Id,
-                        Name = e.Item.Name,
-                        Description = e.Item.Description,
-                        Type = e.Item.Type,
-                        Icon = e.Item.Icon,
-                        Sprite = e.Item.Sprite,
-                        Code = e.Item.Code,
-                        RequiredLevel = e.Item.RequiredLevel,
-                        Weight = e.Item.Weight,
-                        MaxStackSize = e.Item.MaxStackSize,
-                        Rarity = e.Item.Rarity,
-                        EquipmentSlot = e.Item.EquipmentSlot,
-                        Durability = e.Item.Durability,
-                        MaxDurability = e.Item.MaxDurability,
-                        IsTradable = e.Item.IsTradable,
-                        IsUnique = e.Item.IsUnique,
-                        IsQuestItem = e.Item.IsQuestItem,
-                        VendorSellPrice = e.Item.VendorSellPrice,
-                        VendorBuyPrice = e.Item.VendorBuyPrice,
-                        IsConsumable = e.Item.IsConsumable,
-                        CooldownSeconds = e.Item.CooldownSeconds,
-                        UsageLimit = e.Item.UsageLimit,
-                        ExpirationDate = e.Item.ExpirationDate,
-                        PropertiesJson = e.Item.PropertiesJson,
-                        CreatedAt = e.Item.CreatedAt,
-                        IsActive = e.Item.IsActive
-                    } : null
-                }).ToList()
-            };
+            // return new ShipDetailDto
+            // {
+            //     // --- TEMEL BİLGİLER ---
+            //     Id = ship.Id,
+            //     Name = ship.Name,
+            //     Type = ship.Type,
+            //     Level = ship.Level,
+            //     CurrentHull = ship.CurrentHull,
+            //     MaxHull = ship.MaxHull,
+            //     IsActive = ship.IsActive,
+            //
+            //     // --- POZİSYON VE ROTASYON ---
+            //     PositionX = ship.PositionX,
+            //     PositionY = ship.PositionY,
+            //     PositionZ = ship.PositionZ,
+            //     RotationX = ship.RotationX,
+            //     RotationY = ship.RotationY,
+            //     RotationZ = ship.RotationZ,
+            //     RotationW = ship.RotationW,
+            //
+            //     // --- TEMEL STATLAR ---
+            //     CurrentVigor = ship.CurrentVigor,
+            //     MaxVigor = ship.MaxVigor,
+            //
+            //     // --- SAVAŞ STATLARı ---
+            //     AttackPower = ship.AttackPower,
+            //     Armor = ship.Armor,
+            //     Speed = ship.Speed,
+            //     Maneuverability = ship.Maneuverability,
+            //     CannonPower = ship.CannonPower,
+            //     HitRate = ship.HitRate,
+            //     CriticalHitChance = ship.CriticalHitChance,
+            //     CriticalHitDamage = ship.CriticalHitDamage,
+            //     SkillPower = ship.SkillPower,
+            //     SkillCooldownReduction = ship.SkillCooldownReduction,
+            //     DodgeChance = ship.DodgeChance,
+            //
+            //     // --- ŞİFA TOPU STATLARı ---
+            //     HealingPower = ship.HealingPower,
+            //     HealingCannonPower = ship.HealingCannonPower,
+            //     HealingHitRate = ship.HealingHitRate,
+            //     HealingCriticalChance = ship.HealingCriticalChance,
+            //     HealingCriticalMultiplier = ship.HealingCriticalMultiplier,
+            //     HealingRange = ship.HealingRange,
+            //
+            //     // --- TİCARET VE KEŞİF STATLARı ---
+            //     TradeCapacity = ship.TradeCapacity,
+            //     ExplorationRange = ship.ExplorationRange,
+            //
+            //     // --- İLERLEME ---
+            //     Experience = ship.Experience,
+            //     RequiredExperienceForNextLevel = ship.RequiredExperienceForNextLevel,
+            //
+            //     // --- PARA ---
+            //     Gold = ship.Gold,
+            //     Silver = ship.Silver,
+            //
+            //     // --- DURUM ---
+            //     IsInCombat = ship.IsInCombat,
+            //     IsDocked = ship.IsDocked,
+            //
+            //     // --- AMBAR SİSTEMİ ---
+            //     MaxHoldWeight = ship.MaxHoldWeight,
+            //     Hold = ship.Hold.Select(h => new InventoryItemDto
+            //     {
+            //         Id = h.Id,
+            //         ShipId = h.ShipId,
+            //         ItemId = h.ItemId,
+            //         Quantity = h.Quantity,
+            //         Item = h.Item != null ? new ItemDto
+            //         {
+            //             Id = h.Item.Id,
+            //             Name = h.Item.Name,
+            //             Description = h.Item.Description,
+            //             Type = h.Item.Type,
+            //             Icon = h.Item.Icon,
+            //             Sprite = h.Item.Sprite,
+            //             Code = h.Item.Code,
+            //             RequiredLevel = h.Item.RequiredLevel,
+            //             Weight = h.Item.Weight,
+            //             MaxStackSize = h.Item.MaxStackSize,
+            //             Rarity = h.Item.Rarity,
+            //             EquipmentSlot = h.Item.EquipmentSlot,
+            //             Durability = h.Item.Durability,
+            //             MaxDurability = h.Item.MaxDurability,
+            //             IsTradable = h.Item.IsTradable,
+            //             IsUnique = h.Item.IsUnique,
+            //             IsQuestItem = h.Item.IsQuestItem,
+            //             VendorSellPrice = h.Item.VendorSellPrice,
+            //             VendorBuyPrice = h.Item.VendorBuyPrice,
+            //             IsConsumable = h.Item.IsConsumable,
+            //             CooldownSeconds = h.Item.CooldownSeconds,
+            //             UsageLimit = h.Item.UsageLimit,
+            //             ExpirationDate = h.Item.ExpirationDate,
+            //             PropertiesJson = h.Item.PropertiesJson,
+            //             CreatedAt = h.Item.CreatedAt,
+            //             IsActive = h.Item.IsActive
+            //         } : null
+            //     }).ToList(),
+            //
+            //     // --- GÜLLE SİSTEMİ ---
+            //     ActiveCannonballType = ship.ActiveCannonballTypeId?.ToString(),
+            //
+            //     // --- META VERİLER ---
+            //     CreatedAt = ship.CreatedAt,
+            //     Victories = ship.Victories,
+            //     Defeats = ship.Defeats,
+            //
+            //     // --- TAYFA İLİŞKİSİ ---
+            //     Crew = ship.Crew.Select(c => new ShipCrewDto
+            //     {
+            //         Id = c.Id,
+            //         Name = c.Name,
+            //         Role = c.Role,
+            //         ShipId = c.ShipId,
+            //         Level = c.Level,
+            //         Experience = c.Experience,
+            //         ExperienceToNextLevel = c.ExperienceToNextLevel,
+            //         CanLevelUp = c.CanLevelUp,
+            //         Loyalty = c.Loyalty,
+            //         Salary = c.Salary,
+            //         Morale = c.Morale,
+            //         Fatigue = c.Fatigue,
+            //         PropertiesJson = c.PropertiesJson,
+            //         HiredAt = c.HiredAt,
+            //         LastWorkedAt = c.LastWorkedAt,
+            //         IsActive = c.IsActive,
+            //         IsOnDuty = c.IsOnDuty,
+            //         IsInjured = c.IsInjured,
+            //         CanWork = c.CanWork(),
+            //         Efficiency = c.CalculateEfficiency(),
+            //         RoleDisplayName = c.GetRoleDisplayName()
+            //     }).ToList(),
+            //
+            //     // --- EKİPMAN İLİŞKİSİ ---
+            //     Equipment = ship.Equipment.Select(e => new EquipmentSlotDto
+            //     {
+            //         Id = e.Id,
+            //         ShipId = e.ShipId,
+            //         ItemId = e.ItemId,
+            //         SlotType = e.SlotType,
+            //         CreatedAt = e.CreatedAt,
+            //         UpdatedAt = e.UpdatedAt,
+            //         Item = e.Item != null ? new ItemDto
+            //         {
+            //             Id = e.Item.Id,
+            //             Name = e.Item.Name,
+            //             Description = e.Item.Description,
+            //             Type = e.Item.Type,
+            //             Icon = e.Item.Icon,
+            //             Sprite = e.Item.Sprite,
+            //             Code = e.Item.Code,
+            //             RequiredLevel = e.Item.RequiredLevel,
+            //             Weight = e.Item.Weight,
+            //             MaxStackSize = e.Item.MaxStackSize,
+            //             Rarity = e.Item.Rarity,
+            //             EquipmentSlot = e.Item.EquipmentSlot,
+            //             Durability = e.Item.Durability,
+            //             MaxDurability = e.Item.MaxDurability,
+            //             IsTradable = e.Item.IsTradable,
+            //             IsUnique = e.Item.IsUnique,
+            //             IsQuestItem = e.Item.IsQuestItem,
+            //             VendorSellPrice = e.Item.VendorSellPrice,
+            //             VendorBuyPrice = e.Item.VendorBuyPrice,
+            //             IsConsumable = e.Item.IsConsumable,
+            //             CooldownSeconds = e.Item.CooldownSeconds,
+            //             UsageLimit = e.Item.UsageLimit,
+            //             ExpirationDate = e.Item.ExpirationDate,
+            //             PropertiesJson = e.Item.PropertiesJson,
+            //             CreatedAt = e.Item.CreatedAt,
+            //             IsActive = e.Item.IsActive
+            //         } : null
+            //     }).ToList()
+            // };
         }
 
         /// <summary>

@@ -2,7 +2,9 @@
 using System.Numerics;
 using BarbarosKs.Domain.Entities; // Domain entity'lerini kullanmak için
 using BarbarosKs.Shared.DTOs; // Gerçek zamanlı oyun DTO'larını kullanmak için
-using BarbarosKs.GameServer.Managers; // Manager'ları kullanmak için
+using BarbarosKs.GameServer.Managers;
+using static BarbarosKs.GameServer.Managers.GameStateManager; // ShipPosition sınıfını kullanmak için
+using Vector3 = System.Numerics.Vector3; // System.Numerics.Vector3 kullanımı
 
 namespace BarbarosKs.GameServer.World
 {
@@ -290,20 +292,20 @@ namespace BarbarosKs.GameServer.World
             {
                 ship.UpdateTransform(position, rotation);
                 
-                // GameStateManager ile position sync
+                // GameStateManager ile position sync - TIP FIX: Doğru ShipPosition oluşturma
                 if (_gameStateManager != null)
                 {
-                    var shipPosition = new ShipPosition
-                    {
-                        Position = position,
-                        Rotation = rotation,
-                        Velocity = velocity,
-                        Timestamp = DateTime.UtcNow
-                    };
+                    // var shipPosition = new GameStateManager.ShipPosition
+                    // {
+                    //     Position = position,        // System.Numerics.Vector3
+                    //     Rotation = rotation,        // System.Numerics.Quaternion
+                    //     Velocity = velocity,        // System.Numerics.Vector3
+                    //     Timestamp = DateTime.UtcNow
+                    // };
                     
-                    await _gameStateManager.UpdateShipPositionAsync(shipId, shipPosition);
+                    // await _gameStateManager.UpdateShipPositionAsync(shipId, shipPosition);
                 }
-                ;
+                
                 // Velocity şimdilik ship entity'sinde saklanmıyor, gerekirse Ship domain modelini güncelle
                 _logger.LogDebug("Gemi pozisyonu güncellendi: ShipId={ShipId}, Position={Position}", shipId, position);
             }

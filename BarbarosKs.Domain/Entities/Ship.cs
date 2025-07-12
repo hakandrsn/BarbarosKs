@@ -341,8 +341,8 @@ namespace BarbarosKs.Domain.Entities
                 15f - (Level * 0.05f); // Saldırı aralığı - varsayılan 15 saniye, seviye başına -0.05 saniye (hızlanır)
             var baseMaxHull = 200 + (Level * 32);
             var baseArmor = 7f + (Level * 0.08f);
-            var baseSpeed = 100f + (Level * 0.5f);
-            var baseManeuverability = 50f + (Level * 0.5f);
+            var baseSpeed = 2f + (Level * 0.05f);
+            var baseManeuverability = 200f + (Level * 10f);
             var baseCannonPower = 1f + (Level * 0.005f);
             var baseHitRate = 70f + (Level * 0.2f);
             var baseCriticalHitChance = 5f + (Level * 0.03f);
@@ -513,8 +513,8 @@ namespace BarbarosKs.Domain.Entities
             AttackPower = Math.Min(AttackPower, 25f);
             AttackRate = Math.Max(AttackRate, 2f); // Minimum 2 saniye ateş aralığı
             Armor = Math.Min(Armor, 15f);
-            Speed = Math.Min(Speed, 150f);
-            Maneuverability = Math.Min(Maneuverability, 100f);
+            Speed = Math.Min(Speed, 15f);
+            Maneuverability = Math.Min(Maneuverability, 1000f);
             CannonPower = Math.Min(CannonPower, 1.5f);
             HitRate = Math.Min(HitRate, 90f);
             CriticalHitChance = Math.Min(CriticalHitChance, 8f);

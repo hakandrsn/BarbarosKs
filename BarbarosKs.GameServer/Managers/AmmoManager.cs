@@ -4,6 +4,7 @@ using BarbarosKs.Domain.Entities;
 using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.GameServer.World;
 using BarbarosKs.Shared.DTOs;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace BarbarosKs.GameServer.Managers
@@ -11,11 +12,12 @@ namespace BarbarosKs.GameServer.Managers
     /// <summary>
     /// Ammo/Gülle sistemi yöneticisi
     /// Space attack için gülle kullanımı ve yönetimi
+    /// IServiceScopeFactory pattern kullanır (MMO architecture için)
     /// </summary>
     public class AmmoManager
     {
         private readonly ILogger<AmmoManager> _logger;
-        private readonly ICannonballService _cannonballService;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly GameWorld _gameWorld;
 
         // Ammo tracking
@@ -28,11 +30,11 @@ namespace BarbarosKs.GameServer.Managers
 
         public AmmoManager(
             ILogger<AmmoManager> logger, 
-            ICannonballService cannonballService,
+            IServiceScopeFactory scopeFactory,
             GameWorld gameWorld)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _cannonballService = cannonballService ?? throw new ArgumentNullException(nameof(cannonballService));
+            _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
             _gameWorld = gameWorld ?? throw new ArgumentNullException(nameof(gameWorld));
         }
 
@@ -43,8 +45,12 @@ namespace BarbarosKs.GameServer.Managers
         {
             try
             {
+                // Scope yaratıp scoped servisleri al
+                using var scope = _scopeFactory.CreateScope();
+                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
+                
                 // Ship'in inventory'sinden gülle verilerini al
-                var cannonballInventory = await _cannonballService.GetShipCannonballInventoryAsync(shipId);
+                var cannonballInventory = await cannonballService.GetShipCannonballInventoryAsync(shipId);
                 
                 var ammoState = new ShipAmmoState
                 {
@@ -134,7 +140,9 @@ namespace BarbarosKs.GameServer.Managers
                 _ = Task.Run(async () => await SyncAmmoToDatabase(shipId, ammoState));
 
                 // Gülle bonuslarını al
-                var cannonballBonuses = await _cannonballService.GetCannonballBonusesAsync(ammoState.SelectedCannonballType);
+                using var scope = _scopeFactory.CreateScope();
+                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
+                var cannonballBonuses = await cannonballService.GetCannonballBonusesAsync(ammoState.SelectedCannonballType);
 
                 return AmmoCheckResult.Success(new AmmoConsumeData
                 {
@@ -256,9 +264,11 @@ namespace BarbarosKs.GameServer.Managers
             try
             {
                 // Her gülle tipi için inventory'yi güncelle
+                using var scope = _scopeFactory.CreateScope();
+                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
                 foreach (var cannonballType in ammoState.CannonballTypes)
                 {
-                    await _cannonballService.UpdateShipCannonballQuantityAsync(
+                    await cannonballService.UpdateShipCannonballQuantityAsync(
                         shipId, cannonballType.Key, cannonballType.Value);
                 }
             }
