@@ -84,7 +84,7 @@ public class AuthController : ControllerBase
             var authResponse = await _authService.LoginAsync(request);
 
             // Servis null dönerse veya içindeki Success flag'i false ise, bu başarısız bir giriştir.
-            if (authResponse == null || !authResponse.Success)
+            if (authResponse is not { Success: true })
             {
                 return Unauthorized(authResponse ?? new AuthResponseDto { Message = "E-posta veya şifre hatalı." });
             }

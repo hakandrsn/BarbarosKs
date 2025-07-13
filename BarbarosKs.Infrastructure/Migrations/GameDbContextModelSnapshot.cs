@@ -722,6 +722,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("ActiveCannonballTypeId")
                         .HasColumnType("integer");
 

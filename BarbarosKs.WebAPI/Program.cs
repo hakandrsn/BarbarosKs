@@ -2,7 +2,9 @@ using System.Text;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
+using BarbarosKs.WebAPI.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -91,6 +93,14 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey =
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"] ?? string.Empty))
     };
+});
+
+builder.Services.AddSingleton<IAuthorizationHandler, ServerSecretAuthHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    // "IsServer" adında yeni bir politika oluşturuyoruz.
+    // Bu politika, ServerSecretRequirement'ı ve dolayısıyla ServerSecretAuthHandler'ı kullanır.
+    options.AddPolicy("IsServer", policy => policy.Requirements.Add(new ServerSecretRequirement()));
 });
 
 // CORS yapılandırması

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
 using BarbarosKs.Shared.Enums;
+
 namespace BarbarosKs.Domain.Entities
 {
     /// <summary>
@@ -156,7 +157,7 @@ namespace BarbarosKs.Domain.Entities
             if (Ships.Count >= MaxShipsAllowed)
                 throw new InvalidOperationException($"En fazla {MaxShipsAllowed} gemiye sahip olunabilir.");
 
-            var newShip = new Ship(name, type, this.Id);
+            var newShip = new Ship(name, type, this.Id, this.AccountId);
             Ships.Add(newShip);
 
             UpdatedAt = DateTime.UtcNow;

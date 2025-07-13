@@ -29,41 +29,42 @@ namespace BarbarosKs.Shared.DTOs
     public class ShipDetailDto : ShipSummaryDto // Özet DTO'dan kalıtım alarak kod tekrarını önler
     {
         // Position
-        public float PositionX { get;  set; }
-        public float PositionY { get;  set; }
+        public float PositionX { get; set; }
+        public float PositionY { get; set; }
 
-        public float PositionZ { get;  set; }
+        public float PositionZ { get; set; }
 
         // Rotation
-        public float RotationX { get;  set; }
-        public float RotationY { get;  set; }
-        public float RotationZ { get;  set; }
-        public float RotationW { get;  set; }
+        public float RotationX { get; set; }
+        public float RotationY { get; set; }
+        public float RotationZ { get; set; }
+        public float RotationW { get; set; }
 
         // Temel statlar
-        public int CurrentVigor { get;  set; } // Yetenek Enerjisi (Mana)
-        public int MaxVigor { get;  set; } // Yetenek Enerjisi (Mana)
+        public int CurrentVigor { get; set; } // Yetenek Enerjisi (Mana)
+        public int MaxVigor { get; set; } // Yetenek Enerjisi (Mana)
 
         // --- SAVAŞ STATLARı ---
-        public float AttackPower { get;  set; } // Normal saldırı gücü
-        public float Armor { get;  set; } // Zırh (gelen hasarı azaltma oranı %)
-        public float Speed { get;  set; } // Hız
-        public float Maneuverability { get;  set; } // Manevra Kabiliyeti
-        public float CannonPower { get;  set; } // Normal top gücü (çarpan)
-        public float HitRate { get;  set; } // Normal top isabet oranı (%)
-        public float CriticalHitChance { get;  set; } // Normal top kritik vuruş şansı (%)
-        public float CriticalHitDamage { get;  set; } // Normal top kritik vuruş hasarı (çarpan)
-        public float SkillPower { get;  set; } // Yetenek gücü (çarpan)
-        public float SkillCooldownReduction { get;  set; } // Yetenek bekleme süresi azaltma (%)
-        public float DodgeChance { get;  set; } // Kaçınma şansı (%)
+        public float AttackPower { get; set; } // Normal saldırı gücü
+        public float AttackRate { get; set; }
+        public float Armor { get; set; } // Zırh (gelen hasarı azaltma oranı %)
+        public float Speed { get; set; } // Hız
+        public float Maneuverability { get; set; } // Manevra Kabiliyeti
+        public float CannonPower { get; set; } // Normal top gücü (çarpan)
+        public float HitRate { get; set; } // Normal top isabet oranı (%)
+        public float CriticalHitChance { get; set; } // Normal top kritik vuruş şansı (%)
+        public float CriticalHitDamage { get; set; } // Normal top kritik vuruş hasarı (çarpan)
+        public float SkillPower { get; set; } // Yetenek gücü (çarpan)
+        public float SkillCooldownReduction { get; set; } // Yetenek bekleme süresi azaltma (%)
+        public float DodgeChance { get; set; } // Kaçınma şansı (%)
 
         // --- ŞİFA TOPU STATLARı ---
-        public float HealingPower { get;  set; } // Şifa gücü (temel şifa miktarı)
-        public float HealingCannonPower { get;  set; } // Şifa topu gücü (çarpan)
-        public float HealingHitRate { get;  set; } // Şifa topu isabet oranı (%)
-        public float HealingCriticalChance { get;  set; } // Şifa topu kritik şansı (%)
-        public float HealingCriticalMultiplier { get;  set; } // Şifa topu kritik çarpanı
-        public float HealingRange { get;  set; } // Şifa topu menzili
+        public float HealingPower { get; set; } // Şifa gücü (temel şifa miktarı)
+        public float HealingCannonPower { get; set; } // Şifa topu gücü (çarpan)
+        public float HealingHitRate { get; set; } // Şifa topu isabet oranı (%)
+        public float HealingCriticalChance { get; set; } // Şifa topu kritik şansı (%)
+        public float HealingCriticalMultiplier { get; set; } // Şifa topu kritik çarpanı
+        public float HealingRange { get; set; } // Şifa topu menzili
 
         // --- TİCARET VE KEŞİF STATLARı ---
         public int TradeCapacity { get; set; } // Ticaret Kapasitesi
@@ -71,7 +72,9 @@ namespace BarbarosKs.Shared.DTOs
 
         // --- İLERLEME (PROGRESSION) ---
         public int Experience { get; set; } = 0;
+
         public int RequiredExperienceForNextLevel { get; set; }
+
         // --- GEMİYE ÖZEL PARA BİRİMİ ---
         public int Gold { get; set; }
         public int Silver { get; set; }
@@ -83,23 +86,22 @@ namespace BarbarosKs.Shared.DTOs
         // --- AMBAR (HOLD) SİSTEMİ ---
         public int MaxHoldWeight { get; set; } = 100; // Kg
         public List<InventoryItemDto> Hold { get; set; } = new List<InventoryItemDto>();
-        
+
         public Guid PlayerId { get; private set; }
 
         // --- GÜLLE SİSTEMİ ---
-        public string? ActiveCannonballType { get;  set; } // Aktif olarak seçili gülle tipi (ItemId gibi)
+        public string? ActiveCannonballType { get; set; } // Aktif olarak seçili gülle tipi (ItemId gibi)
 
-        public DateTime CreatedAt { get;  set; }
+        public DateTime CreatedAt { get; set; }
 
         // Savaş İstatistikleri
         public int Victories { get; set; }
 
         public int Defeats { get; set; }
-        
+
         // --- TAYFA İLİŞKİSİ ---
-        public List<ShipCrewDto> Crew { get;  set; } = new List<ShipCrewDto>();
-        public List<EquipmentSlotDto> Equipment { get;  set; } = new List<EquipmentSlotDto>();
-        
+        public List<ShipCrewDto> Crew { get; set; } = new List<ShipCrewDto>();
+        public List<EquipmentSlotDto> Equipment { get; set; } = new List<EquipmentSlotDto>();
     }
 
     /// <summary>

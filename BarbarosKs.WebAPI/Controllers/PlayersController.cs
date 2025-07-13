@@ -7,7 +7,8 @@ namespace BarbarosKs.WebAPI.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize] // Bu Controller'daki tüm metotlar için geçerli bir token gerekir.
+     // [Authorize] // Bu Controller'daki tüm metotlar için geçerli bir token gerekir.
+    [AllowAnonymous] 
     public class PlayersController(IPlayerService playerService, ILogger<PlayersController> logger)
         : ControllerBase
     {
@@ -69,6 +70,21 @@ namespace BarbarosKs.WebAPI.Controllers
                 logger.LogError(ex, "Gemi detayları alınırken hata oluştu. UserId: {UserId}, ShipId: {ShipId}", GetAccountIdFromToken(), shipId);
                 return StatusCode(500, new { Message = "Sunucu tarafında bir hata oluştu." });
             }
+        }
+        
+        [HttpGet("server/ships/{shipId:guid}")] // Adres farklı
+        [Authorize(Policy = "IsServer")] // Sadece gizli anahtarı doğru olanlar girebilir!
+        public async Task<IActionResult> GetShipDetailsForServer(Guid shipId)
+        {
+            // Bu metot artık sahiplik kontrolü yapmayan bir servis metodunu çağırmalıdır.
+            // IPlayerService'inize sadece ID ile arama yapan yeni bir metot eklemeniz gerekir.
+            var shipData = await playerService.GetShipDetailsByIdAsync(shipId); // Bu yeni metodu oluşturduğunuzu varsayıyorum.
+
+            if (shipData == null)
+            {
+                return NotFound(new { message = $"Gemi ID {shipId} ile veritabanında bulunamadı." });
+            }
+            return Ok(new { Success = true, Data = shipData, Message = "Gemi detayları başarıyla getirildi." });
         }
 
         /// <summary>

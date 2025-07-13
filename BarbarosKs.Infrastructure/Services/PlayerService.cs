@@ -7,7 +7,10 @@ using BarbarosKs.Shared.DTOs;
 
 namespace BarbarosKs.Infrastructure.Services
 {
-    public class PlayerService(GameDbContext context, ILogger<PlayerService> logger, IPlayerStatsService playerStatsService) : IPlayerService
+    public class PlayerService(
+        GameDbContext context,
+        ILogger<PlayerService> logger,
+        IPlayerStatsService playerStatsService) : IPlayerService
     {
         /// <summary>
         /// Belirtilen hesaba ait oyuncunun profilini ve sahip olduğu tüm gemilerin özet listesini getirir.
@@ -38,7 +41,6 @@ namespace BarbarosKs.Infrastructure.Services
                 Username = player.Username,
                 AvatarUrl = player.AvatarUrl,
                 StatusMessage = player.StatusMessage,
-                
             };
 
             var shipSummaryDtos = player.Ships.Select(ship => new ShipDetailDto
@@ -67,9 +69,9 @@ namespace BarbarosKs.Infrastructure.Services
                 .AsNoTracking()
                 .Include(s => s.Crew)
                 .Include(s => s.Equipment)
-                    .ThenInclude(e => e.Item)
+                .ThenInclude(e => e.Item)
                 .Include(s => s.Hold)
-                    .ThenInclude(h => h.Item)
+                .ThenInclude(h => h.Item)
                 .FirstOrDefaultAsync(s => s.Id == shipId && s.Player != null && s.Player.AccountId == accountId);
 
             return ship;
@@ -285,26 +287,41 @@ namespace BarbarosKs.Infrastructure.Services
 
             // Değişiklikleri veritabanına kaydet.
             await context.SaveChangesAsync();
-            
+
             // 🚀 YENİ: Aktif gemi değiştiğinde stats'ları hesapla ve cache'le
             try
             {
-                logger.LogInformation("🎯 Aktif gemi değişti, stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}", 
+                logger.LogInformation("🎯 Aktif gemi değişti, stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}",
                     player.Id, shipId);
-                    
+
                 await playerStatsService.CalculateAndCachePlayerStats(player.Id, shipId);
-                
-                logger.LogInformation("✅ Stats başarıyla cache'lendi: PlayerId={PlayerId}, ShipId={ShipId}", 
+
+                logger.LogInformation("✅ Stats başarıyla cache'lendi: PlayerId={PlayerId}, ShipId={ShipId}",
                     player.Id, shipId);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "❌ Stats cache'leme hatası: PlayerId={PlayerId}, ShipId={ShipId}", 
+                logger.LogError(ex, "❌ Stats cache'leme hatası: PlayerId={PlayerId}, ShipId={ShipId}",
                     player.Id, shipId);
                 // Stats cache'leme hatası oyun akışını bozmasın, devam et
             }
-            
+
             return true;
+        }
+
+        public async Task<Ship?> GetShipDetailsByIdAsync(Guid shipId)
+        {
+            // Tüm ilişkili verileri de çekiyoruz (Crew, Equipment, Hold)
+            var ship = await context.Ships
+                .AsNoTracking()
+                .Include(s => s.Crew)
+                .Include(s => s.Equipment)
+                .ThenInclude(e => e.Item)
+                .Include(s => s.Hold)
+                .ThenInclude(h => h.Item)
+                .FirstOrDefaultAsync(s => s.Id == shipId);
+
+            return ship;
         }
     }
 }

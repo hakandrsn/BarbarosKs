@@ -35,5 +35,7 @@ namespace BarbarosKs.Application.Interfaces
         /// <param name="shipId">Aktif olarak ayarlanacak geminin ID'si.</param>
         /// <returns>İşlemin başarılı olup olmadığını belirten boolean.</returns>
         Task<bool> SetActiveShipAsync(Guid accountId, Guid shipId);
+
+        Task <Ship?> GetShipDetailsByIdAsync(Guid shipId);
     }
 }

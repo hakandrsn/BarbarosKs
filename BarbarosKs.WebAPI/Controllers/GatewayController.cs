@@ -1,68 +1,66 @@
-﻿// Controllers/GatewayController.cs
-
-using BarbarosKs.Application.Interfaces;
-using BarbarosKs.Domain.Entities;
+﻿// Controllers/GatewayController.cs (Updated Version)
 using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.Enums;
-using BarbarosKs.WebAPI.World;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BarbarosKs.WebAPI.Controllers;
 
 [ApiController]
-[Route("api/gateway")] // API adresi
-[Authorize]
-public class GatewayController(ILogger<GatewayController> logger, GameWorld gameWorld, IPlayerService playerService)
-    : ControllerBase
+[Route("api/gateway")]
+[Authorize] // Bu endpoint'e sadece token ile erişilebilir.
+public class GatewayController : ControllerBase
 {
-    // Mevcut GameWorld'ünüzü inject edin
+    private readonly ILogger<GatewayController> _logger;
+    // private readonly CombatManager _combatManager; // TODO: Bir sonraki adımda bunu enjekte edeceğiz.
 
-    // Headless Unity Server bir oyuncu bağlandığında buraya istek atacak
-    [HttpPost("connect")]
-    public async Task<IActionResult> OnPlayerConnect([FromBody] ConnectionPayload payload)
+    // Sadece ihtiyacımız olan bağımlılıkları alıyoruz.
+    public GatewayController(ILogger<GatewayController> logger /*, CombatManager combatManager*/)
     {
-        logger.LogInformation("Connection request received for ShipId: {ShipId}", payload.shipId);
-
-        // TODO: Gelen Auth Token ile oyuncuyu doğrulayın.
-        // TODO: Oyuncunun gemisini veritabanından bulun.
-        // var ship = ...
-        var accountId = GetAccountIdFromToken();
-        if (accountId == null) return Unauthorized();
-        var ship2 = await playerService.GetShipDetailsAsync(accountId.Value, payload.shipId);
-
-        await gameWorld.AddShipToWorldAsync(ship2);
-
-        return Ok(new { status = "success", message = "Player ship added to world." });
-    }
-
-    // Headless Unity Server bir oyuncu saldırı yaptığında buraya istek atacak
-    [HttpPost("attack")]
-    public async Task<IActionResult> OnPlayerAttack([FromBody] C2S_PlayerActionData actionData)
-    {
-        // Saldırı mantığını işlemek için CombatManager'ı kullanın
-        logger.LogInformation("Attack request received for TargetId: {TargetId}", actionData.TargetEntityId);
-
-        // TODO: CombatManager'ı çağır ve sonucu işle
-        // var combatResult = await _combatManager.ProcessPrimaryAttackAsync(...);
-
-        // Unity'e hasar sonucunu dön
-        return Ok(new { damage = 50, isCritical = false });
+        _logger = logger;
+        // _combatManager = combatManager;
     }
 
     /// <summary>
-    /// Token içindeki 'uid' claim'ini okuyarak kullanıcının hesap ID'sini döndürür.
+    /// Unity sunucusundan gelen bir saldırı isteğini işler.
     /// </summary>
+    [HttpPost("attack")]
+    public IActionResult OnPlayerAttack([FromBody] AttackRequestDto request)
+    {
+        _logger.LogInformation(
+            "Attack request received from Attacker: {AttackerShipId} to Target: {TargetShipId}",
+            request.AttackerShipId, request.TargetShipId);
+
+        // TODO: Bu kısım, bir sonraki adımda gerçek CombatManager'ı çağıracak.
+        // var combatResult = await _combatManager.ProcessPrimaryAttackAsync(request.AttackerShipId, request.TargetShipId);
+        
+        // --- MOCK CEVAP ÜRETME KISMI ---
+        // Şimdilik testler için rastgele, dinamik bir cevap üretelim.
+        var random = new Random();
+        var damage = random.Next(30, 85); // 30 ile 85 arası rastgele hasar
+        var isCritical = random.Next(0, 100) < 15; // %15 kritik vuruş şansı
+
+        if (isCritical)
+        {
+            damage = (int)(damage * 1.5f); // Kritik vuruş hasarı %50 fazla olsun.
+        }
+        
+        var response = new AttackResponseDto
+        {
+            Damage = damage,
+            IsCritical = isCritical
+        };
+        // --- MOCK CEVAP SONU ---
+
+        _logger.LogInformation("Attack processed. Damage: {Damage}, IsCritical: {IsCritical}", response.Damage, response.IsCritical);
+        
+        // Unity'e hasar sonucunu dön
+        return Ok(response);
+    }
+    
+    // Token'dan ID alma metodu burada kalabilir, gelecekte lazım olabilir.
     private Guid? GetAccountIdFromToken()
     {
         var accountIdClaim = User.FindFirst("uid")?.Value;
         return Guid.TryParse(accountIdClaim, out var accountId) ? accountId : null;
     }
-}
-
-// Bu DTO'yu API çağrıları için tanımlayın
-public class ConnectionPayload
-{
-    public Guid shipId { get; set; }
-    public string token { get; set; }
 }

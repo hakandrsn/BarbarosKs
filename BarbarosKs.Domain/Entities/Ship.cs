@@ -16,13 +16,14 @@ namespace BarbarosKs.Domain.Entities
         {
         } // EF Core için
 
-        public Ship(string name, ShipType type, Guid playerId)
+        public Ship(string name, ShipType type, Guid playerId, Guid accountId)
         {
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentNullException(nameof(name));
 
             Name = name;
             Type = type;
             PlayerId = playerId;
+            AccountId =accountId;
 
             // Gemi tipine göre başlangıç statlarını ve can/vigor değerlerini ata
             InitializeStatsByType(type);
@@ -162,6 +163,10 @@ namespace BarbarosKs.Domain.Entities
         public DateTime UpdatedAt { get; private set; }
 
         // --- OYUNCU İLİŞKİSİ ---
+        
+        [Required]
+        public Guid AccountId { get; private set; }
+        
         [Required] public Guid PlayerId { get; private set; }
         [ForeignKey(nameof(PlayerId))] public Player? Player { get; private set; }
 
@@ -602,7 +607,7 @@ namespace BarbarosKs.Domain.Entities
         private ShipStats GetBaseStats()
         {
             // InitializeStatsByType metodundan base değerleri al
-            var tempShip = new Ship("temp", Type, Guid.Empty);
+            var tempShip = new Ship("temp", Type, Guid.Empty, Guid.Empty);
             tempShip.Level = this.Level;
             tempShip.InitializeStatsByType(Type);
 
