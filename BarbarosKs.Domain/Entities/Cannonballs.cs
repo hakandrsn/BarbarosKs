@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Runtime.InteropServices;
 using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.Shared.Enums;
 
@@ -8,52 +9,39 @@ namespace BarbarosKs.Domain.Entities
     /// Cannonball tiplerini tanımlayan static entity
     /// Bu tablo sadece 12 tane cannonball tipini içerir ve nadiren değişir
     /// </summary>
-    public class CannonballType
+    public class Cannonballs
     {
         public int Id { get; private set; }
-        
-        [Required]
-        public int Code { get; private set; } // Unity prefab eşleştirme için unique code
-        
-        [Required, MaxLength(50)]
-        public string Name { get; private set; } = string.Empty;
-        
-        [Required, MaxLength(200)]
-        public string Description { get; private set; } = string.Empty;
-        
-        // Unity Prefab Bilgileri (Code'dan otomatik generate edilir)
-        [MaxLength(100)]
-        public string PrefabPath { get; private set; } = string.Empty; // "Prefabs/Cannonballs/StandardIron"
-        
-        [MaxLength(100)]
-        public string ProjectilePrefabPath { get; private set; } = string.Empty; // Fırlatılan gülle prefabı
-        
-        [MaxLength(100)]
-        public string IconPath { get; private set; } = string.Empty; // UI icon yolu
-        
+
+        [Required] public int Code { get; private set; } // Unity prefab eşleştirme için unique code
+
+        [Required, MaxLength(50)] public string Name { get; private set; } = string.Empty;
+
+        [Required, MaxLength(200)] public string Description { get; private set; } = string.Empty;
+
+        [MaxLength(100)] public string IconName { get; private set; } = string.Empty; // UI icon yolu
+
         // Combat Stats
         public int BaseDamage { get; private set; } = 50;
         public float RangeBonus { get; private set; } = 0f;
-        public float AccuracyBonus { get; private set; } = 0f; // kesinlik
         public float CriticalChanceBonus { get; private set; } = 0f;
         public float SpeedMultiplier { get; private set; } = 1f; // Gülle hızı çarpanı
-        
+
         // Economics
         public int PurchasePrice { get; private set; } = 100;
         public int SellPrice { get; private set; } = 50;
-        
+
         // Requirements
         public int RequiredLevel { get; private set; } = 1;
         public ItemRarity Rarity { get; private set; } = ItemRarity.Common;
-        
+
         // Stacking
         public int MaxStackSize { get; private set; } = 10000;
         public int Weight { get; private set; } = 1; // Kg 100 per cannonball
-        
+
         // Special Effects (JSON)
-        [MaxLength(1000)]
-        public string SpecialEffectsJson { get; private set; } = "{}"; // Özel efektler
-        
+        [MaxLength(1000)] public string SpecialEffectsJson { get; private set; } = "{}"; // Özel efektler
+
         // Metadata
         public bool IsActive { get; private set; } = true;
         public DateTime CreatedAt { get; private set; }
@@ -64,20 +52,18 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// EF Core için private constructor
         /// </summary>
-        private CannonballType() { }
+        private Cannonballs()
+        {
+        }
 
         /// <summary>
         /// Yeni cannonball tipi oluşturur (Code-based)
         /// </summary>
-        public CannonballType(int code, string name, string description)
+        public Cannonballs(int code, string name, string description)
         {
             Code = code;
             Name = name;
             Description = description;
-            
-            // Code'dan otomatik prefab path'lerini generate et
-            UpdatePrefabPathsFromCode();
-            
             CreatedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
         }
@@ -87,24 +73,12 @@ namespace BarbarosKs.Domain.Entities
         #region Business Methods
 
         /// <summary>
-        /// Code'dan prefab path'lerini otomatik günceller
-        /// </summary>
-        private void UpdatePrefabPathsFromCode()
-        {
-            PrefabPath = CannonballCodes.GetPrefabPath(Code);
-            ProjectilePrefabPath = CannonballCodes.GetProjectilePrefabPath(Code);
-            IconPath = CannonballCodes.GetIconPath(Code);
-            UpdatedAt = DateTime.UtcNow;
-        }
-
-        /// <summary>
         /// Cannonball tipini günceller
         /// </summary>
         public void UpdateStats(int baseDamage, float rangeBonus, float accuracyBonus, float criticalBonus)
         {
             BaseDamage = baseDamage;
             RangeBonus = rangeBonus;
-            AccuracyBonus = accuracyBonus;
             CriticalChanceBonus = criticalBonus;
             UpdatedAt = DateTime.UtcNow;
         }
@@ -125,7 +99,6 @@ namespace BarbarosKs.Domain.Entities
         public void UpdateCode(int newCode)
         {
             Code = newCode;
-            UpdatePrefabPathsFromCode();
         }
 
         /// <summary>
@@ -173,9 +146,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Taş güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateStoneCannonball()
+        public static Cannonballs CreateStoneCannonball()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.STONE_CANNONBALL,
                 "Taş Güllesi",
                 "Temel taş güllesi, düşük hasarlı ama ucuz"
@@ -193,9 +166,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Demir gülle oluşturur
         /// </summary>
-        public static CannonballType CreateIronCannonball()
+        public static Cannonballs CreateIronCannonball()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.IRON_CANNONBALL,
                 "Demir Gülle",
                 "Standart demir gülle, orta hasarlı"
@@ -213,9 +186,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Zırh delici gülle oluşturur
         /// </summary>
-        public static CannonballType CreateArmorPiercing()
+        public static Cannonballs CreateArmorPiercing()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.ARMOR_PIERCING,
                 "Zırh Delici Gülle",
                 "Zırh delici özelliği olan gülle, yüksek hasar"
@@ -225,7 +198,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(200, 100);
             cannonball.UpdateRequirements(5, ItemRarity.Rare);
             cannonball.UpdateStacking(50, 3);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"armor_pierce_impact\", \"trailEffect\": \"piercing_trail\", \"armorPiercing\": 25}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"armor_pierce_impact\", \"trailEffect\": \"piercing_trail\", \"armorPiercing\": 25}");
 
             return cannonball;
         }
@@ -233,9 +207,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Zincir güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateChainShot()
+        public static Cannonballs CreateChainShot()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.CHAIN_SHOT,
                 "Zincir Güllesi",
                 "Yelkenlere ve tayfaya ekstra hasar veren zincir güllesi"
@@ -245,7 +219,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(250, 125);
             cannonball.UpdateRequirements(6, ItemRarity.Rare);
             cannonball.UpdateStacking(40, 4);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"chain_impact\", \"trailEffect\": \"chain_trail\", \"sailDamage\": 50, \"crewDamage\": 30}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"chain_impact\", \"trailEffect\": \"chain_trail\", \"sailDamage\": 50, \"crewDamage\": 30}");
 
             return cannonball;
         }
@@ -253,9 +228,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Alevli gülle oluşturur
         /// </summary>
-        public static CannonballType CreateFireBall()
+        public static Cannonballs CreateFireBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.FIRE_BALL,
                 "Alevli Gülle",
                 "Sürekli ateş hasarı veren alevli gülle"
@@ -265,7 +240,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(300, 150);
             cannonball.UpdateRequirements(8, ItemRarity.Rare);
             cannonball.UpdateStacking(30, 3);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"fire_explosion\", \"trailEffect\": \"fire_trail\", \"burnDamage\": 20, \"burnDuration\": 5}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"fire_explosion\", \"trailEffect\": \"fire_trail\", \"burnDamage\": 20, \"burnDuration\": 5}");
 
             return cannonball;
         }
@@ -273,9 +249,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Şok güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateShockBall()
+        public static Cannonballs CreateShockBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.SHOCK_BALL,
                 "Şok Güllesi",
                 "Elektrik hasarı veren ve zincir etkisi olan gülle"
@@ -285,7 +261,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(400, 200);
             cannonball.UpdateRequirements(10, ItemRarity.Rare);
             cannonball.UpdateStacking(25, 2);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"shock_explosion\", \"trailEffect\": \"lightning_trail\", \"chainTargets\": 3, \"chainDamage\": 30}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"shock_explosion\", \"trailEffect\": \"lightning_trail\", \"chainTargets\": 3, \"chainDamage\": 30}");
 
             return cannonball;
         }
@@ -293,9 +270,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Çivili gülle oluşturur
         /// </summary>
-        public static CannonballType CreateSpikedBall()
+        public static Cannonballs CreateSpikedBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.SPIKED_BALL,
                 "Çivili Gülle",
                 "Çivili yüzey ile kritik hasarı artıran gülle"
@@ -305,7 +282,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(600, 300);
             cannonball.UpdateRequirements(15, ItemRarity.Epic);
             cannonball.UpdateStacking(20, 4);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"spike_explosion\", \"trailEffect\": \"spike_trail\", \"bleedDamage\": 25, \"bleedDuration\": 8}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"spike_explosion\", \"trailEffect\": \"spike_trail\", \"bleedDamage\": 25, \"bleedDuration\": 8}");
 
             return cannonball;
         }
@@ -313,9 +291,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Mahvedici gülle oluşturur
         /// </summary>
-        public static CannonballType CreateDevastatingBall()
+        public static Cannonballs CreateDevastatingBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.DEVASTATING_BALL,
                 "Mahvedici Gülle",
                 "Efsanevi güç ile çok yüksek hasar veren gülle"
@@ -325,7 +303,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(800, 400);
             cannonball.UpdateRequirements(18, ItemRarity.Epic);
             cannonball.UpdateStacking(15, 5);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"devastation_explosion\", \"trailEffect\": \"devastation_trail\", \"areaDamage\": 80, \"areaRadius\": 12}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"devastation_explosion\", \"trailEffect\": \"devastation_trail\", \"areaDamage\": 80, \"areaRadius\": 12}");
 
             return cannonball;
         }
@@ -333,9 +312,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Şarapnel güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateShrapnelBall()
+        public static Cannonballs CreateShrapnelBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.SHRAPNEL_BALL,
                 "Şarapnel Güllesi",
                 "Patlama anında çok sayıda parçacığa ayrılan gülle"
@@ -345,7 +324,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(700, 350);
             cannonball.UpdateRequirements(16, ItemRarity.Epic);
             cannonball.UpdateStacking(18, 4);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"shrapnel_explosion\", \"trailEffect\": \"metal_trail\", \"fragments\": 15, \"spreadRadius\": 10}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"shrapnel_explosion\", \"trailEffect\": \"metal_trail\", \"fragments\": 15, \"spreadRadius\": 10}");
 
             return cannonball;
         }
@@ -353,9 +333,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Zehirli gülle oluşturur
         /// </summary>
-        public static CannonballType CreatePoisonBall()
+        public static Cannonballs CreatePoisonBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.POISON_BALL,
                 "Zehirli Gülle",
                 "Zehir hasarı veren gülle, sürekli hasar verir"
@@ -365,7 +345,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(280, 140);
             cannonball.UpdateRequirements(7, ItemRarity.Rare);
             cannonball.UpdateStacking(35, 3);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"poison_cloud\", \"trailEffect\": \"poison_trail\", \"poisonDamage\": 15, \"poisonDuration\": 8}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"poison_cloud\", \"trailEffect\": \"poison_trail\", \"poisonDamage\": 15, \"poisonDuration\": 8}");
 
             return cannonball;
         }
@@ -373,9 +354,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Buz güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateIceBall()
+        public static Cannonballs CreateIceBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.ICE_BALL,
                 "Buz Güllesi",
                 "Dondurucu gülle, düşmanı yavaşlatır"
@@ -385,7 +366,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(260, 130);
             cannonball.UpdateRequirements(6, ItemRarity.Rare);
             cannonball.UpdateStacking(40, 2);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"ice_explosion\", \"trailEffect\": \"ice_trail\", \"slowEffect\": 50, \"slowDuration\": 6}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"ice_explosion\", \"trailEffect\": \"ice_trail\", \"slowEffect\": 50, \"slowDuration\": 6}");
 
             return cannonball;
         }
@@ -393,9 +375,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Mistik gülle oluşturur
         /// </summary>
-        public static CannonballType CreateMysticBall()
+        public static Cannonballs CreateMysticBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.MYSTIC_BALL,
                 "Mistik Gülle",
                 "Büyülü gülle, mana hasarı verir"
@@ -405,7 +387,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(350, 175);
             cannonball.UpdateRequirements(9, ItemRarity.Rare);
             cannonball.UpdateStacking(30, 2);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"mystic_explosion\", \"trailEffect\": \"mystic_trail\", \"manaDrain\": 30, \"magicDamage\": 25}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"mystic_explosion\", \"trailEffect\": \"mystic_trail\", \"manaDrain\": 30, \"magicDamage\": 25}");
 
             return cannonball;
         }
@@ -413,9 +396,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Işık güllesi oluşturur
         /// </summary>
-        public static CannonballType CreateLightBall()
+        public static Cannonballs CreateLightBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.LIGHT_BALL,
                 "Işık Güllesi",
                 "Kutsal gülle, karanlık yaratıklara ekstra hasar"
@@ -425,7 +408,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(380, 190);
             cannonball.UpdateRequirements(11, ItemRarity.Rare);
             cannonball.UpdateStacking(25, 2);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"holy_explosion\", \"trailEffect\": \"light_trail\", \"holyDamage\": 40, \"blindEffect\": 3}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"holy_explosion\", \"trailEffect\": \"light_trail\", \"holyDamage\": 40, \"blindEffect\": 3}");
 
             return cannonball;
         }
@@ -433,9 +417,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Karanlık gülle oluşturur
         /// </summary>
-        public static CannonballType CreateDarkBall()
+        public static Cannonballs CreateDarkBall()
         {
-            var cannonball = new CannonballType(
+            var cannonball = new Cannonballs(
                 CannonballCodes.DARK_BALL,
                 "Karanlık Gülle",
                 "Kara büyü güllesi, can emerek hasarını artırır"
@@ -445,7 +429,8 @@ namespace BarbarosKs.Domain.Entities
             cannonball.UpdatePricing(420, 210);
             cannonball.UpdateRequirements(12, ItemRarity.Rare);
             cannonball.UpdateStacking(20, 3);
-            cannonball.UpdateSpecialEffects("{\"impactEffect\": \"dark_explosion\", \"trailEffect\": \"shadow_trail\", \"lifeDrain\": 20, \"curseEffect\": 5}");
+            cannonball.UpdateSpecialEffects(
+                "{\"impactEffect\": \"dark_explosion\", \"trailEffect\": \"shadow_trail\", \"lifeDrain\": 20, \"curseEffect\": 5}");
 
             return cannonball;
         }
@@ -478,14 +463,10 @@ namespace BarbarosKs.Domain.Entities
                 Name,
                 BaseDamage,
                 RangeBonus,
-                AccuracyBonus,
                 CriticalChanceBonus,
-                PrefabPath,
-                ProjectilePrefabPath,
-                IconPath
             };
         }
 
         #endregion
     }
-} 
+}

@@ -23,7 +23,7 @@ namespace BarbarosKs.Domain.Entities
             Name = name;
             Type = type;
             PlayerId = playerId;
-            AccountId =accountId;
+            AccountId = accountId;
 
             // Gemi tipine göre başlangıç statlarını ve can/vigor değerlerini ata
             InitializeStatsByType(type);
@@ -157,26 +157,26 @@ namespace BarbarosKs.Domain.Entities
         public ICollection<InventoryItem> Hold { get; private set; } = new List<InventoryItem>();
 
         // --- GÜLLE SİSTEMİ ---
-        public int? ActiveCannonballTypeId { get; private set; } // Aktif olarak seçili gülle tipi ID'si
+        public int? ActiveCannonballCode { get; private set; } // Aktif olarak seçili gülle tipi ID'si
 
         public DateTime CreatedAt { get; private set; }
         public DateTime UpdatedAt { get; private set; }
 
         // --- OYUNCU İLİŞKİSİ ---
-        
-        [Required]
-        public Guid AccountId { get; private set; }
-        
+
+        [Required] public Guid AccountId { get; private set; }
+
         [Required] public Guid PlayerId { get; private set; }
         [ForeignKey(nameof(PlayerId))] public Player? Player { get; private set; }
 
         // --- TAYFA İLİŞKİSİ ---
         public ICollection<ShipCrew> Crew { get; private set; } = new List<ShipCrew>();
         public ICollection<EquipmentSlot> Equipment { get; private set; } = new List<EquipmentSlot>();
-        
+
         // --- CANNONBALL ENVANTERİ ---
-        public ICollection<ShipCannonballInventory> CannonballInventory { get; private set; } = new List<ShipCannonballInventory>();
-        
+        public ICollection<ShipCannonballs> Cannonballs { get; private set; } =
+            new List<ShipCannonballs>();
+
         // --- CREW ENVANTERİ ---
         public ICollection<ShipCrewInventory> CrewInventory { get; private set; } = new List<ShipCrewInventory>();
 
@@ -305,14 +305,14 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Belirtilen gülle tipini aktif olarak kuşanır.
         /// </summary>
-        public void EquipCannonball(string cannonballItemType)
+        public void EquipCannonball(string cannonballCode)
         {
             // Oyuncunun ambarda bu gülle türünden olup olmadığını kontrol et
             // var cannonballInHold = Hold.FirstOrDefault(i => i.Item.Type == "Cannonball" && i.Item.Identifier == cannonballItemType);
             // if (cannonballInHold == null || cannonballInHold.Quantity <= 0)
             //     throw new InvalidOperationException("Bu gülle ambarınızda mevcut değil.");
 
-            ActiveCannonballTypeId = int.Parse(cannonballItemType);
+            ActiveCannonballCode = int.Parse(cannonballCode);
             UpdatedAt = DateTime.UtcNow;
         }
 
@@ -321,12 +321,9 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public bool TryFireCannonball()
         {
-            if (!ActiveCannonballTypeId.HasValue) return false;
-
+            return ActiveCannonballCode.HasValue;
             // İlgili gülle item'ını ambarda bul ve miktarını azalt.
             // if(TryRemoveFromHold(activeCannonballItemId, 1)) { ... }
-
-            return true;
         }
 
         #endregion
@@ -727,7 +724,8 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Base stats + bonusları = Final stats
         /// </summary>
-        private ShipStats ApplyBonusesToStats(ShipStats baseStats, AllStatBonuses bonuses, CannonballBonuses cannonballBonuses)
+        private ShipStats ApplyBonusesToStats(ShipStats baseStats, AllStatBonuses bonuses,
+            CannonballBonuses cannonballBonuses)
         {
             return new ShipStats
             {
@@ -749,19 +747,20 @@ namespace BarbarosKs.Domain.Entities
                 HealingCannonPower = bonuses.HealingCannonPower.ApplyToBase(baseStats.HealingCannonPower),
                 HealingHitRate = bonuses.HealingHitRate.ApplyToBase(baseStats.HealingHitRate),
                 HealingCriticalChance = bonuses.HealingCriticalChance.ApplyToBase(baseStats.HealingCriticalChance),
-                HealingCriticalMultiplier = bonuses.HealingCriticalMultiplier.ApplyToBase(baseStats.HealingCriticalMultiplier),
+                HealingCriticalMultiplier =
+                    bonuses.HealingCriticalMultiplier.ApplyToBase(baseStats.HealingCriticalMultiplier),
                 HealingRange = bonuses.HealingRange.ApplyToBase(baseStats.HealingRange),
                 MaxHull = (int)bonuses.MaxHull.ApplyToBase(baseStats.MaxHull),
                 MaxVigor = (int)bonuses.MaxVigor.ApplyToBase(baseStats.MaxVigor),
                 TradeCapacity = (int)bonuses.TradeCapacity.ApplyToBase(baseStats.TradeCapacity),
                 ExplorationRange = bonuses.ExplorationRange.ApplyToBase(baseStats.ExplorationRange),
-                
+
                 // Cannonball bonusları
                 CannonballDamage = cannonballBonuses.DamageBonus,
                 CannonballRangeBonus = cannonballBonuses.RangeBonus,
                 CannonballAccuracyBonus = cannonballBonuses.AccuracyBonus,
                 CannonballCriticalBonus = cannonballBonuses.CriticalChanceBonus,
-                
+
                 BaseHitChance = 80f // Default %80 hit chance
             };
         }
@@ -1143,49 +1142,45 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Geminin sahip olduğu tüm cannonball'ları getirir
         /// </summary>
-        public IEnumerable<ShipCannonballInventory> GetAvailableCannonballs()
+        public IEnumerable<ShipCannonballs> GetAvailableCannonballs()
         {
-            return CannonballInventory.Where(ci => 
-                ci.Quantity > 0 && 
-                ci.CannonballType != null && 
-                ci.CannonballType.IsActive
-            ).OrderByDescending(ci => ci.CannonballType!.BaseDamage); // Güçlü gülleler önce
+            return Cannonballs.Where(ci =>
+                ci is { Quantity: > 0, Cannonballs.IsActive: true }
+            ).OrderByDescending(ci => ci.Cannonballs!.BaseDamage); // Güçlü gülleler önce
         }
 
         /// <summary>
         /// Aktif olarak seçili cannonball'ı getirir
         /// </summary>
-        public ShipCannonballInventory? GetActiveCannonball()
+        public ShipCannonballs? GetActiveCannonball()
         {
-            if (!ActiveCannonballTypeId.HasValue)
+            if (!ActiveCannonballCode.HasValue)
             {
                 // Default olarak en güçlü gülle
                 return GetAvailableCannonballs().FirstOrDefault();
             }
 
-            return CannonballInventory.FirstOrDefault(ci => 
-                ci.CannonballTypeId == ActiveCannonballTypeId.Value && 
-                ci.Quantity > 0 && 
-                ci.CannonballType != null && 
-                ci.CannonballType.IsActive
+            return Cannonballs.FirstOrDefault(ci =>
+                ci.CannonballCode == ActiveCannonballCode.Value &&
+                ci is { Quantity: > 0, Cannonballs.IsActive: true }
             );
         }
 
         /// <summary>
         /// Cannonball tipini değiştirir
         /// </summary>
-        public void SetActiveCannonball(int cannonballTypeId)
+        public void SetActiveCannonball(int cannonballCode)
         {
-            var cannonball = CannonballInventory.FirstOrDefault(ci => 
-                ci.CannonballTypeId == cannonballTypeId && 
+            var cannonball = Cannonballs.FirstOrDefault(ci =>
+                ci.CannonballCode == cannonballCode &&
                 ci.Quantity > 0
             );
 
             if (cannonball != null)
             {
-                ActiveCannonballTypeId = cannonballTypeId;
+                ActiveCannonballCode = cannonballCode;
                 UpdatedAt = DateTime.UtcNow;
-                
+
                 // Sadece cannonball statlarını güncelle (performance optimization)
                 if (_cachedStats != null)
                 {
@@ -1204,12 +1199,12 @@ namespace BarbarosKs.Domain.Entities
                 return false;
 
             activeCannonball.ConsumeCannonballs(1);
-            
+
             // Gülle biterse başka bir gülle seç
             if (activeCannonball.Quantity <= 0)
             {
                 var nextCannonball = GetAvailableCannonballs().FirstOrDefault();
-                ActiveCannonballTypeId = nextCannonball?.CannonballTypeId;
+                ActiveCannonballCode = nextCannonball?.CannonballCode;
             }
 
             UpdatedAt = DateTime.UtcNow;
@@ -1228,10 +1223,10 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Aktif güllenin özelliklerini getirir
         /// </summary>
-        public CannonballType? GetActiveCannonballType()
+        public Cannonballs? GetActiveCannonballType()
         {
             var activeCannonball = GetActiveCannonball();
-            return activeCannonball?.CannonballType;
+            return activeCannonball?.Cannonballs;
         }
 
         /// <summary>
@@ -1258,18 +1253,17 @@ namespace BarbarosKs.Domain.Entities
         public CannonballBonuses GetCannonballBonuses()
         {
             var activeCannonball = GetActiveCannonball();
-            var activeCannonballType = activeCannonball?.CannonballType;
-            
-            if (activeCannonball == null || activeCannonballType == null)
+            var activeCannonballs = activeCannonball?.Cannonballs;
+
+            if (activeCannonball == null || activeCannonballs == null)
                 return new CannonballBonuses();
 
             return new CannonballBonuses
             {
-                DamageBonus = activeCannonballType.BaseDamage,
-                RangeBonus = activeCannonballType.RangeBonus,
-                AccuracyBonus = activeCannonballType.AccuracyBonus,
-                CriticalChanceBonus = activeCannonballType.CriticalChanceBonus,
-                CannonballType = activeCannonballType.Name,
+                DamageBonus = activeCannonballs.BaseDamage,
+                RangeBonus = activeCannonballs.RangeBonus,
+                CriticalChanceBonus = activeCannonballs.CriticalChanceBonus,
+                CannonballType = activeCannonballs.Name,
                 RemainingCount = activeCannonball.Quantity
             };
         }
@@ -1279,21 +1273,21 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public bool AddCannonballs(int cannonballTypeId, int quantity)
         {
-            var existingInventory = CannonballInventory.FirstOrDefault(ci => ci.CannonballTypeId == cannonballTypeId);
-            
+            var existingInventory = Cannonballs.FirstOrDefault(ci => ci.CannonballCode == cannonballTypeId);
+
             if (existingInventory != null)
             {
                 // Varsa mevcut stoğa ekle
-                var cannonballType = existingInventory.CannonballType;
+                var cannonballType = existingInventory.Cannonballs;
                 if (cannonballType == null) return false;
-                
+
                 return existingInventory.AddCannonballs(quantity, cannonballType.MaxStackSize);
             }
             else
             {
                 // Yoksa yeni inventory oluştur
-                var newInventory = new ShipCannonballInventory(Id, cannonballTypeId, quantity);
-                CannonballInventory.Add(newInventory);
+                var newInventory = new ShipCannonballs(Id, cannonballTypeId, quantity);
+                Cannonballs.Add(newInventory);
                 UpdatedAt = DateTime.UtcNow;
                 return true;
             }
@@ -1302,20 +1296,20 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Cannonball tipini siler (quantity = 0 yapar)
         /// </summary>
-        public void RemoveCannonballs(int cannonballTypeId)
+        public void RemoveCannonballs(int cannonballCode)
         {
-            var inventory = CannonballInventory.FirstOrDefault(ci => ci.CannonballTypeId == cannonballTypeId);
+            var inventory = Cannonballs.FirstOrDefault(ci => ci.CannonballCode == cannonballCode);
             if (inventory != null)
             {
                 inventory.SetQuantity(0, int.MaxValue);
-                
+
                 // Aktif gülle buysa başka birini seç
-                if (ActiveCannonballTypeId == cannonballTypeId)
+                if (ActiveCannonballCode == cannonballCode)
                 {
                     var nextCannonball = GetAvailableCannonballs().FirstOrDefault();
-                    ActiveCannonballTypeId = nextCannonball?.CannonballTypeId;
+                    ActiveCannonballCode = nextCannonball?.CannonballCode;
                 }
-                
+
                 UpdatedAt = DateTime.UtcNow;
             }
         }

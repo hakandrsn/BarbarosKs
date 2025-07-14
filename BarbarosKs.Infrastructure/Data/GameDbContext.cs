@@ -27,9 +27,9 @@ namespace BarbarosKs.Infrastructure.Data
         public DbSet<PlayerAchievement> PlayerAchievements { get; set; }
 
         // Cannonball System
-        public DbSet<CannonballType> CannonballTypes { get; set; }
-        public DbSet<ShipCannonballInventory> ShipCannonballInventory { get; set; }
-        
+        public DbSet<Cannonballs> CannonballTypes { get; set; }
+        public DbSet<ShipCannonballs> ShipCannonballInventory { get; set; }
+
         // Crew System
         public DbSet<CrewType> CrewTypes { get; set; }
         public DbSet<ShipCrewInventory> ShipCrewInventories { get; set; }
@@ -139,7 +139,7 @@ namespace BarbarosKs.Infrastructure.Data
             });
 
             // CannonballType configurations
-            modelBuilder.Entity<CannonballType>(entity =>
+            modelBuilder.Entity<Cannonballs>(entity =>
             {
                 entity.HasKey(ct => ct.Id);
                 entity.Property(ct => ct.Code).IsRequired();
@@ -154,24 +154,26 @@ namespace BarbarosKs.Infrastructure.Data
             });
 
             // ShipCannonballInventory configurations
-            modelBuilder.Entity<ShipCannonballInventory>(entity =>
+            modelBuilder.Entity<ShipCannonballs>(entity =>
             {
                 entity.HasKey(sci => sci.Id);
                 entity.Property(sci => sci.Quantity).IsRequired();
 
                 // Foreign key relationships
                 entity.HasOne(sci => sci.Ship)
-                    .WithMany(s => s.CannonballInventory)
+                    .WithMany(s => s.Cannonballs)
                     .HasForeignKey(sci => sci.ShipId)
                     .OnDelete(DeleteBehavior.Cascade);
 
-                entity.HasOne(sci => sci.CannonballType)
-                    .WithMany()
-                    .HasForeignKey(sci => sci.CannonballTypeId)
-                    .OnDelete(DeleteBehavior.Restrict); // Cannonball tipi silinirse inventory'de kalması için
+                entity.HasOne(sci => sci.Cannonballs) // ShipCannonballs, bir Cannonballs'a sahiptir.
+                    .WithMany() // Cannonballs'ın ters bir koleksiyonu yoktur.
+                    .HasForeignKey(sci =>
+                        sci.CannonballCode) // Yabancı anahtar olarak 'CannonballCode' kolonunu kullan.
+                    .HasPrincipalKey(c => c.Code) // Bu anahtarı, Cannonballs tablosundaki 'Code' kolonuna bağla.
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 // Composite unique index - Bir ship'te aynı cannonball tipinden sadece bir kayıt olsun
-                entity.HasIndex(sci => new { sci.ShipId, sci.CannonballTypeId }).IsUnique();
+                entity.HasIndex(sci => new { sci.ShipId, sci.CannonballCode }).IsUnique();
             });
 
             // CrewType configurations
@@ -184,13 +186,13 @@ namespace BarbarosKs.Infrastructure.Data
                 entity.Property(ct => ct.Role).IsRequired();
                 entity.Property(ct => ct.Tier).IsRequired();
                 entity.Property(ct => ct.Rarity).IsRequired();
-                
+
                 // Code field için unique index
                 entity.HasIndex(ct => ct.Code).IsUnique();
-                
+
                 // Name field için unique index (aynı isimde crew olmasın)
                 entity.HasIndex(ct => ct.Name).IsUnique();
-                
+
                 // Role ve Tier kombinasyonu için index (performance için)
                 entity.HasIndex(ct => new { ct.Role, ct.Tier });
             });

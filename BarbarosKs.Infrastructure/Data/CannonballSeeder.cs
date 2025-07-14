@@ -29,27 +29,27 @@ namespace BarbarosKs.Infrastructure.Data
                     return;
                 }
 
-                var cannonballTypes = new List<CannonballType>
+                var cannonballTypes = new List<Cannonballs>
                 {
                     // Yaygın Gülleler (Common - 120001-120099)
-                    CannonballType.CreateStoneCannonball(),
-                    CannonballType.CreateIronCannonball(),
+                    Cannonballs.CreateStoneCannonball(),
+                    Cannonballs.CreateIronCannonball(),
 
                     // Nadir Gülleler (Rare - 121001-121099)
-                    CannonballType.CreateArmorPiercing(),
-                    CannonballType.CreateChainShot(),
-                    CannonballType.CreatePoisonBall(),
-                    CannonballType.CreateFireBall(),
-                    CannonballType.CreateIceBall(),
-                    CannonballType.CreateShockBall(),
-                    CannonballType.CreateMysticBall(),
-                    CannonballType.CreateLightBall(),
-                    CannonballType.CreateDarkBall(),
+                    Cannonballs.CreateArmorPiercing(),
+                    Cannonballs.CreateChainShot(),
+                    Cannonballs.CreatePoisonBall(),
+                    Cannonballs.CreateFireBall(),
+                    Cannonballs.CreateIceBall(),
+                    Cannonballs.CreateShockBall(),
+                    Cannonballs.CreateMysticBall(),
+                    Cannonballs.CreateLightBall(),
+                    Cannonballs.CreateDarkBall(),
 
                     // Efsane Gülleler (Epic - 122001-122099)
-                    CannonballType.CreateSpikedBall(),
-                    CannonballType.CreateDevastatingBall(),
-                    CannonballType.CreateShrapnelBall()
+                    Cannonballs.CreateSpikedBall(),
+                    Cannonballs.CreateDevastatingBall(),
+                    Cannonballs.CreateShrapnelBall()
                 };
 
                 context.CannonballTypes.AddRange(cannonballTypes);
@@ -82,7 +82,7 @@ namespace BarbarosKs.Infrastructure.Data
                 logger.LogInformation("🔄 Test cannonball'ları ship'e ekleniyor: {ShipId}", shipId);
 
                 var ship = await context.Ships
-                    .Include(s => s.CannonballInventory)
+                    .Include(s => s.Cannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -119,8 +119,8 @@ namespace BarbarosKs.Infrastructure.Data
                 var firstCannonball = ship.GetAvailableCannonballs().FirstOrDefault();
                 if (firstCannonball != null)
                 {
-                    ship.SetActiveCannonball(firstCannonball.CannonballTypeId);
-                    logger.LogInformation("🎯 Aktif cannonball ayarlandı: {CannonballName}", firstCannonball.CannonballType?.Name);
+                    ship.SetActiveCannonball(firstCannonball.CannonballCode);
+                    logger.LogInformation("🎯 Aktif cannonball ayarlandı: {CannonballName}", firstCannonball.Cannonballs?.Name);
                 }
 
                 await context.SaveChangesAsync();

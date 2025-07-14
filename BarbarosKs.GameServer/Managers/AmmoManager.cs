@@ -51,14 +51,15 @@ namespace BarbarosKs.GameServer.Managers
                 
                 // Ship'in inventory'sinden gülle verilerini al
                 var cannonballInventory = await cannonballService.GetShipCannonballInventoryAsync(shipId);
-                
+
+                var shipCannonballInventoryDtos = cannonballInventory as ShipCannonballInventoryDto[] ?? cannonballInventory.ToArray();
                 var ammoState = new ShipAmmoState
                 {
                     ShipId = shipId,
-                    TotalAmmo = cannonballInventory.Sum(cb => cb.Quantity),
-                    CurrentAmmo = cannonballInventory.Sum(cb => cb.Quantity),
-                    CannonballTypes = cannonballInventory.ToDictionary(cb => cb.CannonballTypeId, cb => cb.Quantity),
-                    SelectedCannonballType = cannonballInventory.FirstOrDefault()?.CannonballTypeId ?? 0,
+                    TotalAmmo = shipCannonballInventoryDtos.Sum(cb => cb.Quantity),
+                    CurrentAmmo = shipCannonballInventoryDtos.Sum(cb => cb.Quantity),
+                    CannonballTypes = shipCannonballInventoryDtos.ToDictionary(cb => cb.CannonballCode, cb => cb.Quantity),
+                    SelectedCannonballType = shipCannonballInventoryDtos.FirstOrDefault()?.CannonballCode ?? 0,
                     LastReloadTime = DateTime.UtcNow,
                     IsReloading = false,
                     MaxCapacity = DEFAULT_AMMO_CAPACITY

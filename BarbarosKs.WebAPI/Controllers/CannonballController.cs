@@ -9,17 +9,9 @@ namespace BarbarosKs.WebAPI.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
-    public class CannonballController : ControllerBase
+    public class CannonballController(ICannonballService cannonballService, ILogger<CannonballController> logger)
+        : ControllerBase
     {
-        private readonly ICannonballService _cannonballService;
-        private readonly ILogger<CannonballController> _logger;
-
-        public CannonballController(ICannonballService cannonballService, ILogger<CannonballController> logger)
-        {
-            _cannonballService = cannonballService;
-            _logger = logger;
-        }
-
         #region CannonballType Management
 
         /// <summary>
@@ -30,12 +22,12 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var cannonballTypes = await _cannonballService.GetAllCannonballTypesAsync();
+                var cannonballTypes = await cannonballService.GetAllCannonballTypesAsync();
                 return Ok(cannonballTypes);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball tiplerini getirme hatası");
+                logger.LogError(ex, "❌ Cannonball tiplerini getirme hatası");
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -48,12 +40,12 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var cannonballTypes = await _cannonballService.GetActiveCannonballTypesAsync();
+                var cannonballTypes = await cannonballService.GetActiveCannonballTypesAsync();
                 return Ok(cannonballTypes);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Aktif cannonball tiplerini getirme hatası");
+                logger.LogError(ex, "❌ Aktif cannonball tiplerini getirme hatası");
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -66,7 +58,7 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var cannonballType = await _cannonballService.GetCannonballTypeByIdAsync(id);
+                var cannonballType = await cannonballService.GetCannonballTypeByIdAsync(id);
                 
                 if (cannonballType == null)
                 {
@@ -77,7 +69,7 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball tipi getirme hatası (ID: {Id})", id);
+                logger.LogError(ex, "❌ Cannonball tipi getirme hatası (ID: {Id})", id);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -90,24 +82,24 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var createdCannonballType = await _cannonballService.CreateCannonballTypeAsync(request);
+                var createdCannonballType = await cannonballService.CreateCannonballTypeAsync(request);
 
                 if (createdCannonballType == null)
                 {
                     return StatusCode(500, new { Message = "Cannonball tipi oluşturulamadı." });
                 }
 
-                _logger.LogInformation("✅ Yeni cannonball tipi oluşturuldu: {Name} (ID: {Id})", 
-                    createdCannonballType.Name, createdCannonballType.Id);
+                logger.LogInformation("✅ Yeni cannonball tipi oluşturuldu: {Name} (ID: {Id})", 
+                    createdCannonballType.Name, createdCannonballType.Code);
 
                 return CreatedAtAction(
                     nameof(GetCannonballTypeById), 
-                    new { id = createdCannonballType.Id }, 
+                    new { id = createdCannonballType.Code }, 
                     createdCannonballType);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball tipi oluşturma sırasında beklenmedik hata");
+                logger.LogError(ex, "❌ Cannonball tipi oluşturma sırasında beklenmedik hata");
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -120,21 +112,21 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var updatedCannonballType = await _cannonballService.UpdateCannonballTypeAsync(id, request);
+                var updatedCannonballType = await cannonballService.UpdateCannonballTypeAsync(id, request);
 
                 if (updatedCannonballType == null)
                 {
                     return NotFound(new { Message = $"ID {id} ile cannonball tipi bulunamadı." });
                 }
 
-                _logger.LogInformation("✅ Cannonball tipi güncellendi: {Name} (ID: {Id})", 
-                    updatedCannonballType.Name, updatedCannonballType.Id);
+                logger.LogInformation("✅ Cannonball tipi güncellendi: {Name} (ID: {Id})", 
+                    updatedCannonballType.Name, updatedCannonballType.Code);
 
                 return Ok(updatedCannonballType);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball tipi güncelleme hatası (ID: {Id})", id);
+                logger.LogError(ex, "❌ Cannonball tipi güncelleme hatası (ID: {Id})", id);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -147,19 +139,19 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var success = await _cannonballService.DeleteCannonballTypeAsync(id);
+                var success = await cannonballService.DeleteCannonballTypeAsync(id);
 
                 if (!success)
                 {
                     return NotFound(new { Message = $"ID {id} ile cannonball tipi bulunamadı." });
                 }
 
-                _logger.LogInformation("✅ Cannonball tipi silindi: ID {Id}", id);
+                logger.LogInformation("✅ Cannonball tipi silindi: ID {Id}", id);
                 return NoContent();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball tipi silme hatası (ID: {Id})", id);
+                logger.LogError(ex, "❌ Cannonball tipi silme hatası (ID: {Id})", id);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -176,12 +168,12 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var inventory = await _cannonballService.GetShipCannonballInventoryAsync(shipId);
+                var inventory = await cannonballService.GetShipCannonballInventoryAsync(shipId);
                 return Ok(inventory);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Ship cannonball envanteri getirme hatası: {ShipId}", shipId);
+                logger.LogError(ex, "❌ Ship cannonball envanteri getirme hatası: {ShipId}", shipId);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -199,7 +191,7 @@ namespace BarbarosKs.WebAPI.Controllers
                     return BadRequest(new { Message = "Quantity 0'dan büyük olmalıdır." });
                 }
 
-                var success = await _cannonballService.AddCannonballToShipAsync(shipId, cannonballTypeId, quantity);
+                var success = await cannonballService.AddCannonballToShipAsync(shipId, cannonballTypeId, quantity);
                 
                 if (success)
                 {
@@ -212,7 +204,7 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Ship'e cannonball ekleme hatası: {ShipId}, {CannonballTypeId}", shipId, cannonballTypeId);
+                logger.LogError(ex, "❌ Ship'e cannonball ekleme hatası: {ShipId}, {CannonballTypeId}", shipId, cannonballTypeId);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -225,7 +217,7 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var success = await _cannonballService.SetActiveCannonballAsync(shipId, request.CannonballTypeId);
+                var success = await cannonballService.SetActiveCannonballAsync(shipId, request.CannonballTypeId);
                 
                 if (success)
                 {
@@ -238,7 +230,7 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Aktif cannonball değiştirme hatası: {ShipId}", shipId);
+                logger.LogError(ex, "❌ Aktif cannonball değiştirme hatası: {ShipId}", shipId);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -251,7 +243,7 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var success = await _cannonballService.RemoveCannonballFromShipAsync(shipId, cannonballTypeId);
+                var success = await cannonballService.RemoveCannonballFromShipAsync(shipId, cannonballTypeId);
                 
                 if (success)
                 {
@@ -264,7 +256,7 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Ship'ten cannonball silme hatası: {ShipId}, {CannonballTypeId}", shipId, cannonballTypeId);
+                logger.LogError(ex, "❌ Ship'ten cannonball silme hatası: {ShipId}, {CannonballTypeId}", shipId, cannonballTypeId);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -286,8 +278,8 @@ namespace BarbarosKs.WebAPI.Controllers
                     return BadRequest(new { Message = "Quantity 0'dan büyük olmalıdır." });
                 }
 
-                var cost = await _cannonballService.CalculatePurchaseCostAsync(request.CannonballTypeId, request.Quantity);
-                var success = await _cannonballService.PurchaseCannonballAsync(shipId, request);
+                var cost = await cannonballService.CalculatePurchaseCostAsync(request.CannonballTypeId, request.Quantity);
+                var success = await cannonballService.PurchaseCannonballAsync(shipId, request);
                 
                 if (success)
                 {
@@ -304,7 +296,7 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball satın alma hatası: {ShipId}", shipId);
+                logger.LogError(ex, "❌ Cannonball satın alma hatası: {ShipId}", shipId);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -317,12 +309,12 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var cost = await _cannonballService.CalculatePurchaseCostAsync(cannonballTypeId, quantity);
+                var cost = await cannonballService.CalculatePurchaseCostAsync(cannonballTypeId, quantity);
                 return Ok(new { cannonballTypeId, quantity, cost });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball fiyat hesaplama hatası: {CannonballTypeId}", cannonballTypeId);
+                logger.LogError(ex, "❌ Cannonball fiyat hesaplama hatası: {CannonballTypeId}", cannonballTypeId);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }

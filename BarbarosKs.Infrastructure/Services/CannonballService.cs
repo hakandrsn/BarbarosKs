@@ -72,7 +72,7 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var cannonballType = new CannonballType(
+                var cannonballType = new Cannonballs(
                     request.Code,
                     request.Name,
                     request.Description
@@ -93,14 +93,15 @@ namespace BarbarosKs.Infrastructure.Services
                 _context.CannonballTypes.Add(cannonballType);
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation("✅ Cannonball tipi oluşturuldu: {Name} (ID: {Id}, Code: {Code})", 
+                _logger.LogInformation("✅ Cannonball tipi oluşturuldu: {Name} (ID: {Id}, Code: {Code})",
                     cannonballType.Name, cannonballType.Id, cannonballType.Code);
 
                 return MapToDto(cannonballType);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball tipi oluşturma hatası: {Name}, Code: {Code}", request.Name, request.Code);
+                _logger.LogError(ex, "❌ Cannonball tipi oluşturma hatası: {Name}, Code: {Code}", request.Name,
+                    request.Code);
                 return null;
             }
         }
@@ -138,7 +139,7 @@ namespace BarbarosKs.Infrastructure.Services
 
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation("✅ Cannonball tipi güncellendi: {Name} (ID: {Id}, Code: {Code})", 
+                _logger.LogInformation("✅ Cannonball tipi güncellendi: {Name} (ID: {Id}, Code: {Code})",
                     cannonballType.Name, cannonballType.Id, cannonballType.Code);
 
                 return MapToDto(cannonballType);
@@ -169,7 +170,7 @@ namespace BarbarosKs.Infrastructure.Services
                 cannonballType.SetActive(false);
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation("✅ Cannonball tipi pasifleştirildi: {Name} (ID: {Id})", 
+                _logger.LogInformation("✅ Cannonball tipi pasifleştirildi: {Name} (ID: {Id})",
                     cannonballType.Name, cannonballType.Id);
 
                 return true;
@@ -191,18 +192,13 @@ namespace BarbarosKs.Infrastructure.Services
         public async Task<IEnumerable<ShipCannonballInventoryDto>> GetShipCannonballInventoryAsync(Guid shipId)
         {
             var inventory = await _context.ShipCannonballInventory
-                .Include(sci => sci.CannonballType)
+                .Include(sci => sci.CannonballCode)
                 .Where(sci => sci.ShipId == shipId && sci.Quantity > 0)
-                .OrderByDescending(sci => sci.CannonballType!.BaseDamage)
+                .OrderByDescending(sci => sci.Cannonballs!.BaseDamage)
                 .Select(sci => new ShipCannonballInventoryDto
                 {
-                    Id = sci.Id,
-                    ShipId = sci.ShipId,
-                    CannonballTypeId = sci.CannonballTypeId,
                     Quantity = sci.Quantity,
-                    CreatedAt = sci.CreatedAt,
-                    UpdatedAt = sci.UpdatedAt,
-                    CannonballType = sci.CannonballType != null ? MapToDto(sci.CannonballType) : null
+                    CannonballCode = sci.CannonballCode,
                 })
                 .ToListAsync();
 
@@ -217,8 +213,8 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.CannonballInventory)
-                        .ThenInclude(ci => ci.CannonballType)
+                    .Include(s => s.Cannonballs)
+                    .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -240,8 +236,8 @@ namespace BarbarosKs.Infrastructure.Services
                 if (success)
                 {
                     await _context.SaveChangesAsync();
-                    
-                    _logger.LogInformation("✅ Cannonball eklendi: {CannonballName} x{Quantity} → Ship: {ShipId}", 
+
+                    _logger.LogInformation("✅ Cannonball eklendi: {CannonballName} x{Quantity} → Ship: {ShipId}",
                         cannonballType.Name, quantity, shipId);
                     return true;
                 }
@@ -253,7 +249,8 @@ namespace BarbarosKs.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball ekleme hatası: Ship={ShipId}, CannonballType={CannonballTypeId}, Quantity={Quantity}", 
+                _logger.LogError(ex,
+                    "❌ Cannonball ekleme hatası: Ship={ShipId}, CannonballType={CannonballTypeId}, Quantity={Quantity}",
                     shipId, cannonballTypeId, quantity);
                 return false;
             }
@@ -267,8 +264,8 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.CannonballInventory)
-                        .ThenInclude(ci => ci.CannonballType)
+                    .Include(s => s.Cannonballs)
+                    .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -280,13 +277,15 @@ namespace BarbarosKs.Infrastructure.Services
                 ship.SetActiveCannonball(cannonballTypeId);
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation("✅ Aktif cannonball değiştirildi: CannonballTypeId={CannonballTypeId} → Ship: {ShipId}", 
+                _logger.LogInformation(
+                    "✅ Aktif cannonball değiştirildi: CannonballTypeId={CannonballTypeId} → Ship: {ShipId}",
                     cannonballTypeId, shipId);
                 return true;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Aktif cannonball değiştirme hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}", 
+                _logger.LogError(ex,
+                    "❌ Aktif cannonball değiştirme hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}",
                     shipId, cannonballTypeId);
                 return false;
             }
@@ -300,7 +299,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.CannonballInventory)
+                    .Include(s => s.Cannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -312,13 +311,13 @@ namespace BarbarosKs.Infrastructure.Services
                 ship.RemoveCannonballs(cannonballTypeId);
                 await _context.SaveChangesAsync();
 
-                _logger.LogInformation("✅ Cannonball silindi: CannonballTypeId={CannonballTypeId} → Ship: {ShipId}", 
+                _logger.LogInformation("✅ Cannonball silindi: CannonballTypeId={CannonballTypeId} → Ship: {ShipId}",
                     cannonballTypeId, shipId);
                 return true;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball silme hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}", 
+                _logger.LogError(ex, "❌ Cannonball silme hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}",
                     shipId, cannonballTypeId);
                 return false;
             }
@@ -332,8 +331,8 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.CannonballInventory)
-                        .ThenInclude(ci => ci.CannonballType)
+                    .Include(s => s.Cannonballs)
+                    .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -374,25 +373,27 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var cost = await CalculatePurchaseCostAsync(request.CannonballTypeId, request.Quantity);
-                
+
                 // TODO: Para kontrolü ve kesintisi burada yapılacak
                 // var ship = await _context.Ships.FirstOrDefaultAsync(s => s.Id == shipId);
                 // if (ship.Silver < cost) return false;
                 // ship.SpendSilver(cost);
-                
+
                 var success = await AddCannonballToShipAsync(shipId, request.CannonballTypeId, request.Quantity);
-                
+
                 if (success)
                 {
-                    _logger.LogInformation("✅ Cannonball satın alındı: CannonballTypeId={CannonballTypeId} x{Quantity}, Cost={Cost} → Ship: {ShipId}", 
+                    _logger.LogInformation(
+                        "✅ Cannonball satın alındı: CannonballTypeId={CannonballTypeId} x{Quantity}, Cost={Cost} → Ship: {ShipId}",
                         request.CannonballTypeId, request.Quantity, cost, shipId);
                 }
-                
+
                 return success;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Cannonball satın alma hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}", 
+                _logger.LogError(ex,
+                    "❌ Cannonball satın alma hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}",
                     shipId, request.CannonballTypeId);
                 return false;
             }
@@ -414,30 +415,33 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Ship'in cannonball miktarını günceller
         /// </summary>
-        public async Task<bool> UpdateShipCannonballQuantityAsync(Guid shipId, int cannonballTypeId, int quantity)
+        public async Task<bool> UpdateShipCannonballQuantityAsync(Guid shipId, int cannonballCode, int quantity)
         {
             try
             {
                 var inventory = await _context.ShipCannonballInventory
-                    .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CannonballTypeId == cannonballTypeId);
+                    .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CannonballCode == cannonballCode);
 
                 if (inventory == null)
                 {
-                    _logger.LogWarning("❌ Ship cannonball inventory bulunamadı: ShipId={ShipId}, TypeId={TypeId}", shipId, cannonballTypeId);
+                    _logger.LogWarning("❌ Ship cannonball inventory bulunamadı: ShipId={ShipId}, TypeId={TypeId}",
+                        shipId, cannonballCode);
                     return false;
                 }
 
                 inventory.UpdateQuantity(quantity);
                 await _context.SaveChangesAsync();
 
-                _logger.LogDebug("✅ Ship cannonball quantity güncellendi: ShipId={ShipId}, TypeId={TypeId}, Quantity={Quantity}", 
-                    shipId, cannonballTypeId, quantity);
+                _logger.LogDebug(
+                    "✅ Ship cannonball quantity güncellendi: ShipId={ShipId}, TypeId={TypeId}, Quantity={Quantity}",
+                    shipId, cannonballCode, quantity);
 
                 return true;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Ship cannonball quantity güncelleme hatası: ShipId={ShipId}, TypeId={TypeId}", shipId, cannonballTypeId);
+                _logger.LogError(ex, "❌ Ship cannonball quantity güncelleme hatası: ShipId={ShipId}, TypeId={TypeId}",
+                    shipId, cannonballCode);
                 return false;
             }
         }
@@ -522,35 +526,29 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// CannonballType entity'sini DTO'ya çevirir
         /// </summary>
-        private static CannonballTypeDto MapToDto(CannonballType entity)
+        private static CannonballTypeDto MapToDto(Cannonballs entity)
         {
             return new CannonballTypeDto
             {
-                Id = entity.Id,
                 Code = entity.Code,
                 Name = entity.Name,
                 Description = entity.Description,
-                PrefabPath = entity.PrefabPath,
-                ProjectilePrefabPath = entity.ProjectilePrefabPath,
-                IconPath = entity.IconPath,
+                // IconPath = entity.IconPath,
                 BaseDamage = entity.BaseDamage,
                 RangeBonus = entity.RangeBonus,
-                AccuracyBonus = entity.AccuracyBonus,
                 CriticalChanceBonus = entity.CriticalChanceBonus,
                 SpeedMultiplier = entity.SpeedMultiplier,
                 PurchasePrice = entity.PurchasePrice,
                 SellPrice = entity.SellPrice,
                 RequiredLevel = entity.RequiredLevel,
-                Rarity = entity.Rarity,
+                Rarity = entity.Rarity.ToString(),
                 MaxStackSize = entity.MaxStackSize,
                 Weight = entity.Weight,
                 SpecialEffectsJson = entity.SpecialEffectsJson,
-                IsActive = entity.IsActive,
-                CreatedAt = entity.CreatedAt,
-                UpdatedAt = entity.UpdatedAt
+                IconName = entity.IconName
             };
         }
 
         #endregion
     }
-} 
+}

@@ -7,7 +7,7 @@ namespace BarbarosKs.Domain.Entities
     /// Ship'in sahip olduğu cannonball miktarlarını yöneten entity
     /// Her ship için her cannonball tipinin kaç tane olduğunu tutar
     /// </summary>
-    public class ShipCannonballInventory
+    public class ShipCannonballs
     {
         public Guid Id { get; private set; }
         
@@ -15,9 +15,9 @@ namespace BarbarosKs.Domain.Entities
         public Guid ShipId { get; private set; }
         
         [Required]
-        public int CannonballTypeId { get; private set; }
+        public int CannonballCode { get; private set; }
         
-        [Required, Range(0, int.MaxValue)]
+        [Required, Range(0, 1000000)]
         public int Quantity { get; private set; } = 0;
         
         public DateTime CreatedAt { get; private set; }
@@ -27,25 +27,25 @@ namespace BarbarosKs.Domain.Entities
         [ForeignKey(nameof(ShipId))]
         public Ship? Ship { get; private set; }
         
-        [ForeignKey(nameof(CannonballTypeId))]
-        public CannonballType? CannonballType { get; private set; }
+        [ForeignKey(nameof(CannonballCode))]
+        public Cannonballs? Cannonballs { get; private set; }
 
         #region Constructors
 
         /// <summary>
         /// EF Core için private constructor
         /// </summary>
-        private ShipCannonballInventory() { }
+        private ShipCannonballs() { }
 
         /// <summary>
         /// Yeni cannonball inventory oluşturur
         /// </summary>
-        public ShipCannonballInventory(Guid shipId, int cannonballTypeId, int quantity = 0)
+        public ShipCannonballs(Guid shipId, int code, int quantity = 0)
         {
             Id = Guid.NewGuid();
             ShipId = shipId;
-            CannonballTypeId = cannonballTypeId;
-            Quantity = Math.Max(0, quantity);
+            CannonballCode = code;
+            Quantity = quantity;
             CreatedAt = DateTime.UtcNow;
             UpdatedAt = DateTime.UtcNow;
         }

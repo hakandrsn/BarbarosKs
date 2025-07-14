@@ -47,6 +47,7 @@ namespace BarbarosKs.Shared.DTOs
         // --- SAVAŞ STATLARı ---
         public float AttackPower { get; set; } // Normal saldırı gücü
         public float AttackRate { get; set; }
+        public float Range { get; set; }
         public float Armor { get; set; } // Zırh (gelen hasarı azaltma oranı %)
         public float Speed { get; set; } // Hız
         public float Maneuverability { get; set; } // Manevra Kabiliyeti
@@ -86,12 +87,11 @@ namespace BarbarosKs.Shared.DTOs
         // --- AMBAR (HOLD) SİSTEMİ ---
         public int MaxHoldWeight { get; set; } = 100; // Kg
         public List<InventoryItemDto> Hold { get; set; } = new List<InventoryItemDto>();
-
+        public List<ShipCannonballInventoryDto> CannonballInventory { get; set; } = new List<ShipCannonballInventoryDto>();
         public Guid PlayerId { get; private set; }
 
         // --- GÜLLE SİSTEMİ ---
-        public string? ActiveCannonballType { get; set; } // Aktif olarak seçili gülle tipi (ItemId gibi)
-
+        public int? ActiveCannonballCode { get; set; }
         public DateTime CreatedAt { get; set; }
 
         // Savaş İstatistikleri

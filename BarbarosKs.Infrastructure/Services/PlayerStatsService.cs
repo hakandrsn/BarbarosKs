@@ -41,8 +41,8 @@ namespace BarbarosKs.Infrastructure.Services
                     .Include(s => s.Equipment)
                         .ThenInclude(e => e.Item)
                     .Include(s => s.Crew)
-                    .Include(s => s.CannonballInventory) // Yeni cannonball sistemi
-                        .ThenInclude(ci => ci.CannonballType)
+                    .Include(s => s.Cannonballs) // Yeni cannonball sistemi
+                        .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId && s.PlayerId == playerId);
 
                 if (ship == null)
@@ -53,7 +53,7 @@ namespace BarbarosKs.Infrastructure.Services
                 // Cannonball bonusları hesapla
                 var cannonballBonuses = ship.GetCannonballBonuses();
                 var activeCannonball = ship.GetActiveCannonball();
-                var activeCannonballType = activeCannonball?.CannonballType;
+                var activeCannonballType = activeCannonball?.Cannonballs;
 
                 // Tüm stat'ları hesapla
                 var calculatedStats = new PlayerCalculatedStatsDto
@@ -81,7 +81,7 @@ namespace BarbarosKs.Infrastructure.Services
                     Range = ship.GetTotalRange(), // Gülle bonusları dahil
 
                     // Cannonball Stats (YENİ SİSTEM - CODE BASED)
-                    ActiveCannonballTypeId = ship.ActiveCannonballTypeId,
+                    ActiveCannonballTypeId = ship.ActiveCannonballCode,
                     ActiveCannonballCode = activeCannonballType?.Code ?? 0, // Unity için code
                     ActiveCannonballTypeName = activeCannonballType?.Name ?? "None",
                     CannonballDamageBonus = cannonballBonuses.DamageBonus,
@@ -93,9 +93,7 @@ namespace BarbarosKs.Infrastructure.Services
                     TotalDamageWithCannonball = ship.GetTotalAttackPower() + cannonballBonuses.DamageBonus,
 
                     // Unity Prefab Paths (client için) - Code'dan generate edilir
-                    CannonballPrefabPath = activeCannonballType?.PrefabPath ?? string.Empty,
-                    ProjectilePrefabPath = activeCannonballType?.ProjectilePrefabPath ?? string.Empty,
-                    CannonballIconPath = activeCannonballType?.IconPath ?? string.Empty
+                    // CannonballIconPath = activeCannonballType?.IconPath ?? string.Empty
                 };
 
                 // Redis'e kaydet
