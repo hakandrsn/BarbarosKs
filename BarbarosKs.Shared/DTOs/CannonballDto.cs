@@ -45,7 +45,7 @@ namespace BarbarosKs.Shared.DTOs
     /// </summary>
     public class SetActiveCannonballRequestDto
     {
-        public int CannonballTypeId { get; set; }
+        public int CannonballCode { get; set; }
     }
 
     /// <summary>

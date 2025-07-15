@@ -8,7 +8,7 @@ namespace BarbarosKs.WebAPI.Controllers
     /// Cannonball sistemi yönetimi için API controller'ı
     /// </summary>
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/cannonballs")]
     public class CannonballController(ICannonballService cannonballService, ILogger<CannonballController> logger)
         : ControllerBase
     {
@@ -17,7 +17,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// <summary>
         /// Tüm cannonball tiplerini getirir
         /// </summary>
-        [HttpGet("types")]
+        [HttpGet("all")]
         public async Task<ActionResult<IEnumerable<CannonballTypeDto>>> GetAllCannonballTypes()
         {
             try
@@ -181,8 +181,8 @@ namespace BarbarosKs.WebAPI.Controllers
         /// <summary>
         /// Ship'e cannonball ekler
         /// </summary>
-        [HttpPost("ship/{shipId}/add/{cannonballTypeId:int}")]
-        public async Task<ActionResult> AddCannonballToShip(Guid shipId, int cannonballTypeId, [FromQuery] int quantity = 1)
+        [HttpPost("ship/{shipId}/add/{cannonballCode:int}")]
+        public async Task<ActionResult> AddCannonballToShip(Guid shipId, int cannonballCode, [FromQuery] int quantity = 1)
         {
             try
             {
@@ -191,7 +191,7 @@ namespace BarbarosKs.WebAPI.Controllers
                     return BadRequest(new { Message = "Quantity 0'dan büyük olmalıdır." });
                 }
 
-                var success = await cannonballService.AddCannonballToShipAsync(shipId, cannonballTypeId, quantity);
+                var success = await cannonballService.AddCannonballToShipAsync(shipId, cannonballCode, quantity);
                 
                 if (success)
                 {
@@ -204,7 +204,7 @@ namespace BarbarosKs.WebAPI.Controllers
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "❌ Ship'e cannonball ekleme hatası: {ShipId}, {CannonballTypeId}", shipId, cannonballTypeId);
+                logger.LogError(ex, "❌ Ship'e cannonball ekleme hatası: {ShipId}, {CannonballTypeId}", shipId, cannonballCode);
                 return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
             }
         }
@@ -217,7 +217,7 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var success = await cannonballService.SetActiveCannonballAsync(shipId, request.CannonballTypeId);
+                var success = await cannonballService.SetActiveCannonballAsync(shipId, request.CannonballCode);
                 
                 if (success)
                 {

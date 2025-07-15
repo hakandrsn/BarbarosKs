@@ -9,40 +9,35 @@ namespace BarbarosKs.Domain.Entities
     /// </summary>
     public class ShipCannonballs
     {
-        public Guid Id { get; private set; }
-        
-        [Required]
-        public Guid ShipId { get; private set; }
-        
-        [Required]
-        public int CannonballCode { get; private set; }
-        
-        [Required, Range(0, 1000000)]
-        public int Quantity { get; private set; } = 0;
-        
+        [Required] public Guid ShipId { get; private set; }
+
+        [Required] public int CannonballCode { get; private set; }
+
+        [Required, Range(0, 1000000)] public int Quantity { get; private set; } = 0;
+
         public DateTime CreatedAt { get; private set; }
         public DateTime UpdatedAt { get; private set; }
 
         // Navigation Properties
-        [ForeignKey(nameof(ShipId))]
-        public Ship? Ship { get; private set; }
-        
-        [ForeignKey(nameof(CannonballCode))]
-        public Cannonballs? Cannonballs { get; private set; }
+        [ForeignKey(nameof(ShipId))] public Ship? Ship { get; private set; }
+
+        [ForeignKey(nameof(CannonballCode))] public Cannonballs? Cannonballs { get; private set; }
+
 
         #region Constructors
 
         /// <summary>
         /// EF Core için private constructor
         /// </summary>
-        private ShipCannonballs() { }
+        private ShipCannonballs()
+        {
+        }
 
         /// <summary>
         /// Yeni cannonball inventory oluşturur
         /// </summary>
         public ShipCannonballs(Guid shipId, int code, int quantity = 0)
         {
-            Id = Guid.NewGuid();
             ShipId = shipId;
             CannonballCode = code;
             Quantity = quantity;
@@ -60,10 +55,10 @@ namespace BarbarosKs.Domain.Entities
         public bool AddCannonballs(int amount, int maxStackSize)
         {
             if (amount <= 0) return false;
-            
+
             var newQuantity = Quantity + amount;
             if (newQuantity > maxStackSize) return false;
-            
+
             Quantity = newQuantity;
             UpdatedAt = DateTime.UtcNow;
             return true;
@@ -75,7 +70,7 @@ namespace BarbarosKs.Domain.Entities
         public bool ConsumeCannonballs(int amount = 1)
         {
             if (amount <= 0 || Quantity < amount) return false;
-            
+
             Quantity -= amount;
             UpdatedAt = DateTime.UtcNow;
             return true;
@@ -93,7 +88,7 @@ namespace BarbarosKs.Domain.Entities
         public void UpdateQuantity(int quantity)
         {
             Quantity += quantity;
-            UpdatedAt = DateTime.UtcNow;       
+            UpdatedAt = DateTime.UtcNow;
         }
 
         /// <summary>
@@ -122,4 +117,4 @@ namespace BarbarosKs.Domain.Entities
 
         #endregion
     }
-} 
+}

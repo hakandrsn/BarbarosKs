@@ -93,7 +93,6 @@ namespace BarbarosKs.Infrastructure.Services
                 Message = "Giriş başarılı.",
                 Token = token,
                 RefreshToken = refreshToken,
-                CharacterData = characterData
             };
         }
 

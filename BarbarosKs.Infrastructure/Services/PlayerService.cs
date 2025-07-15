@@ -68,6 +68,7 @@ namespace BarbarosKs.Infrastructure.Services
             var ship = await context.Ships
                 .AsNoTracking()
                 .Include(s => s.Crew)
+                .Include(s => s.ShipCannonballs)
                 .Include(s => s.Equipment)
                 .ThenInclude(e => e.Item)
                 .Include(s => s.Hold)
@@ -309,19 +310,116 @@ namespace BarbarosKs.Infrastructure.Services
             return true;
         }
 
-        public async Task<Ship?> GetShipDetailsByIdAsync(Guid shipId)
+        public async Task<ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId)
         {
-            // Tüm ilişkili verileri de çekiyoruz (Crew, Equipment, Hold)
-            var ship = await context.Ships
-                .AsNoTracking()
+            // 1. Veritabanından, tüm ilişkileriyle birlikte tam Ship entity'sini çek.
+            // DTO'da ihtiyaç duyacağımız tüm ilişkili tabloları .Include() ile çağırdığımızdan emin olmalıyız.
+            var shipEntity = await context.Ships
+                .AsNoTracking() // Sadece okuma yapacağımız için performansı artırır.
                 .Include(s => s.Crew)
                 .Include(s => s.Equipment)
-                .ThenInclude(e => e.Item)
+                .ThenInclude(e => e.Item) // Ekipmanın kendi Item detaylarını da al.
                 .Include(s => s.Hold)
-                .ThenInclude(h => h.Item)
+                .ThenInclude(h => h.Item) // Ambardaki eşyaların Item detaylarını da al.
+                .Include(s => s.ShipCannonballs)
                 .FirstOrDefaultAsync(s => s.Id == shipId);
 
-            return ship;
+            if (shipEntity == null)
+            {
+                return null; // Gemi bulunamadı.
+            }
+
+            // 2. Entity'yi DTO'ya dönüştür (Mapping).
+            var shipDetailDto = new ShipDetailDto
+            {
+                // Temel Gemi Bilgileri
+                Id = shipEntity.Id,
+                Name = shipEntity.Name,
+                Level = shipEntity.Level,
+                Experience = shipEntity.Experience,
+                RequiredExperienceForNextLevel = shipEntity.RequiredExperienceForNextLevel,
+
+                // Pozisyon ve Rotasyon
+                PositionX = shipEntity.PositionX,
+                PositionY = shipEntity.PositionY,
+                PositionZ = shipEntity.PositionZ,
+                RotationX = shipEntity.RotationX,
+                RotationY = shipEntity.RotationY,
+                RotationZ = shipEntity.RotationZ,
+                RotationW = shipEntity.RotationW,
+
+                // Can ve Vigor
+                CurrentHull = shipEntity.CurrentHull,
+                MaxHull = shipEntity.MaxHull,
+                CurrentVigor = shipEntity.CurrentVigor,
+                MaxVigor = shipEntity.MaxVigor,
+
+                // Temel Savaş Statları
+                AttackPower = shipEntity.AttackPower,
+                Armor = shipEntity.Armor,
+                Speed = shipEntity.Speed,
+                Maneuverability = shipEntity.Maneuverability,
+                Range = shipEntity.Range,
+                AttackRate = shipEntity.AttackRate,
+                CriticalHitChance = shipEntity.CriticalHitChance,
+                CriticalHitDamage = shipEntity.CriticalHitDamage,
+
+                // Gülle Envanteri
+                ActiveCannonballCode = shipEntity.ActiveCannonballCode,
+                CannonballInventory = shipEntity.ShipCannonballs.Select(inventory => new ShipCannonballInventoryDto
+                {
+                    CannonballCode = inventory.CannonballCode,
+                    Quantity = inventory.Quantity
+                }).ToList(),
+
+                // Ambar (Hold) İçeriği
+                Hold = shipEntity.Hold.Select(inventoryItem => new InventoryItemDto
+                {
+                    Id = inventoryItem.Id,
+                    ShipId = inventoryItem.ShipId,
+                    ItemId = inventoryItem.ItemId,
+                    Quantity = inventoryItem.Quantity,
+                    Item = new ItemDto // İç içe mapping
+                    {
+                        Id = inventoryItem.Item.Id,
+                        Name = inventoryItem.Item.Name,
+                        Description = inventoryItem.Item.Description,
+                        Icon = inventoryItem.Item.Icon,
+                        Weight = inventoryItem.Item.Weight,
+                        MaxStackSize = inventoryItem.Item.MaxStackSize,
+                        Rarity = inventoryItem.Item.Rarity,
+                        Type = inventoryItem.Item.Type
+                        // DTO için gerekli diğer Item özelliklerini de buraya ekleyin...
+                    }
+                }).ToList(),
+
+                // Ekipman (Equipment) Slotları
+                Equipment = shipEntity.Equipment.Select(slot => new EquipmentSlotDto
+                {
+                    Id = slot.Id,
+                    SlotType = slot.SlotType,
+                    Item = new ItemDto
+                    {
+                        Id = slot.Item.Id,
+                        Name = slot.Item.Name,
+                        Icon = slot.Item.Icon,
+                        Rarity = slot.Item.Rarity
+                        // DTO için gerekli diğer Item özelliklerini de buraya ekleyin...
+                    }
+                }).ToList(),
+
+                // Tayfa (Crew) Listesi
+                Crew = shipEntity.Crew.Select(crewMember => new ShipCrewDto
+                {
+                    Id = crewMember.Id,
+                    Name = crewMember.Name,
+                    Role = crewMember.Role,
+                    Level = crewMember.Level
+                    // DTO için gerekli diğer Crew özelliklerini de buraya ekleyin...
+                }).ToList()
+            };
+
+            return shipDetailDto;
         }
     }
 }

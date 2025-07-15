@@ -242,7 +242,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("CannonballTypes");
+                    b.ToTable("Cannonballs");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.CrewType", b =>
@@ -873,8 +873,7 @@ namespace BarbarosKs.Infrastructure.Migrations
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballs", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("ShipId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("CannonballCode")
@@ -886,13 +885,10 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("ShipId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                    b.HasKey("ShipId", "CannonballCode");
 
                     b.HasIndex("CannonballCode");
 
@@ -1214,7 +1210,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("Cannonballs")
+                        .WithMany("ShipCannonballs")
                         .HasForeignKey("ShipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1295,8 +1291,6 @@ namespace BarbarosKs.Infrastructure.Migrations
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Ship", b =>
                 {
-                    b.Navigation("Cannonballs");
-
                     b.Navigation("Crew");
 
                     b.Navigation("CrewInventory");
@@ -1304,6 +1298,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Equipment");
 
                     b.Navigation("Hold");
+
+                    b.Navigation("ShipCannonballs");
                 });
 #pragma warning restore 612, 618
         }

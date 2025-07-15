@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+
 namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
@@ -45,7 +46,6 @@ namespace BarbarosKs.Shared.DTOs
         public string Message { get; set; } = string.Empty;
         public string? Token { get; set; }
         public string? RefreshToken { get; set; }
-        public CharacterSelectionDto? CharacterData { get; set; }
     }
 
     /// <summary>
@@ -53,9 +53,8 @@ namespace BarbarosKs.Shared.DTOs
     /// </summary>
     public class RefreshTokenRequestDto
     {
-        [Required]
-        public string Token { get; set; } = string.Empty;
-        [Required]
-        public string RefreshToken { get; set; } = string.Empty;
+        [Required] public string Token { get; set; } = string.Empty;
+        [Required] public string RefreshToken { get; set; } = string.Empty;
     }
+
 }

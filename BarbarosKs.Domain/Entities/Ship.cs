@@ -174,7 +174,7 @@ namespace BarbarosKs.Domain.Entities
         public ICollection<EquipmentSlot> Equipment { get; private set; } = new List<EquipmentSlot>();
 
         // --- CANNONBALL ENVANTERİ ---
-        public ICollection<ShipCannonballs> Cannonballs { get; private set; } =
+        public ICollection<ShipCannonballs> ShipCannonballs { get; private set; } =
             new List<ShipCannonballs>();
 
         // --- CREW ENVANTERİ ---
@@ -1144,7 +1144,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public IEnumerable<ShipCannonballs> GetAvailableCannonballs()
         {
-            return Cannonballs.Where(ci =>
+            return ShipCannonballs.Where(ci =>
                 ci is { Quantity: > 0, Cannonballs.IsActive: true }
             ).OrderByDescending(ci => ci.Cannonballs!.BaseDamage); // Güçlü gülleler önce
         }
@@ -1160,7 +1160,7 @@ namespace BarbarosKs.Domain.Entities
                 return GetAvailableCannonballs().FirstOrDefault();
             }
 
-            return Cannonballs.FirstOrDefault(ci =>
+            return ShipCannonballs.FirstOrDefault(ci =>
                 ci.CannonballCode == ActiveCannonballCode.Value &&
                 ci is { Quantity: > 0, Cannonballs.IsActive: true }
             );
@@ -1171,7 +1171,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public void SetActiveCannonball(int cannonballCode)
         {
-            var cannonball = Cannonballs.FirstOrDefault(ci =>
+            var cannonball = ShipCannonballs.FirstOrDefault(ci =>
                 ci.CannonballCode == cannonballCode &&
                 ci.Quantity > 0
             );
@@ -1271,9 +1271,9 @@ namespace BarbarosKs.Domain.Entities
         /// <summary>
         /// Ship'e cannonball ekler
         /// </summary>
-        public bool AddCannonballs(int cannonballTypeId, int quantity)
+        public bool AddCannonballs(int cannonballCode, int quantity)
         {
-            var existingInventory = Cannonballs.FirstOrDefault(ci => ci.CannonballCode == cannonballTypeId);
+            var existingInventory = ShipCannonballs.FirstOrDefault(ci => ci.CannonballCode == cannonballCode);
 
             if (existingInventory != null)
             {
@@ -1286,8 +1286,8 @@ namespace BarbarosKs.Domain.Entities
             else
             {
                 // Yoksa yeni inventory oluştur
-                var newInventory = new ShipCannonballs(Id, cannonballTypeId, quantity);
-                Cannonballs.Add(newInventory);
+                var newInventory = new ShipCannonballs(Id, cannonballCode, quantity);
+                ShipCannonballs.Add(newInventory);
                 UpdatedAt = DateTime.UtcNow;
                 return true;
             }
@@ -1298,7 +1298,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public void RemoveCannonballs(int cannonballCode)
         {
-            var inventory = Cannonballs.FirstOrDefault(ci => ci.CannonballCode == cannonballCode);
+            var inventory = ShipCannonballs.FirstOrDefault(ci => ci.CannonballCode == cannonballCode);
             if (inventory != null)
             {
                 inventory.SetQuantity(0, int.MaxValue);

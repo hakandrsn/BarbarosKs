@@ -30,7 +30,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// </summary>
         public async Task<IEnumerable<CannonballTypeDto>> GetAllCannonballTypesAsync()
         {
-            var cannonballTypes = await _context.CannonballTypes
+            var cannonballTypes = await _context.Cannonballs
                 .OrderBy(ct => ct.RequiredLevel)
                 .ThenBy(ct => ct.BaseDamage)
                 .Select(ct => MapToDto(ct))
@@ -44,7 +44,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// </summary>
         public async Task<IEnumerable<CannonballTypeDto>> GetActiveCannonballTypesAsync()
         {
-            var cannonballTypes = await _context.CannonballTypes
+            var cannonballTypes = await _context.Cannonballs
                 .Where(ct => ct.IsActive)
                 .OrderBy(ct => ct.RequiredLevel)
                 .ThenBy(ct => ct.BaseDamage)
@@ -59,7 +59,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// </summary>
         public async Task<CannonballTypeDto?> GetCannonballTypeByIdAsync(int id)
         {
-            var cannonballType = await _context.CannonballTypes
+            var cannonballType = await _context.Cannonballs
                 .FirstOrDefaultAsync(ct => ct.Id == id);
 
             return cannonballType != null ? MapToDto(cannonballType) : null;
@@ -90,7 +90,7 @@ namespace BarbarosKs.Infrastructure.Services
                 cannonballType.UpdateStacking(request.MaxStackSize, request.Weight);
                 cannonballType.UpdateSpecialEffects(request.SpecialEffectsJson);
 
-                _context.CannonballTypes.Add(cannonballType);
+                _context.Cannonballs.Add(cannonballType);
                 await _context.SaveChangesAsync();
 
                 _logger.LogInformation("✅ Cannonball tipi oluşturuldu: {Name} (ID: {Id}, Code: {Code})",
@@ -113,7 +113,7 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var cannonballType = await _context.CannonballTypes
+                var cannonballType = await _context.Cannonballs
                     .FirstOrDefaultAsync(ct => ct.Id == id);
 
                 if (cannonballType == null)
@@ -158,7 +158,7 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var cannonballType = await _context.CannonballTypes
+                var cannonballType = await _context.Cannonballs
                     .FirstOrDefaultAsync(ct => ct.Id == id);
 
                 if (cannonballType == null)
@@ -208,13 +208,13 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Ship'e cannonball ekler (satın alma)
         /// </summary>
-        public async Task<bool> AddCannonballToShipAsync(Guid shipId, int cannonballTypeId, int quantity)
+        public async Task<bool> AddCannonballToShipAsync(Guid shipId, int cannonballCode, int quantity)
         {
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.Cannonballs)
-                    .ThenInclude(ci => ci.CannonballCode)
+                    .Include(s => s.ShipCannonballs)
+                    .ThenInclude(ci => ci.Cannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -223,16 +223,16 @@ namespace BarbarosKs.Infrastructure.Services
                     return false;
                 }
 
-                var cannonballType = await _context.CannonballTypes
-                    .FirstOrDefaultAsync(ct => ct.Id == cannonballTypeId && ct.IsActive);
+                var cannonballType = await _context.Cannonballs
+                    .FirstOrDefaultAsync(ct => ct.Code == cannonballCode && ct.IsActive);
 
                 if (cannonballType == null)
                 {
-                    _logger.LogWarning("❌ Cannonball tipi bulunamadı: {CannonballTypeId}", cannonballTypeId);
+                    _logger.LogWarning("❌ Cannonball tipi bulunamadı: {cannonballCode}", cannonballCode);
                     return false;
                 }
 
-                var success = ship.AddCannonballs(cannonballTypeId, quantity);
+                var success = ship.AddCannonballs(cannonballCode, quantity);
                 if (success)
                 {
                     await _context.SaveChangesAsync();
@@ -251,7 +251,7 @@ namespace BarbarosKs.Infrastructure.Services
             {
                 _logger.LogError(ex,
                     "❌ Cannonball ekleme hatası: Ship={ShipId}, CannonballType={CannonballTypeId}, Quantity={Quantity}",
-                    shipId, cannonballTypeId, quantity);
+                    shipId, cannonballCode, quantity);
                 return false;
             }
         }
@@ -264,7 +264,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.Cannonballs)
+                    .Include(s => s.ShipCannonballs)
                     .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
@@ -299,7 +299,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.Cannonballs)
+                    .Include(s => s.ShipCannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -331,7 +331,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await _context.Ships
-                    .Include(s => s.Cannonballs)
+                    .Include(s => s.ShipCannonballs)
                     .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
@@ -404,7 +404,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// </summary>
         public async Task<int> CalculatePurchaseCostAsync(int cannonballTypeId, int quantity)
         {
-            var cannonballType = await _context.CannonballTypes
+            var cannonballType = await _context.Cannonballs
                 .FirstOrDefaultAsync(ct => ct.Id == cannonballTypeId);
 
             if (cannonballType == null) return 0;
@@ -453,7 +453,7 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var cannonballType = await _context.CannonballTypes
+                var cannonballType = await _context.Cannonballs
                     .FirstOrDefaultAsync(ct => ct.Id == cannonballTypeId);
 
                 if (cannonballType == null)
@@ -507,7 +507,7 @@ namespace BarbarosKs.Infrastructure.Services
                 }
 
                 // Cannonball type'ını bul ve bonusları getir
-                var cannonballType = await _context.CannonballTypes
+                var cannonballType = await _context.Cannonballs
                     .FirstOrDefaultAsync(ct => ct.Code == item.Code);
 
                 return cannonballType?.GetBonuses() ?? new CannonballBonuses();

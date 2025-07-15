@@ -41,7 +41,7 @@ namespace BarbarosKs.Infrastructure.Services
                     .Include(s => s.Equipment)
                         .ThenInclude(e => e.Item)
                     .Include(s => s.Crew)
-                    .Include(s => s.Cannonballs) // Yeni cannonball sistemi
+                    .Include(s => s.ShipCannonballs) // Yeni cannonball sistemi
                         .ThenInclude(ci => ci.CannonballCode)
                     .FirstOrDefaultAsync(s => s.Id == shipId && s.PlayerId == playerId);
 

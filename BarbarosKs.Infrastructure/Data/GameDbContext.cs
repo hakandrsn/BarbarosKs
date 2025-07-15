@@ -27,7 +27,7 @@ namespace BarbarosKs.Infrastructure.Data
         public DbSet<PlayerAchievement> PlayerAchievements { get; set; }
 
         // Cannonball System
-        public DbSet<Cannonballs> CannonballTypes { get; set; }
+        public DbSet<Cannonballs> Cannonballs { get; set; }
         public DbSet<ShipCannonballs> ShipCannonballInventory { get; set; }
 
         // Crew System
@@ -156,12 +156,12 @@ namespace BarbarosKs.Infrastructure.Data
             // ShipCannonballInventory configurations
             modelBuilder.Entity<ShipCannonballs>(entity =>
             {
-                entity.HasKey(sci => sci.Id);
+                entity.HasKey(sc => new { sc.ShipId, sc.CannonballCode }); // Composite Key
                 entity.Property(sci => sci.Quantity).IsRequired();
 
                 // Foreign key relationships
                 entity.HasOne(sci => sci.Ship)
-                    .WithMany(s => s.Cannonballs)
+                    .WithMany(s => s.ShipCannonballs)
                     .HasForeignKey(sci => sci.ShipId)
                     .OnDelete(DeleteBehavior.Cascade);
 

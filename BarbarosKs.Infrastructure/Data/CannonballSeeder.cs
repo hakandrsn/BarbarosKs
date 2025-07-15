@@ -21,7 +21,7 @@ namespace BarbarosKs.Infrastructure.Data
                 logger.LogInformation("🔄 Cannonball seed işlemi başlatılıyor...");
 
                 // Var olan cannonball'ları kontrol et
-                var existingCannonballs = await context.CannonballTypes.ToListAsync();
+                var existingCannonballs = await context.Cannonballs.ToListAsync();
                 
                 if (existingCannonballs.Count != 0)
                 {
@@ -52,7 +52,7 @@ namespace BarbarosKs.Infrastructure.Data
                     Cannonballs.CreateShrapnelBall()
                 };
 
-                context.CannonballTypes.AddRange(cannonballTypes);
+                context.Cannonballs.AddRange(cannonballTypes);
                 await context.SaveChangesAsync();
 
                 logger.LogInformation("✅ {Count} adet cannonball tipi başarıyla seed edildi!", cannonballTypes.Count);
@@ -82,7 +82,7 @@ namespace BarbarosKs.Infrastructure.Data
                 logger.LogInformation("🔄 Test cannonball'ları ship'e ekleniyor: {ShipId}", shipId);
 
                 var ship = await context.Ships
-                    .Include(s => s.Cannonballs)
+                    .Include(s => s.ShipCannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -105,7 +105,7 @@ namespace BarbarosKs.Infrastructure.Data
 
                 foreach (var (cannonballTypeCode, quantity) in testCannonballs)
                 {
-                    var cannonballType = await context.CannonballTypes
+                    var cannonballType = await context.Cannonballs
                         .FirstOrDefaultAsync(ct => ct.Code == cannonballTypeCode);
 
                     if (cannonballType != null)
