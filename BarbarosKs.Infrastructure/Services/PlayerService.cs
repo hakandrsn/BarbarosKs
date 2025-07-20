@@ -421,5 +421,7 @@ namespace BarbarosKs.Infrastructure.Services
 
             return shipDetailDto;
         }
+
+   
     }
 }

@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BarbarosKs.GameServer")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8658f5f57785956bc99b252b782a6a6a351b34a6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+22b85a929198f6aa8432f5202d41ea5fe4f5bbf8")]
 [assembly: System.Reflection.AssemblyProductAttribute("BarbarosKs.GameServer")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BarbarosKs.GameServer")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

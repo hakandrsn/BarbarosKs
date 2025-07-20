@@ -37,5 +37,7 @@ namespace BarbarosKs.Application.Interfaces
         Task<bool> SetActiveShipAsync(Guid accountId, Guid shipId);
 
         Task <ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId);
+
+ 
     }
 }
