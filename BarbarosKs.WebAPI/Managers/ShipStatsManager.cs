@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.stats;
 using BarbarosKs.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
+using StatsBonusDto = BarbarosKs.Shared.DTOs.stats.StatsBonusDto;
 
 namespace BarbarosKs.WebAPI.Managers
 {
@@ -23,7 +25,7 @@ namespace BarbarosKs.WebAPI.Managers
 
         // Memory cache for frequently accessed stats
         private readonly ConcurrentDictionary<Guid, CachedShipStats> _statsCache = new();
-        
+
         // Performance monitoring
         private readonly ConcurrentDictionary<Guid, ShipStatsMetrics> _performanceMetrics = new();
 
@@ -49,7 +51,7 @@ namespace BarbarosKs.WebAPI.Managers
             try
             {
                 // Cache kontrolü (1 saniye)
-                if (_statsCache.TryGetValue(shipId, out var cachedStats) && 
+                if (_statsCache.TryGetValue(shipId, out var cachedStats) &&
                     DateTime.UtcNow - cachedStats.LastCalculated < TimeSpan.FromSeconds(1))
                 {
                     return cachedStats.Stats;
@@ -58,7 +60,7 @@ namespace BarbarosKs.WebAPI.Managers
                 // Redis'ten kontrol et
                 var redisKey = string.Format(SHIP_STATS_KEY, shipId);
                 var redisValue = await _database.StringGetAsync(redisKey);
-                
+
                 if (redisValue.HasValue)
                 {
                     var redisStats = JsonSerializer.Deserialize<ShipStatsDto>(redisValue);
@@ -76,7 +78,7 @@ namespace BarbarosKs.WebAPI.Managers
 
                 // Fresh calculation
                 var stats = await CalculateFullStatsAsync(shipId);
-                
+
                 // Cache'e kaydet
                 _statsCache.TryAdd(shipId, new CachedShipStats
                 {
@@ -128,17 +130,22 @@ namespace BarbarosKs.WebAPI.Managers
                 {
                     ShipId = shipId,
                     LastCalculated = DateTime.UtcNow,
-                    
+
                     // Final stats (base + bonuses)
-                    AttackPower = CalculateFinalStat(0, crewBonuses.AttackPower, equipmentBonuses.AttackPower, cannonballBonuses.AttackPower),
+                    AttackPower = CalculateFinalStat(0, crewBonuses.AttackPower, equipmentBonuses.AttackPower,
+                        cannonballBonuses.AttackPower),
                     Armor = CalculateFinalStat(0, crewBonuses.Armor, equipmentBonuses.Armor, cannonballBonuses.Armor),
                     Speed = CalculateFinalStat(0, crewBonuses.Speed, equipmentBonuses.Speed, cannonballBonuses.Speed),
-                    Maneuverability = CalculateFinalStat(0, crewBonuses.Maneuverability, equipmentBonuses.Maneuverability, cannonballBonuses.Maneuverability),
-                    CannonPower = CalculateFinalStat(0, crewBonuses.CannonPower, equipmentBonuses.CannonPower, cannonballBonuses.CannonPower),
-                    HitRate = CalculateFinalStat(0, crewBonuses.HitRate, equipmentBonuses.HitRate, cannonballBonuses.HitRate),
-                    CriticalHitChance = CalculateFinalStat(0, crewBonuses.CriticalHitChance, equipmentBonuses.CriticalHitChance, cannonballBonuses.CriticalHitChance),
-                    CriticalHitDamage = CalculateFinalStat(0, crewBonuses.CriticalHitDamage, equipmentBonuses.CriticalHitDamage, cannonballBonuses.CriticalHitDamage),
-                    
+                    Maneuverability = CalculateFinalStat(0, crewBonuses.Maneuverability,
+                        equipmentBonuses.Maneuverability, cannonballBonuses.Maneuverability),
+                    HitRate = CalculateFinalStat(0, crewBonuses.HitRate, equipmentBonuses.HitRate,
+                        cannonballBonuses.HitRate),
+                    CriticalHitChance = CalculateFinalStat(0, crewBonuses.CriticalHitChance,
+                        equipmentBonuses.CriticalHitChance, cannonballBonuses.CriticalHitChance),
+                    CriticalHitDamage = CalculateFinalStat(0, crewBonuses.CriticalHitDamage,
+                        equipmentBonuses.CriticalHitDamage, cannonballBonuses.CriticalHitDamage),
+                    Cooldown = CalculateFinalStat(0, crewBonuses.Cooldown, equipmentBonuses.Cooldown,
+                        cannonballBonuses.Cooldown),
                     // Bonus breakdown
                     CrewBonuses = crewBonuses,
                     EquipmentBonuses = equipmentBonuses,
@@ -161,17 +168,17 @@ namespace BarbarosKs.WebAPI.Managers
             try
             {
                 var crewBonuses = await crewService.GetTotalCrewBonusesAsync(shipId);
-                
+
                 return new StatsBonusDto
                 {
                     AttackPower = crewBonuses.TotalAttackPower,
                     Armor = crewBonuses.TotalArmor,
                     Speed = crewBonuses.TotalSpeed,
                     Maneuverability = crewBonuses.TotalManeuverability,
-                    CannonPower = crewBonuses.TotalCannonPower,
                     HitRate = crewBonuses.TotalHitRate,
                     CriticalHitChance = crewBonuses.TotalCriticalHitChance,
-                    CriticalHitDamage = crewBonuses.TotalCriticalHitDamage
+                    CriticalHitDamage = crewBonuses.TotalCriticalHitDamage,
+                    Cooldown = crewBonuses.TotalCooldown
                 };
             }
             catch (Exception ex)
@@ -183,24 +190,32 @@ namespace BarbarosKs.WebAPI.Managers
 
         private async Task<StatsBonusDto> CalculateEquipmentBonusesAsync(Guid shipId, IItemService itemService)
         {
-            // TODO: Equipment service integration
-            await Task.CompletedTask;
-            return new StatsBonusDto();
+            try
+            {
+                var equipmentBonuses = await itemService.GetShipEquipmentBonusesAsync(shipId);
+                return equipmentBonuses;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error calculating equipment bonuses for ship {ShipId}", shipId);
+                return new StatsBonusDto();
+            }
         }
 
-        private async Task<StatsBonusDto> CalculateCannonballBonusesAsync(Guid shipId, ICannonballService cannonballService)
+        private async Task<StatsBonusDto> CalculateCannonballBonusesAsync(Guid shipId,
+            ICannonballService cannonballService)
         {
             try
             {
                 var cannonballBonuses = await cannonballService.GetShipCannonballBonusesAsync(shipId);
-                
+
                 return new StatsBonusDto // TO DO burası yanlış düzelt
                 {
                     AttackPower = cannonballBonuses.DamageBonus,
-                    CannonPower = cannonballBonuses.RangeBonus,
                     HitRate = cannonballBonuses.AccuracyBonus,
                     CriticalHitChance = cannonballBonuses.CriticalChanceBonus,
-                    CriticalHitDamage = cannonballBonuses.CriticalChanceBonus * cannonballBonuses.DamageBonus
+                    CriticalHitDamage = cannonballBonuses.CriticalChanceBonus * cannonballBonuses.DamageBonus,
+                    Cooldown = cannonballBonuses.Cooldown
                 };
             }
             catch (Exception ex)
@@ -219,11 +234,11 @@ namespace BarbarosKs.WebAPI.Managers
             {
                 // Memory cache temizle
                 _statsCache.TryRemove(shipId, out _);
-                
+
                 // Redis cache temizle
                 var redisKey = string.Format(SHIP_STATS_KEY, shipId);
                 await _database.KeyDeleteAsync(redisKey);
-                
+
                 _logger.LogDebug("Ship stats cache invalidated for {ShipId}, reason: {Reason}", shipId, reason);
             }
             catch (Exception ex)
@@ -234,7 +249,7 @@ namespace BarbarosKs.WebAPI.Managers
 
         private void RecordPerformanceMetrics(Guid shipId, long calculationTimeMs)
         {
-            _performanceMetrics.AddOrUpdate(shipId, 
+            _performanceMetrics.AddOrUpdate(shipId,
                 new ShipStatsMetrics
                 {
                     ShipId = shipId,
@@ -272,55 +287,7 @@ namespace BarbarosKs.WebAPI.Managers
         public DateTime LastCalculated { get; set; }
     }
 
-    public class ShipStatsMetrics
-    {
-        public Guid ShipId { get; set; }
-        public int TotalCalculations { get; set; }
-        public long TotalCalculationTime { get; set; }
-        public long LastCalculationTime { get; set; }
-        public long AverageCalculationTime { get; set; }
-    }
-
-    public class StatsBonusDto
-    {
-        public float AttackPower { get; set; }
-        public float Armor { get; set; }
-        public float Speed { get; set; }
-        public float Maneuverability { get; set; }
-        public float CannonPower { get; set; }
-        public float HitRate { get; set; }
-        public float CriticalHitChance { get; set; }
-        public float CriticalHitDamage { get; set; }
-    }
-
-    public class ShipStatsDto
-    {
-        public Guid ShipId { get; set; }
-        public DateTime LastCalculated { get; set; }
-        
-        // Final stats
-        public float AttackPower { get; set; }
-        public float Armor { get; set; }
-        public float Speed { get; set; }
-        public float Maneuverability { get; set; }
-        public float CannonPower { get; set; }
-        public float HitRate { get; set; }
-        public float CriticalHitChance { get; set; }
-        public float CriticalHitDamage { get; set; }
-        
-        // Healing stats
-        public float HealingPower { get; set; }
-        public float HealingCannonPower { get; set; }
-        public float HealingHitRate { get; set; }
-        public float HealingCriticalChance { get; set; }
-        public float HealingCriticalMultiplier { get; set; }
-        public float HealingRange { get; set; }
-        
-        // Bonus breakdown
-        public StatsBonusDto CrewBonuses { get; set; } = new();
-        public StatsBonusDto EquipmentBonuses { get; set; } = new();
-        public StatsBonusDto CannonballBonuses { get; set; } = new();
-    }
+ 
 
     #endregion
-} 
+}

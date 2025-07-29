@@ -6,6 +6,7 @@ using BarbarosKs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BarbarosKs.Infrastructure.Services
 {
@@ -15,16 +16,16 @@ namespace BarbarosKs.Infrastructure.Services
     /// </summary>
     public class PlayerStatsService : IPlayerStatsService
     {
-        private readonly GameDbContext _context;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly IDatabase _redisDb;
         private readonly ILogger<PlayerStatsService> _logger;
         private const int CACHE_EXPIRY_HOURS = 24; // 24 saat cache
 
-        public PlayerStatsService(GameDbContext context, IConnectionMultiplexer redis, ILogger<PlayerStatsService> logger)
+        public PlayerStatsService(IServiceScopeFactory scopeFactory, IConnectionMultiplexer redis, ILogger<PlayerStatsService> logger)
         {
-            _context = context;
+            _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
             _redisDb = redis.GetDatabase();
-            _logger = logger;
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
         /// <summary>
@@ -34,15 +35,17 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
                 _logger.LogInformation("📊 Player stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}", playerId, shipId);
                 
                 // Gemi ve equipment'lerini DB'den al
-                var ship = await _context.Ships
+                var ship = await context.Ships
                     .Include(s => s.Equipment)
                         .ThenInclude(e => e.Item)
                     .Include(s => s.Crew)
-                    .Include(s => s.ShipCannonballs) // Yeni cannonball sistemi
-                        .ThenInclude(ci => ci.CannonballCode)
+                    .Include(s => s.ShipCannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId && s.PlayerId == playerId);
 
                 if (ship == null)
@@ -69,7 +72,6 @@ namespace BarbarosKs.Infrastructure.Services
                     Armor = ship.GetTotalArmor(),
                     Speed = ship.GetTotalSpeed(),
                     Maneuverability = ship.GetTotalManeuverability(),
-                    CannonPower = ship.GetTotalCannonPower(),
                     HitRate = ship.GetTotalHitRate(),
                     CriticalHitChance = ship.GetTotalCriticalHitChance(),
                     

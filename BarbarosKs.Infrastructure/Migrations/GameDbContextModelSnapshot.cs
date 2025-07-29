@@ -325,7 +325,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("ItemId")
+                    b.Property<int>("ItemCode")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("ShipId")
@@ -339,7 +339,7 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ItemId");
+                    b.HasIndex("ItemCode");
 
                     b.HasIndex("ShipId");
 
@@ -352,8 +352,12 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int>("ItemId")
+                    b.Property<int>("ItemCode")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -363,24 +367,20 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ItemId");
+                    b.HasIndex("ItemCode");
 
-                    b.HasIndex("ShipId", "ItemId")
-                        .IsUnique();
+                    b.HasIndex("ShipId");
 
                     b.ToTable("InventoryItems");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Item", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<int>("Code")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("Code")
-                        .HasColumnType("integer");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Code"));
 
                     b.Property<int>("CooldownSeconds")
                         .HasColumnType("integer");
@@ -464,10 +464,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("Weight")
                         .HasColumnType("integer");
 
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
+                    b.HasKey("Code");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -721,12 +718,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("AttackPower")
                         .HasColumnType("real");
 
-                    b.Property<float>("AttackRate")
-                        .HasColumnType("real");
-
-                    b.Property<float>("CannonPower")
-                        .HasColumnType("real");
-
                     b.Property<float>("Cooldown")
                         .HasColumnType("real");
 
@@ -736,7 +727,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("CriticalHitChance")
                         .HasColumnType("real");
 
-                    b.Property<float>("CriticalHitDamage")
+                    b.Property<float>("CriticalHitMultiplier")
                         .HasColumnType("real");
 
                     b.Property<int>("CurrentHull")
@@ -760,9 +751,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("Gold")
                         .HasColumnType("integer");
 
-                    b.Property<float>("HealingCannonPower")
-                        .HasColumnType("real");
-
                     b.Property<float>("HealingCriticalChance")
                         .HasColumnType("real");
 
@@ -781,6 +769,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("HitRate")
                         .HasColumnType("real");
 
+                    b.Property<int>("InventoryLength")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -796,8 +787,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("Maneuverability")
                         .HasColumnType("real");
 
-                    b.Property<int>("MaxHoldWeight")
-                        .HasColumnType("integer");
+                    b.Property<float>("MaxHoldWeight")
+                        .HasColumnType("real");
 
                     b.Property<int>("MaxHull")
                         .HasColumnType("integer");
@@ -848,6 +839,12 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.Property<float>("Speed")
                         .HasColumnType("real");
+
+                    b.Property<int>("TotalDamageDealt")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TotalDamageTaken")
+                        .HasColumnType("integer");
 
                     b.Property<int>("TradeCapacity")
                         .HasColumnType("integer");
@@ -1050,7 +1047,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemId")
+                        .HasForeignKey("ItemCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1069,7 +1066,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemId")
+                        .HasForeignKey("ItemCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

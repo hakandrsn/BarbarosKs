@@ -12,51 +12,6 @@ namespace BarbarosKs.Infrastructure.Services
         ILogger<PlayerService> logger,
         IPlayerStatsService playerStatsService) : IPlayerService
     {
-        /// <summary>
-        /// Belirtilen hesaba ait oyuncunun profilini ve sahip olduğu tüm gemilerin özet listesini getirir.
-        /// </summary>
-        public async Task<CharacterSelectionDto?> GetCharacterSelectionDataAsync(Guid accountId)
-        {
-            logger.LogInformation("Karakter verisi çekiliyor: AccountId={AccountId}", accountId);
-
-            // Hesaba bağlı oyuncu karakterini ve o oyuncuya bağlı gemileri tek bir sorguda,
-            // verimli bir şekilde çekiyoruz (Eager Loading).
-            var player = await context.Players
-                .AsNoTracking() // Sadece veri okuyacağımız için performansı artırır.
-                .Include(p => p.Ships)
-                .FirstOrDefaultAsync(p => p.AccountId == accountId);
-
-            if (player == null)
-            {
-                return null; // Bu hesaba ait bir oyuncu karakteri henüz oluşturulmamış.
-            }
-
-            // Entity'leri DTO'lara dönüştürüyoruz.
-            // Bu dönüşüm için AutoMapper kütüphanesi şiddetle tavsiye edilir. Şimdilik manuel yapıyoruz.
-
-            // DİKKAT: Burada PlayerDto değil, daha zengin olan PlayerProfileDto kullanıyoruz.
-            var playerProfileDto = new PlayerProfileDto
-            {
-                Id = player.Id,
-                Username = player.Username,
-                AvatarUrl = player.AvatarUrl,
-                StatusMessage = player.StatusMessage,
-            };
-
-            var shipSummaryDtos = player.Ships.Select(ship => new ShipDetailDto
-            {
-                Id = ship.Id,
-                Name = ship.Name,
-                Level = ship.Level,
-                IsActive = ship.IsActive
-            }).ToList();
-
-            return new CharacterSelectionDto
-            {
-                PlayerProfile = playerProfileDto,
-                Ships = shipSummaryDtos
-            };
-        }
 
         /// <summary>
         /// Bir oyuncunun sahip olduğu belirli bir geminin tüm detaylarını getirir.
@@ -107,7 +62,6 @@ namespace BarbarosKs.Infrastructure.Services
             //     Armor = ship.Armor,
             //     Speed = ship.Speed,
             //     Maneuverability = ship.Maneuverability,
-            //     CannonPower = ship.CannonPower,
             //     HitRate = ship.HitRate,
             //     CriticalHitChance = ship.CriticalHitChance,
             //     CriticalHitDamage = ship.CriticalHitDamage,
@@ -257,57 +211,72 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Oyuncunun oyuna giriş yapacağı aktif gemiyi ayarlar.
         /// </summary>
-        public async Task<bool> SetActiveShipAsync(Guid accountId, Guid shipId)
+        public async Task<Ship?> SetActiveShipAsync(Guid accountId, Guid shipId)
         {
-            // Önce oyuncuyu ve TÜM gemilerini tek seferde çekiyoruz.
-            var player = await context.Players
-                .Include(p => p.Ships)
-                .FirstOrDefaultAsync(p => p.AccountId == accountId);
-
-            if (player == null) return false; // Oyuncu bulunamadı.
-
-            // Seçilen geminin gerçekten bu oyuncuya ait olup olmadığını kontrol et.
-            var targetShip = player.Ships.FirstOrDefault(s => s.Id == shipId);
-            if (targetShip == null)
-            {
-                return false; // Oyuncunun böyle bir gemisi yok.
-            }
-
-            // Entity'deki ilgili metodu çağırarak aktif gemiyi ayarla.
-            // Bu metot, ActiveShipId'yi ve ActiveShip nesnesini günceller.
-            player.SetActiveShip(targetShip.Id);
-
-            // Tüm gemilerin IsActive durumunu da güncelleyelim.
-            foreach (var ship in player.Ships)
-            {
-                // Sadece targetShip'in IsActive'i true, diğerlerininki false olmalı.
-                // Gemi entity'nize bir `SetIsActive(bool)` metodu eklemek en temizi olur.
-                // Şimdilik doğrudan property'yi set ettiğimizi varsayalım:
-                // ship.IsActive = (ship.Id == shipId);
-            }
-
-            // Değişiklikleri veritabanına kaydet.
-            await context.SaveChangesAsync();
-
-            // 🚀 YENİ: Aktif gemi değiştiğinde stats'ları hesapla ve cache'le
             try
             {
-                logger.LogInformation("🎯 Aktif gemi değişti, stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}",
-                    player.Id, shipId);
+                // Önce oyuncuyu ve TÜM gemilerini tek seferde çekiyoruz.
+                var player = await context.Players
+                    .Include(p => p.Ships)
+                    .FirstOrDefaultAsync(p => p.AccountId == accountId);
 
-                await playerStatsService.CalculateAndCachePlayerStats(player.Id, shipId);
+                if (player == null) 
+                {
+                    logger.LogWarning("Player bulunamadı. AccountId: {AccountId}", accountId);
+                    return null;
+                }
 
-                logger.LogInformation("✅ Stats başarıyla cache'lendi: PlayerId={PlayerId}, ShipId={ShipId}",
-                    player.Id, shipId);
+                // Seçilen geminin gerçekten bu oyuncuya ait olup olmadığını kontrol et.
+                var targetShip = player.Ships.FirstOrDefault(s => s.Id == shipId);
+                if (targetShip == null)
+                {
+                    logger.LogWarning("Ship bulunamadı veya oyuncuya ait değil. AccountId: {AccountId}, ShipId: {ShipId}", 
+                        accountId, shipId);
+                    return null;
+                }
+
+                // Player'ın ActiveShip'ini güncelle
+                player.ActiveShipId = shipId;
+
+                // Tüm gemilerin IsActive durumunu güncelle
+                foreach (var ship in player.Ships)
+                {
+                    ship.IsActive = (ship.Id == shipId);
+                }
+
+                // Değişiklikleri veritabanına kaydet.
+                await context.SaveChangesAsync();
+
+                logger.LogInformation("Aktif gemi ayarlandı. AccountId: {AccountId}, PlayerId: {PlayerId}, ShipId: {ShipId}", 
+                    accountId, player.Id, shipId);
+
+                // 🚀 YENİ: Aktif gemi değiştiğinde stats'ları hesapla ve cache'le
+                try
+                {
+                    logger.LogInformation("🎯 Aktif gemi değişti, stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}",
+                        player.Id, shipId);
+
+                    await playerStatsService.CalculateAndCachePlayerStats(player.Id, shipId);
+
+                    logger.LogInformation("✅ Stats başarıyla cache'lendi: PlayerId={PlayerId}, ShipId={ShipId}",
+                        player.Id, shipId);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "❌ Stats cache'leme hatası: PlayerId={PlayerId}, ShipId={ShipId}",
+                        player.Id, shipId);
+                    // Stats cache'leme hatası oyun akışını bozmasın, devam et
+                }
+
+                // Aktif gemi bilgilerini döndür
+                return targetShip;
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "❌ Stats cache'leme hatası: PlayerId={PlayerId}, ShipId={ShipId}",
-                    player.Id, shipId);
-                // Stats cache'leme hatası oyun akışını bozmasın, devam et
+                logger.LogError(ex, "SetActiveShipAsync sırasında hata oluştu. AccountId: {AccountId}, ShipId: {ShipId}", 
+                    accountId, shipId);
+                return null;
             }
-
-            return true;
         }
 
         public async Task<ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId)
@@ -360,9 +329,9 @@ namespace BarbarosKs.Infrastructure.Services
                 Speed = shipEntity.Speed,
                 Maneuverability = shipEntity.Maneuverability,
                 Range = shipEntity.Range,
-                AttackRate = shipEntity.AttackRate,
+                Cooldown = shipEntity.Cooldown,
                 CriticalHitChance = shipEntity.CriticalHitChance,
-                CriticalHitDamage = shipEntity.CriticalHitDamage,
+                CriticalHitMultiplier = shipEntity.CriticalHitMultiplier,
 
                 // Gülle Envanteri
                 ActiveCannonballCode = shipEntity.ActiveCannonballCode,
@@ -377,11 +346,11 @@ namespace BarbarosKs.Infrastructure.Services
                 {
                     Id = inventoryItem.Id,
                     ShipId = inventoryItem.ShipId,
-                    ItemId = inventoryItem.ItemId,
+                    ItemCode = inventoryItem.ItemCode,
                     Quantity = inventoryItem.Quantity,
                     Item = new ItemDto // İç içe mapping
                     {
-                        Id = inventoryItem.Item.Id,
+                        Code = inventoryItem.Item.Code,
                         Name = inventoryItem.Item.Name,
                         Description = inventoryItem.Item.Description,
                         Icon = inventoryItem.Item.Icon,
@@ -400,7 +369,7 @@ namespace BarbarosKs.Infrastructure.Services
                     SlotType = slot.SlotType,
                     Item = new ItemDto
                     {
-                        Id = slot.Item.Id,
+                        Code = slot.Item.Code,
                         Name = slot.Item.Name,
                         Icon = slot.Item.Icon,
                         Rarity = slot.Item.Rarity
@@ -422,6 +391,5 @@ namespace BarbarosKs.Infrastructure.Services
             return shipDetailDto;
         }
 
-   
     }
 }

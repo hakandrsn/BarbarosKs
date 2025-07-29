@@ -36,7 +36,7 @@ public class Item
 
     #region Properties
 
-    [Key] public int Id { get; private set; }
+    [Key] public int Code { get; private set; }
 
     [Required, MaxLength(100)] public string Name { get; private set; } = string.Empty;
 
@@ -47,7 +47,6 @@ public class Item
     // --- GÖRSEL ÖZELLİKLER ---
     [MaxLength(200)] public string? Icon { get; private set; } // Icon dosya yolu
     [MaxLength(200)] public string? Sprite { get; private set; } // Sprite dosya yolu
-    public int Code { get; private set; } // Unique item code
 
     // --- TEMEL ÖZELLİKLER ---
     public int RequiredLevel { get; private set; } = 1; // Kullanım için gereken seviye

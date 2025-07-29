@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using BarbarosKs.Shared.DTOs.server;
 using StackExchange.Redis;
 using BarbarosKs.WebAPI.World;
 
@@ -144,6 +145,43 @@ namespace BarbarosKs.WebAPI.Managers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error starting player session for {PlayerId}", playerId);
+            }
+        }
+
+        /// <summary>
+        /// Player session oluşturur (SetActiveShip için)
+        /// </summary>
+        public async Task CreatePlayerSessionAsync(PlayerSessionData sessionData)
+        {
+            try
+            {
+                // Memory'de session'ı sakla
+                var session = new PlayerSession
+                {
+                    PlayerId = sessionData.PlayerId,
+                    ShipId = sessionData.ShipId,
+                    ConnectionId = sessionData.ServerId, // Server ID'yi connection ID olarak kullan
+                    ServerId = sessionData.ServerId,
+                    LoginTime = sessionData.ConnectTime,
+                    LastActivity = sessionData.ConnectTime,
+                    IsOnline = true
+                };
+
+                _playerSessions.TryAdd(sessionData.PlayerId, session);
+
+                // Redis'e kaydet
+                var key = string.Format(PLAYER_SESSION_KEY, sessionData.PlayerId);
+                await _database.StringSetAsync(key, JsonSerializer.Serialize(session), TimeSpan.FromHours(24));
+
+                // Ship stats'ını pre-calculate et
+                _ = Task.Run(async () => await _statsManager.GetRealTimeStatsAsync(sessionData.ShipId));
+
+                _logger.LogInformation("Player session created: AccountId={AccountId}, PlayerId={PlayerId}, ShipId={ShipId}", 
+                    sessionData.AccountId, sessionData.PlayerId, sessionData.ShipId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error creating player session for {PlayerId}", sessionData.PlayerId);
             }
         }
 

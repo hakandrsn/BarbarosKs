@@ -51,10 +51,10 @@ namespace BarbarosKs.Infrastructure.Data
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.PlayerId));
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.Name).IsUnique());
 
-            modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Code).IsUnique());
             modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Name).IsUnique());
 
-            modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());
+            // InventoryItem için unique constraint kaldırıldı - stack-based sistem için
+            // modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());
 
             // ===================================================================
             // === İLİŞKİ TANIMLAMALARI (RELATIONSHIPS) ===

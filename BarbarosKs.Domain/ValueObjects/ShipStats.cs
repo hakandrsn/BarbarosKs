@@ -11,23 +11,20 @@ namespace BarbarosKs.Domain.ValueObjects
     {
         // SAVAŞ STATLARı
         public float AttackPower { get; set; }
-        public float AttackRate { get; set; } // Saniye cinsinden ateş aralığı
         public float Range { get; set; }
         public float Cooldown { get; set; }
         public float Armor { get; set; }
         public float Speed { get; set; }
         public float Maneuverability { get; set; }
-        public float CannonPower { get; set; }
         public float HitRate { get; set; } // İsabet oranı
         public float CriticalHitChance { get; set; }
-        public float CriticalHitDamage { get; set; }
+        public float CriticalHitMultiplier { get; set; }
         public float SkillPower { get; set; }
         public float SkillCooldownReduction { get; set; }
         public float DodgeChance { get; set; }
 
         // ŞİFA TOPU STATLARı
         public float HealingPower { get; set; }
-        public float HealingCannonPower { get; set; }
         public float HealingHitRate { get; set; }
         public float HealingCriticalChance { get; set; }
         public float HealingCriticalMultiplier { get; set; }
@@ -48,7 +45,7 @@ namespace BarbarosKs.Domain.ValueObjects
         public float CannonballCriticalBonus { get; set; }
 
         // TOPLAM HASAR HESAPLAMA
-        public float TotalDamage => (AttackPower * CannonPower) + CannonballDamage;
+        public float TotalDamage => (AttackPower) + CannonballDamage;
 
         // İSABET ŞANSI SİSTEMİ (%80 default)
         public float BaseHitChance { get; set; } = 80f;
@@ -94,21 +91,18 @@ namespace BarbarosKs.Domain.ValueObjects
             return new ShipStats
             {
                 AttackPower = AttackPower,
-                AttackRate = AttackRate,
                 Range = Range,
                 Cooldown = Cooldown,
                 Armor = Armor,
                 Speed = Speed,
                 Maneuverability = Maneuverability,
-                CannonPower = CannonPower,
                 HitRate = HitRate,
                 CriticalHitChance = CriticalHitChance,
-                CriticalHitDamage = CriticalHitDamage,
+                CriticalHitMultiplier = CriticalHitMultiplier,
                 SkillPower = SkillPower,
                 SkillCooldownReduction = SkillCooldownReduction,
                 DodgeChance = DodgeChance,
                 HealingPower = HealingPower,
-                HealingCannonPower = HealingCannonPower,
                 HealingHitRate = HealingHitRate,
                 HealingCriticalChance = HealingCriticalChance,
                 HealingCriticalMultiplier = HealingCriticalMultiplier,
@@ -170,17 +164,15 @@ namespace BarbarosKs.Domain.ValueObjects
         public StatBonus Armor { get; set; } = new();
         public StatBonus Speed { get; set; } = new();
         public StatBonus Maneuverability { get; set; } = new();
-        public StatBonus CannonPower { get; set; } = new();
         public StatBonus HitRate { get; set; } = new();
         public StatBonus CriticalHitChance { get; set; } = new();
-        public StatBonus CriticalHitDamage { get; set; } = new();
+        public StatBonus CriticalHitMultiplier { get; set; } = new();
         public StatBonus SkillPower { get; set; } = new();
         public StatBonus SkillCooldownReduction { get; set; } = new();
         public StatBonus DodgeChance { get; set; } = new();
 
         // ŞİFA STATLARı
         public StatBonus HealingPower { get; set; } = new();
-        public StatBonus HealingCannonPower { get; set; } = new();
         public StatBonus HealingHitRate { get; set; } = new();
         public StatBonus HealingCriticalChance { get; set; } = new();
         public StatBonus HealingCriticalMultiplier { get; set; } = new();
@@ -206,15 +198,13 @@ namespace BarbarosKs.Domain.ValueObjects
                 Armor = a.Armor + b.Armor,
                 Speed = a.Speed + b.Speed,
                 Maneuverability = a.Maneuverability + b.Maneuverability,
-                CannonPower = a.CannonPower + b.CannonPower,
                 HitRate = a.HitRate + b.HitRate,
                 CriticalHitChance = a.CriticalHitChance + b.CriticalHitChance,
-                CriticalHitDamage = a.CriticalHitDamage + b.CriticalHitDamage,
+                CriticalHitMultiplier = a.CriticalHitMultiplier + b.CriticalHitMultiplier,
                 SkillPower = a.SkillPower + b.SkillPower,
                 SkillCooldownReduction = a.SkillCooldownReduction + b.SkillCooldownReduction,
                 DodgeChance = a.DodgeChance + b.DodgeChance,
                 HealingPower = a.HealingPower + b.HealingPower,
-                HealingCannonPower = a.HealingCannonPower + b.HealingCannonPower,
                 HealingHitRate = a.HealingHitRate + b.HealingHitRate,
                 HealingCriticalChance = a.HealingCriticalChance + b.HealingCriticalChance,
                 HealingCriticalMultiplier = a.HealingCriticalMultiplier + b.HealingCriticalMultiplier,

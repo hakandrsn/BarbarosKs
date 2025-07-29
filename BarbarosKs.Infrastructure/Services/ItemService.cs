@@ -1,503 +1,330 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
-using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.DTOs.stats;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
+using BarbarosKs.Shared.DTOs;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BarbarosKs.Infrastructure.Services
 {
     /// <summary>
-    /// Item yönetimi service implementation'ı
+    /// Item sistemi yönetimi için service implementation'ı
+    /// Temiz, kaliteli ve maintainable yapı ile yazılmıştır
     /// </summary>
-    public class ItemService(GameDbContext context, ILogger<AuthService> logger) : IItemService
+    public class ItemService : IItemService
     {
+        private readonly IServiceScopeFactory _scopeFactory;
+        private readonly ILogger<ItemService> _logger;
+
+        public ItemService(IServiceScopeFactory scopeFactory, ILogger<ItemService> logger)
+        {
+            _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        }
+
         /// <summary>
-        /// Yeni bir item oluşturur
+        /// Item'ı code'a göre getirir
         /// </summary>
-        public async Task<ItemDto?> CreateItemAsync(CreateItemRequestDto request)
+        public async Task<Item?> GetItemByCodeAsync(int itemCode)
         {
             try
             {
-                Item item;
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-                // Item tipine göre uygun factory metodu kullan
-                switch (request.Type)
+                var item = await context.Items
+                    .FirstOrDefaultAsync(i => i.Code == itemCode);
+
+                if (item == null)
                 {
-                    case ItemType.Equipment:
-                        item = Item.CreateEquipment(
-                            request.Name,
-                            request.Description,
-                            request.EquipmentSlot ?? EquipmentSlotType.ActiveCannonball,
-                            request.RequiredLevel,
-                            request.Rarity,
-                            request.Durability);
-                        break;
-
-                    case ItemType.Cannonball:
-                        // Cannonball için özel factory metod - damage PropertiesJson'dan alınır
-                        int damage = 50; // Varsayılan hasar
-                        if (!string.IsNullOrEmpty(request.PropertiesJson))
-                        {
-                            try
-                            {
-                                var props =
-                                    JsonSerializer.Deserialize<Dictionary<string, object>>(request.PropertiesJson);
-                                if (props?.ContainsKey("damage") == true)
-                                {
-                                    damage = Convert.ToInt32(props["damage"]);
-                                }
-                            }
-                            catch
-                            {
-                                // Varsayılan damage kullan (50)
-                            }
-                        }
-
-                        item = Item.CreateCannonball(
-                            request.Name,
-                            request.Description,
-                            damage,
-                            request.MaxStackSize,
-                            request.Rarity,
-                            request.Weight);
-                        break;
-
-                    case ItemType.Consumable:
-                        item = Item.CreateConsumable(
-                            request.Name,
-                            request.Description,
-                            request.MaxStackSize,
-                            request.CooldownSeconds,
-                            request.Rarity);
-                        break;
-
-                    case ItemType.Material:
-                    case ItemType.Generic:
-                        item = Item.CreateMaterial(
-                            request.Name,
-                            request.Description,
-                            request.MaxStackSize,
-                            request.Rarity);
-                        break;
-
-                    case ItemType.QuestItem:
-                        item = Item.CreateQuestItem(request.Name, request.Description);
-                        break;
-
-                    default:
-                        // Varsayılan constructor kullan
-                        item = new Item(request.Name, request.Type, request.Description);
-                        break;
+                    _logger.LogWarning("Item bulunamadı: {ItemCode}", itemCode);
+                    return null;
                 }
 
-                // Ekstra özellikleri set et (reflection yerine sadece public olan field'lar)
-                // Private field'lar için Item entity'sinde update metodları olmalı
-
-                // Code field'ını set et (unique olması gerekiyor)
-                item.UpdateCode(GenerateItemCode(request.Type, request.Rarity));
-
-                // Icon ve Sprite field'larını set et (tüm tipler için)
-                if (!string.IsNullOrEmpty(request.Icon))
-                {
-                    var iconProperty = typeof(Item).GetProperty("Icon");
-                    iconProperty?.SetValue(item, request.Icon);
-                }
-
-                if (!string.IsNullOrEmpty(request.Sprite))
-                {
-                    var spriteProperty = typeof(Item).GetProperty("Sprite");
-                    spriteProperty?.SetValue(item, request.Sprite);
-                }
-
-                // Cannonball dışındaki tipler için ekstra field'ları set et
-                if (request.Type != ItemType.Cannonball)
-                {
-                    // Diğer eksik field'ları reflection ile set et
-                    typeof(Item).GetProperty("RequiredLevel")?.SetValue(item, request.RequiredLevel);
-                    typeof(Item).GetProperty("Weight")?.SetValue(item, request.Weight);
-
-                    // PropertiesJson'u set et (Cannonball kendi PropertiesJson'ını oluşturuyor)
-                    if (!string.IsNullOrEmpty(request.PropertiesJson))
-                    {
-                        var propertiesJsonProperty = typeof(Item).GetProperty("PropertiesJson");
-                        if (propertiesJsonProperty != null)
-                        {
-                            propertiesJsonProperty.SetValue(item, request.PropertiesJson);
-                        }
-                    }
-                }
-
-                // Fiyat bilgilerini güncelle (Cannonball kendi fiyatını hesaplıyor, ama override edilebilir)
-                if (request.Type != ItemType.Cannonball || request.VendorSellPrice > 0)
-                {
-                    item.UpdatePrices(request.VendorSellPrice, request.VendorBuyPrice);
-                }
-
-                // Expiration date set et
-                if (request.ExpirationDate.HasValue)
-                {
-                    item.SetExpiration(request.ExpirationDate.Value);
-                }
-
-                // Veritabanına ekle
-                context.Items.Add(item);
-                await context.SaveChangesAsync();
-
-                // DTO'ya çevir ve dön
-                return MapToDto(item);
+                return item;
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException($"Item oluşturulurken hata oluştu: {ex.Message}", ex);
+                _logger.LogError(ex, "Error getting item by code: {ItemCode}", itemCode);
+                return null;
             }
         }
 
         /// <summary>
-        /// ID'ye göre item getirir
+        /// Ship'in equipment bonuslarını hesaplar
         /// </summary>
-        public async Task<ItemDto?> GetItemByIdAsync(int itemId)
-        {
-            var item = await context.Items
-                .FirstOrDefaultAsync(x => x.Id == itemId && x.IsActive);
-
-            return item != null ? MapToDto(item) : null;
-        }
-
-        /// <summary>
-        /// Tüm itemları getirir (sayfalama ile)
-        /// </summary>
-        public async Task<IEnumerable<ItemDto>> GetAllItemsAsync(int page = 1, int pageSize = 50)
-        {
-            var items = await context.Items
-                .Where(x => x.IsActive)
-                .OrderBy(x => x.Name)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
-
-            return items.Select(MapToDto);
-        }
-
-        /// <summary>
-        /// Item tipine göre itemları getirir
-        /// </summary>
-        public async Task<IEnumerable<ItemDto>> GetItemsByTypeAsync(ItemType itemType)
-        {
-            var items = await context.Items
-                .Where(x => x.Type == itemType && x.IsActive)
-                .OrderBy(x => x.Name)
-                .ToListAsync();
-
-            return items.Select(MapToDto);
-        }
-
-        /// <summary>
-        /// Item adına göre arama yapar
-        /// </summary>
-        public async Task<IEnumerable<ItemDto>> SearchItemsAsync(string searchTerm)
-        {
-            if (string.IsNullOrWhiteSpace(searchTerm))
-                return await GetAllItemsAsync();
-
-            var items = await context.Items
-                .Where(x => x.IsActive &&
-                            (x.Name.Contains(searchTerm) || x.Description.Contains(searchTerm)))
-                .OrderBy(x => x.Name)
-                .ToListAsync();
-
-            return items.Select(MapToDto);
-        }
-
-        /// <summary>
-        /// Item bilgilerini günceller
-        /// </summary>
-        public async Task<ItemDto?> UpdateItemAsync(int itemId, CreateItemRequestDto request)
-        {
-            var item = await context.Items
-                .FirstOrDefaultAsync(x => x.Id == itemId && x.IsActive);
-
-            if (item == null)
-                return null;
-
-            // Update metodunu kullan (domain entity'de varsa)
-            // Şimdilik basit update
-            item.UpdateInfo(request.Name, request.Description);
-
-            // Diğer alanları güncellemek için reflection veya özel update metodları gerekli
-            // Domain entity'de bu metodlar olmalı
-
-            await context.SaveChangesAsync();
-            return MapToDto(item);
-        }
-
-        /// <summary>
-        /// Item'ı siler (soft delete)
-        /// </summary>
-        public async Task<bool> DeleteItemAsync(int itemId)
-        {
-            var item = await context.Items
-                .FirstOrDefaultAsync(x => x.Id == itemId);
-
-            if (item == null)
-                return false;
-
-            item.SetActive(false);
-            await context.SaveChangesAsync();
-            return true;
-        }
-
-        /// <summary>
-        /// Cannonball tipindeki itemları getirir
-        /// </summary>
-        public async Task<IEnumerable<ItemDto>> GetCannonballsAsync()
-        {
-            return await GetItemsByTypeAsync(ItemType.Cannonball);
-        }
-
-        /// <summary>
-        /// Belirli bir player'ın sahip olduğu itemları getirir
-        /// </summary>
-        public async Task<IEnumerable<InventoryItemDto>> GetPlayerItemsAsync(int playerId)
-        {
-            // Bu metod için Inventory entity'si ve ilişkileri gerekli
-            // Şimdilik boş dönüyoruz, ileride implement edilecek
-            return new List<InventoryItemDto>();
-        }
-
-        /// <summary>
-        /// Ship'in sahip olduğu cannonball'ları getirir
-        /// </summary>
-        public async Task<IEnumerable<InventoryItemDto>> GetShipCannonballsAsync(Guid shipId)
-        {
-            var cannonballs = await context.InventoryItems
-                .Include(i => i.Item)
-                .Where(i => i.ShipId == shipId &&
-                            i.Item.Type == ItemType.Cannonball &&
-                            i.Quantity > 0 &&
-                            i.Item.IsActive)
-                .OrderByDescending(i => i.Item.VendorSellPrice) // Güçlü gülleler önce
-                .Select(i => new InventoryItemDto
-                {
-                    Id = i.Id,
-                    ShipId = i.ShipId,
-                    ItemId = i.ItemId,
-                    Quantity = i.Quantity,
-                    Item = MapToDto(i.Item)
-                })
-                .ToListAsync();
-
-            return cannonballs;
-        }
-
-        /// <summary>
-        /// Ship'e cannonball ekler (satın alma veya loot)
-        /// </summary>
-        public async Task<bool> AddCannonballToShipAsync(Guid shipId, int cannonballItemId, int quantity)
+        public async Task<StatsBonusDto> GetShipEquipmentBonusesAsync(Guid shipId)
         {
             try
             {
-                // Cannonball item'ının geçerli olduğunu kontrol et
-                var cannonballItem = await context.Items
-                    .FirstOrDefaultAsync(i => i.Id == cannonballItemId &&
-                                              i.Type == ItemType.Cannonball &&
-                                              i.IsActive);
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-                if (cannonballItem == null)
+                _logger.LogDebug("Ship equipment bonusları hesaplanıyor. ShipId: {ShipId}", shipId);
+
+                // Ship'in equipment slot'larını getir
+                var equipmentSlots = await context.EquipmentSlots
+                    .Include(e => e.Item)
+                    .Where(e => e.ShipId == shipId && e.Item != null)
+                    .ToListAsync();
+
+                if (!equipmentSlots.Any())
                 {
-                    logger.LogWarning("❌ Geçersiz cannonball item: {ItemId}", cannonballItemId);
+                    _logger.LogDebug("Ship'te equipment bulunamadı. ShipId: {ShipId}", shipId);
+                    return new StatsBonusDto();
+                }
+
+                var bonuses = new StatsBonusDto();
+
+                foreach (var slot in equipmentSlots)
+                {
+                    if (slot.Item != null)
+                    {
+                        // Item'ın PropertiesJson'ından combat stat'larını çıkar
+                        var itemStats = GetCombatStatsFromProperties(slot.Item.PropertiesJson);
+
+                        // Bonusları ekle
+                        bonuses.AttackPower += itemStats.AttackPower;
+                        bonuses.Armor += itemStats.Armor;
+                        bonuses.Speed += itemStats.Speed;
+                        bonuses.Maneuverability += itemStats.Maneuverability;
+                        bonuses.HitRate += itemStats.HitRate;
+                        bonuses.CriticalHitChance += itemStats.CriticalHitChance;
+                        bonuses.CriticalHitDamage += itemStats.CriticalHitDamage;
+                        bonuses.Cooldown += itemStats.Cooldown;
+
+                        _logger.LogDebug(
+                            "Equipment bonus eklendi. Item: {ItemName}, AttackPower: {AttackPower}, Armor: {Armor}",
+                            slot.Item.Name, itemStats.AttackPower, itemStats.Armor);
+                    }
+                }
+
+                _logger.LogInformation(
+                    "Ship equipment bonusları hesaplandı. ShipId: {ShipId}, TotalAttackPower: {AttackPower}, TotalArmor: {Armor}",
+                    shipId, bonuses.AttackPower, bonuses.Armor);
+
+                return bonuses;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error calculating equipment bonuses for ship: {ShipId}", shipId);
+                return new StatsBonusDto();
+            }
+        }
+
+        /// <summary>
+        /// PropertiesJson'dan combat stat'larını çıkarır
+        /// </summary>
+        private static StatsBonusDto GetCombatStatsFromProperties(string? propertiesJson)
+        {
+            if (string.IsNullOrEmpty(propertiesJson))
+                return new StatsBonusDto();
+
+            try
+            {
+                var properties =
+                    System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(propertiesJson);
+                if (properties == null)
+                    return new StatsBonusDto();
+
+                return new StatsBonusDto
+                {
+                    AttackPower = GetFloatValue(properties, "attackPower"),
+                    Armor = GetFloatValue(properties, "armor"),
+                    Speed = GetFloatValue(properties, "speed"),
+                    Maneuverability = GetFloatValue(properties, "maneuverability"),
+                    HitRate = GetFloatValue(properties, "hitRate"),
+                    CriticalHitChance = GetFloatValue(properties, "criticalHitChance"),
+                    CriticalHitDamage = GetFloatValue(properties, "criticalHitDamage"),
+                    Cooldown = GetFloatValue(properties, "cooldown")
+                };
+            }
+            catch (Exception ex)
+            {
+                // JSON parse hatası durumunda boş stats döndür
+                return new StatsBonusDto();
+            }
+        }
+
+        /// <summary>
+        /// Dictionary'den float değer çıkarır
+        /// </summary>
+        private static float GetFloatValue(Dictionary<string, object> properties, string key)
+        {
+            if (properties.TryGetValue(key, out var value))
+            {
+                if (value is JsonElement element)
+                {
+                    return element.ValueKind == JsonValueKind.Number ? element.GetSingle() : 0f;
+                }
+                else if (value is float floatValue)
+                {
+                    return floatValue;
+                }
+                else if (value is int intValue)
+                {
+                    return intValue;
+                }
+                else if (float.TryParse(value.ToString(), out var parsedValue))
+                {
+                    return parsedValue;
+                }
+            }
+
+            return 0f;
+        }
+
+        /// <summary>
+        /// Ship'in inventory item'larını getirir
+        /// </summary>
+        public async Task<IEnumerable<InventoryItemDto>> GetShipInventoryItemsAsync(Guid shipId)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var inventoryItems = await context.InventoryItems
+                    .Include(ii => ii.Item)
+                    .Where(ii => ii.ShipId == shipId)
+                    .ToListAsync();
+
+                return inventoryItems.Select(MapToDto);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting ship inventory items: {ShipId}", shipId);
+                return Enumerable.Empty<InventoryItemDto>();
+            }
+        }
+
+        /// <summary>
+        /// Ship'e item ekler
+        /// </summary>
+        public async Task<bool> AddItemToShipAsync(Guid shipId, int itemCode, int quantity = 1)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var ship = await context.Ships.FindAsync(shipId);
+                var item = await context.Items.FirstOrDefaultAsync(i => i.Code == itemCode);
+
+                if (ship == null || item == null)
+                {
+                    _logger.LogWarning("Ship veya Item bulunamadı. ShipId: {ShipId}, ItemCode: {ItemCode}", shipId,
+                        itemCode);
                     return false;
                 }
 
-                // Ship'in Hold'unda bu item zaten var mı?
-                var existingInventoryItem = await context.InventoryItems
-                    .FirstOrDefaultAsync(i => i.ShipId == shipId && i.ItemId == cannonballItemId);
+                var existingItem = await context.InventoryItems
+                    .FirstOrDefaultAsync(ii => ii.ShipId == shipId && ii.ItemCode == itemCode);
 
-                if (existingInventoryItem != null)
+                if (existingItem != null)
                 {
-                    // Varsa quantity artır
-                    var maxStack = cannonballItem.MaxStackSize;
-                    var canAdd = Math.Min(quantity, maxStack - existingInventoryItem.Quantity);
-
-                    if (canAdd > 0)
-                    {
-                        existingInventoryItem.Quantity += canAdd;
-                        await context.SaveChangesAsync();
-
-                        logger.LogInformation(
-                            "✅ Cannonball eklendi (mevcut stack): {CannonballName} x{Quantity} → Ship: {ShipId}",
-                            cannonballItem.Name, canAdd, shipId);
-                        return true;
-                    }
-                    else
-                    {
-                        logger.LogWarning("⚠️ Stack dolu, cannonball eklenemedi: {CannonballName}",
-                            cannonballItem.Name);
-                        return false;
-                    }
+                    existingItem.AddQuantity(quantity);
                 }
                 else
                 {
-                    // Yoksa yeni inventory item oluştur
-                    var inventoryItem = new InventoryItem(shipId, cannonballItemId, quantity);
-                    // {
-                    //     Id = Guid.NewGuid(),
-                    //     ShipId = shipId,
-                    //     ItemId = cannonballItemId,
-                    //     Quantity = Math.Min(quantity, cannonballItem.MaxStackSize)
-                    // };
-
-                    context.InventoryItems.Add(inventoryItem);
-                    await context.SaveChangesAsync();
-
-                    logger.LogInformation(
-                        "✅ Cannonball eklendi (yeni stack): {CannonballName} x{Quantity} → Ship: {ShipId}",
-                        cannonballItem.Name, inventoryItem.Quantity, shipId);
-                    return true;
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "❌ Cannonball ekleme hatası: Ship={ShipId}, Item={ItemId}, Quantity={Quantity}",
-                    shipId, cannonballItemId, quantity);
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Ship'in aktif cannonball tipini değiştirir
-        /// </summary>
-        public async Task<bool> SetActiveCannonballAsync(Guid shipId, int cannonballTypeCode)
-        {
-            try
-            {
-                var ship = await context.Ships
-                    .Include(s => s.Hold)
-                    .ThenInclude(h => h.Item)
-                    .FirstOrDefaultAsync(s => s.Id == shipId);
-
-                if (ship == null)
-                {
-                    logger.LogWarning("❌ Ship bulunamadı: {ShipId}", shipId);
-                    return false;
+                    var newInventoryItem = new InventoryItem(shipId, itemCode, quantity);
+                    await context.InventoryItems.AddAsync(newInventoryItem);
                 }
 
-                // Seçili cannonball'ın ship'te olup olmadığını kontrol et
-                var cannonball = ship.Hold.FirstOrDefault(item =>
-                    item.Item?.Code == cannonballTypeCode &&
-                    item.Item.Type == ItemType.Cannonball &&
-                    item.Quantity > 0
-                );
-
-                if (cannonball == null)
-                {
-                    logger.LogWarning("❌ Cannonball bulunamadı veya stock yok: {CannonballCode}", cannonballTypeCode);
-                    return false;
-                }
-
-                ship.SetActiveCannonball(cannonballTypeCode);
                 await context.SaveChangesAsync();
 
-                logger.LogInformation("✅ Aktif cannonball değiştirildi: {CannonballName} → Ship: {ShipId}",
-                    cannonball.Item.Name, shipId);
+                _logger.LogInformation(
+                    "Item ship'e eklendi. ShipId: {ShipId}, ItemCode: {ItemCode}, Quantity: {Quantity}",
+                    shipId, itemCode, quantity);
+
                 return true;
             }
             catch (Exception ex)
             {
-                logger.LogError(ex,
-                    "❌ Aktif cannonball değiştirme hatası: Ship={ShipId}, CannonballCode={CannonballCode}",
-                    shipId, cannonballTypeCode);
+                _logger.LogError(ex, "Error adding item to ship: {ShipId}, ItemCode: {ItemCode}", shipId, itemCode);
                 return false;
             }
         }
 
         /// <summary>
-        /// Item tipine ve rarity'ye göre uygun code oluşturur
+        /// Ship'ten item çıkarır
         /// </summary>
-        private int GenerateItemCode(ItemType itemType, ItemRarity rarity)
+        public async Task<bool> RemoveItemFromShipAsync(Guid shipId, int itemCode, int quantity = 1)
         {
-            return itemType switch
+            try
             {
-                ItemType.Cannonball => rarity switch
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var inventoryItem = await context.InventoryItems
+                    .FirstOrDefaultAsync(ii => ii.ShipId == shipId && ii.ItemCode == itemCode);
+
+                if (inventoryItem == null || inventoryItem.RemoveQuantity(quantity) < 1)
                 {
-                    ItemRarity.Common => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_STANDARD, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_STANDARD)),
-                    ItemRarity.Rare or ItemRarity.Uncommon => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_SPECIAL, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_SPECIAL)),
-                    ItemRarity.Epic or ItemRarity.Legendary or ItemRarity.Mythical => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_LEGENDARY, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_LEGENDARY)),
-                    _ => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CANNONBALL_STANDARD, GetNextCannonballCode(ItemCategoryCode.CANNONBALL_STANDARD))
-                },
-                ItemType.Equipment => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.ARMOR, GetNextItemCode(ItemCategoryCode.ARMOR)),
-                ItemType.Material => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.MATERIALS, GetNextItemCode(ItemCategoryCode.MATERIALS)),
-                ItemType.Consumable => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.CONSUMABLES, GetNextItemCode(ItemCategoryCode.CONSUMABLES)),
-                ItemType.QuestItem => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.QUEST_ITEMS, GetNextItemCode(ItemCategoryCode.QUEST_ITEMS)),
-                _ => ItemCategoryCode.GenerateNextCode(ItemCategoryCode.MATERIALS, GetNextItemCode(ItemCategoryCode.MATERIALS))
-            };
-        }
+                    _logger.LogWarning(
+                        "Item çıkarılamadı. ShipId: {ShipId}, ItemCode: {ItemCode}, Quantity: {Quantity}",
+                        shipId, itemCode, quantity);
+                    return false;
+                }
 
-        /// <summary>
-        /// Belirli kategori için en yüksek mevcut kodu getirir
-        /// </summary>
-        private int GetNextCannonballCode(int categoryBase)
-        {
-            var maxCode = context.Items
-                .Where(i => i.Code >= categoryBase && i.Code < categoryBase + 1000)
-                .Select(i => i.Code)
-                .DefaultIfEmpty(categoryBase)
-                .Max();
-            
-            return maxCode;
-        }
+                if (inventoryItem.Quantity <= 0)
+                {
+                    context.InventoryItems.Remove(inventoryItem);
+                }
 
-        /// <summary>
-        /// Belirli kategori için en yüksek mevcut kodu getirir (genel items)
-        /// </summary>
-        private int GetNextItemCode(int categoryBase)
-        {
-            var maxCode = context.Items
-                .Where(i => i.Code >= categoryBase && i.Code < categoryBase + 1000)
-                .Select(i => i.Code)
-                .DefaultIfEmpty(categoryBase)
-                .Max();
-            
-            return maxCode;
-        }
+                await context.SaveChangesAsync();
 
-        /// <summary>
-        /// Item entity'sini DTO'ya çevirir
-        /// </summary>
-        private static ItemDto MapToDto(Item item)
-        {
-            return new ItemDto
+                _logger.LogInformation(
+                    "Item ship'ten çıkarıldı. ShipId: {ShipId}, ItemCode: {ItemCode}, Quantity: {Quantity}",
+                    shipId, itemCode, quantity);
+
+                return true;
+            }
+            catch (Exception ex)
             {
-                Id = item.Id,
-                Name = item.Name,
-                Description = item.Description,
-                Type = item.Type,
-                Icon = item.Icon,
-                Sprite = item.Sprite,
-                Code = item.Code,
-                RequiredLevel = item.RequiredLevel,
-                Weight = item.Weight,
-                MaxStackSize = item.MaxStackSize,
-                Rarity = item.Rarity,
-                EquipmentSlot = item.EquipmentSlot,
-                Durability = item.Durability,
-                MaxDurability = item.MaxDurability,
-                IsTradable = item.IsTradable,
-                IsUnique = item.IsUnique,
-                IsQuestItem = item.IsQuestItem,
-                VendorSellPrice = item.VendorSellPrice,
-                VendorBuyPrice = item.VendorBuyPrice,
-                IsConsumable = item.IsConsumable,
-                CooldownSeconds = item.CooldownSeconds,
-                UsageLimit = item.UsageLimit,
-                ExpirationDate = item.ExpirationDate,
-                PropertiesJson = item.PropertiesJson,
-                CreatedAt = item.CreatedAt,
-                IsActive = item.IsActive
+                _logger.LogError(ex, "Error removing item from ship: {ShipId}, ItemCode: {ItemCode}", shipId, itemCode);
+                return false;
+            }
+        }
+
+        #region Private Helper Methods
+
+        private static InventoryItemDto MapToDto(InventoryItem inventoryItem)
+        {
+            var itemStats = GetCombatStatsFromProperties(inventoryItem.Item?.PropertiesJson);
+
+            return new InventoryItemDto
+            {
+                Id = inventoryItem.Id,
+                ShipId = inventoryItem.ShipId,
+                ItemCode = inventoryItem.ItemCode,
+                Quantity = inventoryItem.Quantity,
+                Item = inventoryItem.Item == null
+                    ? null
+                    : new ItemDto
+                    {
+                        Code = inventoryItem.Item.Code,
+                        Name = inventoryItem.Item.Name,
+                        Description = inventoryItem.Item.Description,
+                        Type = inventoryItem.Item.Type,
+                        Rarity = inventoryItem.Item.Rarity,
+                        MaxStackSize = inventoryItem.Item.MaxStackSize,
+                        AttackPower = itemStats.AttackPower,
+                        Armor = itemStats.Armor,
+                        Speed = itemStats.Speed,
+                        Maneuverability = itemStats.Maneuverability,
+                        HitRate = itemStats.HitRate,
+                        CriticalHitChance = itemStats.CriticalHitChance,
+                        CriticalHitDamage = itemStats.CriticalHitDamage,
+                        Cooldown = itemStats.Cooldown,
+                        PropertiesJson = inventoryItem.Item.PropertiesJson
+                    }
             };
         }
+
+        #endregion
     }
 }

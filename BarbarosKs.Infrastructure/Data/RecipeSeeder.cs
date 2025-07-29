@@ -26,7 +26,7 @@ namespace BarbarosKs.Infrastructure.Data
             int GetItemId(string itemName)
             {
                 var item = allItems.FirstOrDefault(i => i.Name.Equals(itemName, StringComparison.OrdinalIgnoreCase));
-                return item?.Id ?? 0;
+                return item?.Code ?? 0;
             }
 
             var recipes = new List<Recipe>();

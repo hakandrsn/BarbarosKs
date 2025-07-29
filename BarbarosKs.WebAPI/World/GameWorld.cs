@@ -1,6 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Numerics;
-using BarbarosKs.Domain.Entities; // Domain entity'lerini kullanmak için
+using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs; // Gerçek zamanlı oyun DTO'larını kullanmak için
 using BarbarosKs.WebAPI.Managers;
 using Vector3 = System.Numerics.Vector3; // System.Numerics.Vector3 kullanımı
@@ -12,9 +12,8 @@ namespace BarbarosKs.WebAPI.World
     /// oyun döngüsünü çalıştırır ve aksiyonları işler.
     /// MMO manager'ları ile entegre edilmiş
     /// </summary>
-    public class GameWorld
+    public class GameWorld(ILogger<GameWorld> logger)
     {
-        private ILogger<GameWorld> _logger;
         private ShipStatsManager? _shipStatsManager;
         private GameStateManager? _gameStateManager;
         private CombatManager? _combatManager;
@@ -30,11 +29,6 @@ namespace BarbarosKs.WebAPI.World
         private readonly ConcurrentDictionary<Guid, LastBroadcastData> _lastBroadcastPositions = new();
         private const float BROADCAST_POSITION_THRESHOLD = 0.1f; // 10cm hareket gerekiyor
         private const float BROADCAST_ROTATION_THRESHOLD = 2f; // 2 derece rotasyon gerekiyor
-
-        public GameWorld(ILogger<GameWorld> logger)
-        {
-            _logger = logger;
-        }
 
         /// <summary>
         /// Manager'ları inject eder (circular dependency'yi önlemek için)
@@ -62,11 +56,11 @@ namespace BarbarosKs.WebAPI.World
         /// <summary>
         /// Bir oyuncunun seçtiği gemiyi oyun dünyasına ekler.
         /// </summary>
-        public async Task AddShipToWorldAsync(Ship? ship)
+        public async Task AddShipToWorldAsync(Ship ship)
         {
             if (_activeShips.TryAdd(ship.Id, ship))
             {
-                _logger.LogInformation("Gemi dünyaya eklendi: ShipId={ShipId}, PlayerId={PlayerId}", ship.Id,
+                logger.LogInformation("Gemi dünyaya eklendi: ShipId={ShipId}, PlayerId={PlayerId}", ship.Id,
                     ship.PlayerId);
                 
                 // Ammo sistemini başlat
@@ -94,35 +88,24 @@ namespace BarbarosKs.WebAPI.World
         /// </summary>
         public List<Guid> RemoveShipsByPlayer(Guid playerId)
         {
-            var shipsToRemove = _activeShips.Values.Where(s => s.PlayerId == playerId).ToList();
+            var shipsToRemove = _activeShips.Values.Where(s => s != null && s.PlayerId == playerId).ToList();
             var removedShipIds = new List<Guid>();
 
-            foreach (var ship in shipsToRemove)
+            foreach (var ship in shipsToRemove.Where(ship => ship != null && _activeShips.TryRemove(ship.Id, out _)))
             {
-                if (_activeShips.TryRemove(ship.Id, out _))
-                {
-                    // Network optimizasyonu: Bu geminin son broadcast verilerini de temizle
-                    _lastBroadcastPositions.TryRemove(ship.Id, out _);
-                    
-                    // Manager cleanup
-                    if (_ammoManager != null)
-                    {
-                        _ammoManager.RemoveShipAmmoState(ship.Id);
-                    }
-                    
-                    if (_abilityManager != null)
-                    {
-                        _abilityManager.RemoveShipAbilityState(ship.Id);
-                    }
-                    
-                    if (_aoiManager != null)
-                    {
-                        _aoiManager.RemovePlayerAOI(ship.PlayerId);
-                    }
-                    
-                    removedShipIds.Add(ship.Id);
-                    _logger.LogInformation("Gemi dünyadan kaldırıldı: ShipId={ShipId}", ship.Id);
-                }
+                // Network optimizasyonu: Bu geminin son broadcast verilerini de temizle
+                if (ship == null) continue;
+                _lastBroadcastPositions.TryRemove(ship.Id, out _);
+
+                // Manager cleanup
+                _ammoManager?.RemoveShipAmmoState(ship.Id);
+
+                _abilityManager?.RemoveShipAbilityState(ship.Id);
+
+                _aoiManager?.RemovePlayerAOI(ship.PlayerId);
+
+                removedShipIds.Add(ship.Id);
+                logger.LogInformation("Gemi dünyadan kaldırıldı: ShipId={ShipId}", ship.Id);
             }
 
             return removedShipIds;
@@ -234,7 +217,7 @@ namespace BarbarosKs.WebAPI.World
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error processing ship action for {ShipId}", actingShip.Id);
+                logger.LogError(ex, "Error processing ship action for {ShipId}", actingShip.Id);
                 return new S2C_ActionFailedData { Reason = "Internal server error" };
             }
         }
@@ -306,7 +289,7 @@ namespace BarbarosKs.WebAPI.World
                 }
                 
                 // Velocity şimdilik ship entity'sinde saklanmıyor, gerekirse Ship domain modelini güncelle
-                _logger.LogDebug("Gemi pozisyonu güncellendi: ShipId={ShipId}, Position={Position}", shipId, position);
+                logger.LogDebug("Gemi pozisyonu güncellendi: ShipId={ShipId}, Position={Position}", shipId, position);
             }
         }
 

@@ -11,8 +11,8 @@ public class EquipmentSlot
     [Required] public Guid ShipId { get; private set; }
     [ForeignKey(nameof(ShipId))] public Ship Ship { get; private set; } = null!;
 
-    [Required] public int ItemId { get; private set; }
-    [ForeignKey(nameof(ItemId))] public Item Item { get; private set; } = null!;
+    [Required] public int ItemCode { get; private set; }
+    [ForeignKey(nameof(ItemCode))] public Item Item { get; private set; } = null!;
 
     [Required] public EquipmentSlotType SlotType { get; private set; }
 

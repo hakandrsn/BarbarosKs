@@ -4,6 +4,7 @@ using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace BarbarosKs.Infrastructure.Services
@@ -14,12 +15,12 @@ namespace BarbarosKs.Infrastructure.Services
     /// </summary>
     public class CrewService : ICrewService
     {
-        private readonly GameDbContext _context;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<CrewService> _logger;
 
-        public CrewService(GameDbContext context, ILogger<CrewService> logger)
+        public CrewService(IServiceScopeFactory scopeFactory, ILogger<CrewService> logger)
         {
-            _context = context ?? throw new ArgumentNullException(nameof(context));
+            _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
@@ -29,7 +30,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewTypes = await _context.CrewTypes
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewTypes = await context.CrewTypes
                     .OrderBy(ct => ct.Role)
                     .ThenBy(ct => ct.Tier)
                     .ToListAsync();
@@ -47,7 +51,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewTypes = await _context.CrewTypes
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewTypes = await context.CrewTypes
                     .Where(ct => ct.IsActive)
                     .OrderBy(ct => ct.Role)
                     .ThenBy(ct => ct.Tier)
@@ -66,7 +73,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewTypes = await _context.CrewTypes
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewTypes = await context.CrewTypes
                     .Where(ct => ct.Role == role && ct.IsActive)
                     .OrderBy(ct => ct.Tier)
                     .ToListAsync();
@@ -84,7 +94,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewTypes = await _context.CrewTypes
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewTypes = await context.CrewTypes
                     .Where(ct => ct.Tier == tier && ct.IsActive)
                     .OrderBy(ct => ct.Role)
                     .ToListAsync();
@@ -102,14 +115,17 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewType = await _context.CrewTypes
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewType = await context.CrewTypes
                     .FirstOrDefaultAsync(ct => ct.Id == id);
 
-                return crewType == null ? null : MapToDto(crewType);
+                return crewType != null ? MapToDto(crewType) : null;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving crew type with ID {Id}", id);
+                _logger.LogError(ex, "Error retrieving crew type by id {Id}", id);
                 throw;
             }
         }
@@ -118,14 +134,17 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewType = await _context.CrewTypes
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewType = await context.CrewTypes
                     .FirstOrDefaultAsync(ct => ct.Code == code);
 
-                return crewType == null ? null : MapToDto(crewType);
+                return crewType != null ? MapToDto(crewType) : null;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving crew type with code {Code}", code);
+                _logger.LogError(ex, "Error retrieving crew type by code {Code}", code);
                 throw;
             }
         }
@@ -138,7 +157,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var inventory = await _context.ShipCrewInventories
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var inventory = await context.ShipCrewInventories
                     .Include(sci => sci.CrewType)
                     .Where(sci => sci.ShipId == shipId)
                     .OrderBy(sci => sci.CrewType!.Role)
@@ -158,7 +180,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var inventory = await _context.ShipCrewInventories
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var inventory = await context.ShipCrewInventories
                     .Include(sci => sci.CrewType)
                     .Where(sci => sci.ShipId == shipId && sci.CrewType!.Role == role)
                     .OrderBy(sci => sci.CrewType!.Tier)
@@ -177,15 +202,18 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var ship = await _context.Ships.FindAsync(shipId);
-                var crewType = await _context.CrewTypes.FindAsync(crewTypeId);
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var ship = await context.Ships.FindAsync(shipId);
+                var crewType = await context.CrewTypes.FindAsync(crewTypeId);
 
                 if (ship == null || crewType == null || !crewType.IsActive)
                 {
                     return false;
                 }
 
-                var existingInventory = await _context.ShipCrewInventories
+                var existingInventory = await context.ShipCrewInventories
                     .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CrewTypeId == crewTypeId);
 
                 if (existingInventory != null)
@@ -195,10 +223,10 @@ namespace BarbarosKs.Infrastructure.Services
                 else
                 {
                     var newInventory = new ShipCrewInventory(shipId, crewTypeId, quantity);
-                    await _context.ShipCrewInventories.AddAsync(newInventory);
+                    await context.ShipCrewInventories.AddAsync(newInventory);
                 }
 
-                await _context.SaveChangesAsync();
+                await context.SaveChangesAsync();
                 return true;
             }
             catch (Exception ex)
@@ -212,7 +240,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var inventory = await _context.ShipCrewInventories
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var inventory = await context.ShipCrewInventories
                     .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CrewTypeId == crewTypeId);
 
                 if (inventory == null || !inventory.RemoveCrew(quantity))
@@ -222,10 +253,10 @@ namespace BarbarosKs.Infrastructure.Services
 
                 if (inventory.Quantity <= 0)
                 {
-                    _context.ShipCrewInventories.Remove(inventory);
+                    context.ShipCrewInventories.Remove(inventory);
                 }
 
-                await _context.SaveChangesAsync();
+                await context.SaveChangesAsync();
                 return true;
             }
             catch (Exception ex)
@@ -239,12 +270,15 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var inventories = await _context.ShipCrewInventories
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var inventories = await context.ShipCrewInventories
                     .Where(sci => sci.ShipId == shipId)
                     .ToListAsync();
 
-                _context.ShipCrewInventories.RemoveRange(inventories);
-                await _context.SaveChangesAsync();
+                context.ShipCrewInventories.RemoveRange(inventories);
+                await context.SaveChangesAsync();
                 return true;
             }
             catch (Exception ex)
@@ -262,7 +296,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var activeCrew = await _context.Ships
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var activeCrew = await context.Ships
                     .Where(s => s.Id == shipId)
                     .SelectMany(s => s.Crew)
                     .Where(c => c.IsActive)
@@ -313,7 +350,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var ship = await _context.Ships
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var ship = await context.Ships
                     .Include(s => s.Crew)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
@@ -348,7 +388,6 @@ namespace BarbarosKs.Infrastructure.Services
                         crewDto.TotalArmor += bonuses.Armor;
                         crewDto.TotalSpeed += bonuses.Speed;
                         crewDto.TotalManeuverability += bonuses.Maneuverability;
-                        crewDto.TotalCannonPower += bonuses.CannonPower;
                         crewDto.TotalHitRate += bonuses.HitRate;
                         crewDto.TotalCriticalHitChance += bonuses.CriticalHitChance;
                         crewDto.TotalCriticalHitDamage += bonuses.CriticalHitDamage;
@@ -375,8 +414,11 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var ship = await _context.Ships.FindAsync(shipId);
-                var crewType = await _context.CrewTypes.FindAsync(request.CrewTypeId);
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var ship = await context.Ships.FindAsync(shipId);
+                var crewType = await context.CrewTypes.FindAsync(request.CrewTypeId);
 
                 if (ship == null || crewType == null || !crewType.IsActive)
                 {
@@ -395,7 +437,7 @@ namespace BarbarosKs.Infrastructure.Services
                 if (result)
                 {
                     ship.TrySpendGold(totalCost);
-                    await _context.SaveChangesAsync();
+                    await context.SaveChangesAsync();
                 }
 
                 return result;
@@ -411,7 +453,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewType = await _context.CrewTypes.FindAsync(crewTypeId);
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewType = await context.CrewTypes.FindAsync(crewTypeId);
                 return crewType?.HireCost * quantity ?? 0;
             }
             catch (Exception ex)
@@ -425,16 +470,19 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
                 var fireValue = await CalculateFireValueAsync(crewTypeId, quantity);
                 var result = await RemoveCrewFromShipAsync(shipId, crewTypeId, quantity);
 
                 if (result && fireValue > 0)
                 {
-                    var ship = await _context.Ships.FindAsync(shipId);
+                    var ship = await context.Ships.FindAsync(shipId);
                     if (ship != null)
                     {
                         ship.AddGoldToShip(fireValue);
-                        await _context.SaveChangesAsync();
+                        await context.SaveChangesAsync();
                     }
                 }
 
@@ -451,7 +499,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crewType = await _context.CrewTypes.FindAsync(crewTypeId);
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crewType = await context.CrewTypes.FindAsync(crewTypeId);
                 return (crewType?.HireCost * quantity / 2) ?? 0;
             }
             catch (Exception ex)
@@ -469,7 +520,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var crew = await _context.Ships
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var crew = await context.Ships
                     .Where(s => s.Id == shipId)
                     .SelectMany(s => s.Crew)
                     .Where(c => c.IsActive && c.CanWork())
@@ -488,7 +542,10 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var ship = await _context.Ships
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var ship = await context.Ships
                     .Include(s => s.Crew)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
@@ -510,6 +567,9 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
                 var crewInventory = await GetShipCrewInventoryAsync(shipId);
                 var totalSalary = 0;
 

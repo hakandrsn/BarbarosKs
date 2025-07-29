@@ -7,7 +7,7 @@ namespace BarbarosKs.Shared.DTOs
     {
         public Guid Id { get; set; }
         public Guid ShipId { get; set; }
-        public int ItemId { get; set; }
+        public int ItemCode { get; set; }
         public EquipmentSlotType SlotType { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }

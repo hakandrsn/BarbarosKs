@@ -6,18 +6,10 @@ namespace BarbarosKs.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController : ControllerBase
+public class AuthController(IAuthService authService, ILogger<AuthController> logger) : ControllerBase
 {
-    private readonly IAuthService _authService;
-    private readonly ILogger<AuthController> _logger;
-
     // Sadece IAuthService ve ILogger'ı enjekte etmemiz yeterli.
     // ITokenService artık AuthService'in içinde kullanılıyor.
-    public AuthController(IAuthService authService, ILogger<AuthController> logger)
-    {
-        _authService = authService;
-        _logger = logger;
-    }
 
     /// <summary>
     /// Sistemin ayakta olup olmadığını kontrol etmek için basit bir endpoint.
@@ -50,7 +42,7 @@ public class AuthController : ControllerBase
             }
 
             // Tüm işi servis katmanına devret
-            var createdAccountDto = await _authService.RegisterAsync(request);
+            var createdAccountDto = await authService.RegisterAsync(request);
 
             return createdAccountDto == null ?
                 // Bu durum normalde RegisterAsync'in hata fırlatmasıyla yakalanır,
@@ -65,7 +57,7 @@ public class AuthController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Register endpoint'inde beklenmedik hata.");
+            logger.LogError(ex, "Register endpoint'inde beklenmedik hata.");
             return StatusCode(500, new { Message = "Sunucuda bir hata oluştu." });
         }
     }
@@ -81,7 +73,7 @@ public class AuthController : ControllerBase
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var authResponse = await _authService.LoginAsync(request);
+            var authResponse = await authService.LoginAsync(request);
 
             // Servis null dönerse veya içindeki Success flag'i false ise, bu başarısız bir giriştir.
             if (authResponse is not { Success: true })
@@ -94,7 +86,7 @@ public class AuthController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Login endpoint'inde beklenmedik hata.");
+            logger.LogError(ex, "Login endpoint'inde beklenmedik hata.");
             return StatusCode(500, new AuthResponseDto { Success = false, Message = "Sunucuda bir hata oluştu." });
         }
     }

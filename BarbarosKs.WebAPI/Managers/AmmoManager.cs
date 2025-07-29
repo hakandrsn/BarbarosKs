@@ -1,75 +1,151 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.ValueObjects;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.WebAPI.World;
+using StackExchange.Redis;
+using System.Text.Json;
 
 namespace BarbarosKs.WebAPI.Managers
 {
     /// <summary>
-    /// Ammo/Gülle sistemi yöneticisi
+    /// Ammo/Gülle sistemi yöneticisi - Redis tabanlı
     /// Space attack için gülle kullanımı ve yönetimi
-    /// IServiceScopeFactory pattern kullanır (MMO architecture için)
+    /// Milyonlarca işlem için optimize edilmiş
     /// </summary>
     public class AmmoManager
     {
         private readonly ILogger<AmmoManager> _logger;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly GameWorld _gameWorld;
+        private readonly IDatabase _redisDb;
 
-        // Ammo tracking
-        private readonly ConcurrentDictionary<Guid, ShipAmmoState> _shipAmmoStates = new();
-        
+        // Redis Keys
+        private const string AMMO_PREFIX = "ammo:";
+        private const string CANNONBALL_STATS_PREFIX = "cannonball:stats:";
+        private const string CANNONBALL_TYPES_PREFIX = "cannonball:types:";
+
         // Ammo configuration
         private const int DEFAULT_AMMO_CAPACITY = 100;
         private const int AMMO_PER_ATTACK = 1;
         private const double RELOAD_TIME_SECONDS = 3.0;
+        private const int REDIS_EXPIRY_HOURS = 24;
 
         public AmmoManager(
-            ILogger<AmmoManager> logger, 
+            ILogger<AmmoManager> logger,
             IServiceScopeFactory scopeFactory,
-            GameWorld gameWorld)
+            GameWorld gameWorld,
+            IConnectionMultiplexer redis)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
             _gameWorld = gameWorld ?? throw new ArgumentNullException(nameof(gameWorld));
+            _redisDb = redis.GetDatabase();
         }
 
         /// <summary>
-        /// Ship'in ammo durumunu başlatır
+        /// Ship'in ammo state'ini database'den alıp Redis'e yükler
         /// </summary>
         public async Task InitializeShipAmmoAsync(Guid shipId)
         {
             try
             {
-                // Scope yaratıp scoped servisleri al
+                _logger.LogDebug("Initializing ammo for ship {ShipId}", shipId);
+                
                 using var scope = _scopeFactory.CreateScope();
                 var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
-                
+
                 // Ship'in inventory'sinden gülle verilerini al
                 var cannonballInventory = await cannonballService.GetShipCannonballInventoryAsync(shipId);
+                var shipCannonballInventoryDtos = cannonballInventory.ToArray();
 
-                var shipCannonballInventoryDtos = cannonballInventory as ShipCannonballInventoryDto[] ?? cannonballInventory.ToArray();
+                _logger.LogDebug("Found {Count} cannonball types for ship {ShipId}: {Types}", 
+                    shipCannonballInventoryDtos.Length, shipId, 
+                    string.Join(", ", shipCannonballInventoryDtos.Select(cb => $"{cb.CannonballCode}:{cb.Quantity}")));
+
+                if (!shipCannonballInventoryDtos.Any())
+                {
+                    _logger.LogWarning("No cannonball inventory found for ship {ShipId}", shipId);
+                    return;
+                }
+
+                // Redis'e ammo state'ini kaydet
                 var ammoState = new ShipAmmoState
                 {
                     ShipId = shipId,
                     TotalAmmo = shipCannonballInventoryDtos.Sum(cb => cb.Quantity),
                     CurrentAmmo = shipCannonballInventoryDtos.Sum(cb => cb.Quantity),
-                    CannonballTypes = shipCannonballInventoryDtos.ToDictionary(cb => cb.CannonballCode, cb => cb.Quantity),
+                    CannonballTypes =
+                        shipCannonballInventoryDtos.ToDictionary(cb => cb.CannonballCode, cb => cb.Quantity),
                     SelectedCannonballType = shipCannonballInventoryDtos.FirstOrDefault()?.CannonballCode ?? 0,
                     LastReloadTime = DateTime.UtcNow,
                     IsReloading = false,
                     MaxCapacity = DEFAULT_AMMO_CAPACITY
                 };
 
-                _shipAmmoStates.TryAdd(shipId, ammoState);
-                
-                _logger.LogDebug("Initialized ammo for ship {ShipId}: {CurrentAmmo}/{TotalAmmo}", 
-                    shipId, ammoState.CurrentAmmo, ammoState.TotalAmmo);
+                var ammoKey = $"{AMMO_PREFIX}{shipId}";
+                var ammoJson = JsonSerializer.Serialize(ammoState);
+                await _redisDb.StringSetAsync(ammoKey, ammoJson, TimeSpan.FromHours(REDIS_EXPIRY_HOURS));
+
+                _logger.LogInformation("Initialized ammo for ship {ShipId}: {CurrentAmmo}/{TotalAmmo}, SelectedType: {SelectedType}, Types: {Types}",
+                    shipId, ammoState.CurrentAmmo, ammoState.TotalAmmo, ammoState.SelectedCannonballType,
+                    string.Join(", ", ammoState.CannonballTypes.Select(kvp => $"{kvp.Key}:{kvp.Value}")));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error initializing ammo for ship {ShipId}", shipId);
+            }
+        }
+
+        /// <summary>
+        /// Redis'ten ship ammo state'ini getirir
+        /// </summary>
+        private async Task<ShipAmmoState?> GetShipAmmoStateAsync(Guid shipId)
+        {
+            try
+            {
+                var ammoKey = $"{AMMO_PREFIX}{shipId}";
+                var ammoJson = await _redisDb.StringGetAsync(ammoKey);
+                
+                if (!ammoJson.HasValue)
+                {
+                    _logger.LogDebug("No ammo state found in Redis for ship {ShipId}", shipId);
+                    return null;
+                }
+
+                _logger.LogInformation("ammojson {ammoJson}", ammoJson);
+                var ammoState = JsonSerializer.Deserialize<ShipAmmoState>(ammoJson);
+                
+                if (ammoState != null)
+                {
+                    _logger.LogDebug("Retrieved ammo state for ship {ShipId}: CurrentAmmo={CurrentAmmo}, IsReloading={IsReloading}, LastReloadTime={LastReloadTime}", 
+                        shipId, ammoState.CurrentAmmo, ammoState.IsReloading, ammoState.LastReloadTime);
+                }
+                
+                return ammoState;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting ammo state for ship {ShipId}", shipId);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Ship ammo state'ini Redis'e kaydeder
+        /// </summary>
+        private async Task SaveShipAmmoStateAsync(ShipAmmoState ammoState)
+        {
+            try
+            {
+                var ammoKey = $"{AMMO_PREFIX}{ammoState.ShipId}";
+                var ammoJson = JsonSerializer.Serialize(ammoState);
+                await _redisDb.StringSetAsync(ammoKey, ammoJson, TimeSpan.FromHours(REDIS_EXPIRY_HOURS));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error saving ammo state for ship {ShipId}", ammoState.ShipId);
             }
         }
 
@@ -80,32 +156,48 @@ namespace BarbarosKs.WebAPI.Managers
         {
             try
             {
-                if (!_shipAmmoStates.TryGetValue(shipId, out var ammoState))
+                _logger.LogDebug("consume ammo {ShipId}", shipId);
+                var ammoState = await GetShipAmmoStateAsync(shipId);
+                _logger.LogDebug("consume ammo {ammoState}", ammoState);
+                if (ammoState == null)
                 {
+                    _logger.LogDebug("No ammo state found, initializing for ship {ShipId}", shipId);
+                    // Redis'ten eski state'i temizle
+                    var ammoKey = $"{AMMO_PREFIX}{shipId}";
+                    await _redisDb.KeyDeleteAsync(ammoKey);
+                    
                     await InitializeShipAmmoAsync(shipId);
-                    if (!_shipAmmoStates.TryGetValue(shipId, out ammoState))
+                    ammoState = await GetShipAmmoStateAsync(shipId);
+                    if (ammoState == null)
                     {
+                        _logger.LogError("Failed to initialize ammo state for ship {ShipId}", shipId);
                         return AmmoCheckResult.Failed("Ammo state not found");
                     }
                 }
 
-                // Reload kontrolü
+                // Reload kontrolü - reload süresi geçmişse IsReloading'i false yap
                 if (ammoState.IsReloading)
                 {
                     var reloadTimeRemaining = RELOAD_TIME_SECONDS - (DateTime.UtcNow - ammoState.LastReloadTime).TotalSeconds;
                     if (reloadTimeRemaining > 0)
                     {
+                        _logger.LogDebug("Ship {ShipId} is still reloading. {TimeRemaining:F1}s remaining", 
+                            shipId, reloadTimeRemaining);
                         return AmmoCheckResult.Failed($"Reloading... {reloadTimeRemaining:F1}s remaining");
                     }
                     else
                     {
+                        // Reload süresi geçmiş, IsReloading'i false yap
                         ammoState.IsReloading = false;
+                        _logger.LogDebug("Ship {ShipId} reload completed", shipId);
                     }
                 }
 
                 // Ammo kontrolü
                 if (ammoState.CurrentAmmo < AMMO_PER_ATTACK)
                 {
+                    _logger.LogWarning("Ship {ShipId} has no ammunition. Current: {CurrentAmmo}, Required: {RequiredAmmo}", 
+                        shipId, ammoState.CurrentAmmo, AMMO_PER_ATTACK);
                     return AmmoCheckResult.Failed("No ammunition");
                 }
 
@@ -120,6 +212,8 @@ namespace BarbarosKs.WebAPI.Managers
                     
                     if (alternativeType.Key == 0)
                     {
+                        _logger.LogWarning("Ship {ShipId} has no usable ammunition. Available types: {Types}", 
+                            shipId, string.Join(", ", ammoState.CannonballTypes.Select(kvp => $"{kvp.Key}:{kvp.Value}")));
                         return AmmoCheckResult.Failed("No usable ammunition");
                     }
                     
@@ -134,13 +228,17 @@ namespace BarbarosKs.WebAPI.Managers
                 ammoState.LastReloadTime = DateTime.UtcNow;
                 ammoState.IsReloading = true;
 
+                _logger.LogDebug("Consumed ammo for ship {ShipId}. Remaining: {RemainingAmmo}, SelectedType: {SelectedType}", 
+                    shipId, ammoState.CurrentAmmo, ammoState.SelectedCannonballType);
+
+                // Redis'e kaydet
+                await SaveShipAmmoStateAsync(ammoState);
+
                 // Database'e sync (async)
                 _ = Task.Run(async () => await SyncAmmoToDatabase(shipId, ammoState));
 
-                // Gülle bonuslarını al
-                using var scope = _scopeFactory.CreateScope();
-                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
-                var cannonballBonuses = await cannonballService.GetCannonballBonusesAsync(ammoState.SelectedCannonballType);
+                // Gülle bonuslarını Redis'ten al
+                var cannonballBonuses = await GetCannonballBonusesFromRedisAsync(ammoState.SelectedCannonballType);
 
                 return AmmoCheckResult.Success(new AmmoConsumeData
                 {
@@ -159,15 +257,61 @@ namespace BarbarosKs.WebAPI.Managers
         }
 
         /// <summary>
+        /// Redis'ten cannonball bonuslarını getirir
+        /// </summary>
+        private async Task<CannonballBonuses> GetCannonballBonusesFromRedisAsync(int cannonballCode)
+        {
+            try
+            {
+                var statsKey = $"{CANNONBALL_STATS_PREFIX}{cannonballCode}";
+                var statsJson = await _redisDb.StringGetAsync(statsKey);
+
+                if (statsJson.HasValue)
+                {
+                    return JsonSerializer.Deserialize<CannonballBonuses>(statsJson) ?? new CannonballBonuses();
+                }
+
+                // Redis'te yoksa database'den al ve cache'le
+                using var scope = _scopeFactory.CreateScope();
+                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
+                var bonuses = await cannonballService.GetCannonballBonusesAsync(cannonballCode);
+
+                // Redis'e cache'le
+                var bonusesJson = JsonSerializer.Serialize(bonuses);
+                await _redisDb.StringSetAsync(statsKey, bonusesJson, TimeSpan.FromHours(REDIS_EXPIRY_HOURS));
+
+                return bonuses;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting cannonball bonuses from Redis for code {Code}", cannonballCode);
+                return new CannonballBonuses();
+            }
+        }
+
+        /// <summary>
         /// Ship'in mevcut ammo durumunu getirir
         /// </summary>
-        public AmmoStatus? GetAmmoStatus(Guid shipId)
+        public async Task<AmmoStatus?> GetAmmoStatus(Guid shipId)
         {
-            if (!_shipAmmoStates.TryGetValue(shipId, out var ammoState))
+            var ammoState = await GetShipAmmoStateAsync(shipId);
+            if (ammoState == null)
                 return null;
 
-            var reloadTimeRemaining = ammoState.IsReloading ? 
-                Math.Max(0, RELOAD_TIME_SECONDS - (DateTime.UtcNow - ammoState.LastReloadTime).TotalSeconds) : 0;
+            // Reload kontrolü - reload süresi geçmişse IsReloading'i false yap
+            if (ammoState.IsReloading)
+            {
+                var reloadTimeRemaining = RELOAD_TIME_SECONDS - (DateTime.UtcNow - ammoState.LastReloadTime).TotalSeconds;
+                if (reloadTimeRemaining <= 0)
+                {
+                    ammoState.IsReloading = false;
+                    await SaveShipAmmoStateAsync(ammoState);
+                }
+            }
+
+            var finalReloadTimeRemaining = ammoState.IsReloading
+                ? Math.Max(0, RELOAD_TIME_SECONDS - (DateTime.UtcNow - ammoState.LastReloadTime).TotalSeconds)
+                : 0;
 
             return new AmmoStatus
             {
@@ -178,7 +322,7 @@ namespace BarbarosKs.WebAPI.Managers
                 SelectedCannonballType = ammoState.SelectedCannonballType,
                 CannonballTypes = ammoState.CannonballTypes.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
                 IsReloading = ammoState.IsReloading,
-                ReloadTimeRemaining = reloadTimeRemaining,
+                ReloadTimeRemaining = finalReloadTimeRemaining,
                 AmmoPercentage = ammoState.TotalAmmo > 0 ? (float)ammoState.CurrentAmmo / ammoState.TotalAmmo * 100 : 0
             };
         }
@@ -190,7 +334,8 @@ namespace BarbarosKs.WebAPI.Managers
         {
             try
             {
-                if (!_shipAmmoStates.TryGetValue(shipId, out var ammoState))
+                var ammoState = await GetShipAmmoStateAsync(shipId);
+                if (ammoState == null)
                     return false;
 
                 if (!ammoState.CannonballTypes.ContainsKey(newCannonballTypeId))
@@ -200,10 +345,11 @@ namespace BarbarosKs.WebAPI.Managers
                     return false;
 
                 ammoState.SelectedCannonballType = newCannonballTypeId;
-                
-                _logger.LogDebug("Changed cannonball type to {Type} for ship {ShipId}", 
+                await SaveShipAmmoStateAsync(ammoState);
+
+                _logger.LogDebug("Changed cannonball type to {Type} for ship {ShipId}",
                     newCannonballTypeId, shipId);
-                
+
                 return true;
             }
             catch (Exception ex)
@@ -220,13 +366,28 @@ namespace BarbarosKs.WebAPI.Managers
         {
             try
             {
-                if (!_shipAmmoStates.TryGetValue(shipId, out var ammoState))
+                var ammoState = await GetShipAmmoStateAsync(shipId);
+                if (ammoState == null)
                     return false;
+
+                // Eğer reload süresi geçmişse hemen reload yap
+                if (ammoState.IsReloading)
+                {
+                    var reloadTimeRemaining = RELOAD_TIME_SECONDS - (DateTime.UtcNow - ammoState.LastReloadTime).TotalSeconds;
+                    if (reloadTimeRemaining > 0)
+                    {
+                        _logger.LogDebug("Ship {ShipId} is still reloading. {TimeRemaining:F1}s remaining", 
+                            shipId, reloadTimeRemaining);
+                        return false;
+                    }
+                }
 
                 // Full reload yap
                 ammoState.CurrentAmmo = ammoState.TotalAmmo;
                 ammoState.IsReloading = false;
                 ammoState.LastReloadTime = DateTime.UtcNow;
+
+                await SaveShipAmmoStateAsync(ammoState);
 
                 _logger.LogDebug("Reloaded ammo for ship {ShipId}: {CurrentAmmo}", shipId, ammoState.CurrentAmmo);
                 return true;
@@ -245,7 +406,11 @@ namespace BarbarosKs.WebAPI.Managers
         {
             try
             {
-                _shipAmmoStates.TryRemove(shipId, out _);
+                // Redis'ten sil
+                var ammoKey = $"{AMMO_PREFIX}{shipId}";
+                await _redisDb.KeyDeleteAsync(ammoKey);
+
+                // Yeniden initialize et
                 await InitializeShipAmmoAsync(shipId);
             }
             catch (Exception ex)
@@ -255,20 +420,23 @@ namespace BarbarosKs.WebAPI.Managers
         }
 
         /// <summary>
-        /// Database ile sync
+        /// Ammo state'ini database'e sync eder
         /// </summary>
         private async Task SyncAmmoToDatabase(Guid shipId, ShipAmmoState ammoState)
         {
             try
             {
-                // Her gülle tipi için inventory'yi güncelle
                 using var scope = _scopeFactory.CreateScope();
                 var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
+
                 foreach (var cannonballType in ammoState.CannonballTypes)
                 {
                     await cannonballService.UpdateShipCannonballQuantityAsync(
                         shipId, cannonballType.Key, cannonballType.Value);
                 }
+
+                _logger.LogDebug("Synced ammo to database for ship {ShipId}: {TotalAmmo}",
+                    shipId, ammoState.TotalAmmo);
             }
             catch (Exception ex)
             {
@@ -279,31 +447,100 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Ship disconnected olduğunda ammo state'ini temizler
         /// </summary>
-        public void RemoveShipAmmoState(Guid shipId)
+        public async Task RemoveShipAmmoState(Guid shipId)
         {
-            _shipAmmoStates.TryRemove(shipId, out _);
-            _logger.LogDebug("Removed ammo state for ship {ShipId}", shipId);
+            try
+            {
+                var ammoKey = $"{AMMO_PREFIX}{shipId}";
+                await _redisDb.KeyDeleteAsync(ammoKey);
+                _logger.LogDebug("Removed ammo state for ship {ShipId}", shipId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error removing ammo state for ship {ShipId}", shipId);
+            }
+        }
+
+        /// <summary>
+        /// Tüm cannonball tiplerini Redis'e cache'ler (API başlangıcında çağrılır)
+        /// </summary>
+        public async Task CacheAllCannonballTypesAsync()
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
+
+                var cannonballTypes = await cannonballService.GetAllCannonballTypesAsync();
+
+                foreach (var cannonballType in cannonballTypes)
+                {
+                    var statsKey = $"{CANNONBALL_STATS_PREFIX}{cannonballType.Code}";
+                    var typeKey = $"{CANNONBALL_TYPES_PREFIX}{cannonballType.Code}";
+
+                    // Stats'ları cache'le
+                    var bonuses = await cannonballService.GetCannonballBonusesAsync(cannonballType.Code);
+                    var bonusesJson = JsonSerializer.Serialize(bonuses);
+                    await _redisDb.StringSetAsync(statsKey, bonusesJson, TimeSpan.FromHours(REDIS_EXPIRY_HOURS));
+
+                    // Type bilgilerini cache'le
+                    var typeJson = JsonSerializer.Serialize(cannonballType);
+                    await _redisDb.StringSetAsync(typeKey, typeJson, TimeSpan.FromHours(REDIS_EXPIRY_HOURS));
+                }
+
+                _logger.LogInformation("Cached {Count} cannonball types to Redis", cannonballTypes.Count());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error caching cannonball types to Redis");
+            }
         }
 
         /// <summary>
         /// Ammo statistics
         /// </summary>
-        public AmmoStatistics GetAmmoStatistics()
+        public async Task<AmmoStatistics> GetAmmoStatistics()
         {
-            var totalShips = _shipAmmoStates.Count;
-            var totalAmmo = _shipAmmoStates.Values.Sum(state => state.CurrentAmmo);
-            var averageAmmo = totalShips > 0 ? (float)totalAmmo / totalShips : 0;
-            var shipsReloading = _shipAmmoStates.Values.Count(state => state.IsReloading);
-
-            return new AmmoStatistics
+            try
             {
-                TotalTrackedShips = totalShips,
-                TotalAmmo = totalAmmo,
-                AverageAmmoPerShip = averageAmmo,
-                ShipsCurrentlyReloading = shipsReloading,
-                ReloadTimeSeconds = RELOAD_TIME_SECONDS,
-                AmmoPerAttack = AMMO_PER_ATTACK
-            };
+                var ammoKeys = await _redisDb.ExecuteAsync("KEYS", $"{AMMO_PREFIX}*");
+                var totalShips = ((RedisResult[])ammoKeys).Length;
+
+                var totalAmmo = 0;
+                var shipsReloading = 0;
+
+                foreach (var key in (RedisResult[])ammoKeys)
+                {
+                    var ammoJson = await _redisDb.StringGetAsync((string)key);
+                    if (ammoJson.HasValue)
+                    {
+                        var ammoState = JsonSerializer.Deserialize<ShipAmmoState>(ammoJson);
+                        if (ammoState != null)
+                        {
+                            totalAmmo += ammoState.CurrentAmmo;
+                            if (ammoState.IsReloading)
+                                shipsReloading++;
+                        }
+                    }
+                }
+
+                var averageAmmo = totalShips > 0 ? (float)totalAmmo / totalShips : 0;
+
+                return new AmmoStatistics
+                {
+                    TotalTrackedShips = totalShips,
+                    TotalAmmo = totalAmmo,
+                    AverageAmmoPerShip = averageAmmo,
+                    ShipsCurrentlyReloading = shipsReloading,
+                    ReloadTimeSeconds = RELOAD_TIME_SECONDS,
+                    AmmoPerAttack = AMMO_PER_ATTACK
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting ammo statistics");
+                return new AmmoStatistics();
+            }
         }
     }
 
@@ -327,10 +564,10 @@ namespace BarbarosKs.WebAPI.Managers
         public string Message { get; set; } = string.Empty;
         public AmmoConsumeData? ConsumeData { get; set; }
 
-        public static AmmoCheckResult Success(AmmoConsumeData data) => 
+        public static AmmoCheckResult Success(AmmoConsumeData data) =>
             new() { IsSuccess = true, Message = "Success", ConsumeData = data };
 
-        public static AmmoCheckResult Failed(string message) => 
+        public static AmmoCheckResult Failed(string message) =>
             new() { IsSuccess = false, Message = message };
     }
 
@@ -367,4 +604,4 @@ namespace BarbarosKs.WebAPI.Managers
     }
 
     #endregion
-} 
+}

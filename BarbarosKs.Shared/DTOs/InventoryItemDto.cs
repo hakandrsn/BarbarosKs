@@ -6,7 +6,7 @@ namespace BarbarosKs.Shared.DTOs
     {
         public Guid Id { get; set; }
         public Guid ShipId { get; set; }
-        public int ItemId { get; set; }
+        public int ItemCode { get; set; }
         public int Quantity { get; set; }
         
         // İlgili eşya bilgisi

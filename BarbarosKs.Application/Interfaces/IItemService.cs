@@ -1,98 +1,51 @@
+using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.stats;
 
 namespace BarbarosKs.Application.Interfaces
 {
     /// <summary>
-    /// Item yönetimi için service interface'i
+    /// Item ile ilgili işlemleri tanımlar
     /// </summary>
     public interface IItemService
     {
         /// <summary>
-        /// Yeni bir item oluşturur
+        /// Item'ı Code ile getirir
         /// </summary>
-        /// <param name="request">Item oluşturma isteği</param>
-        /// <returns>Oluşturulan item DTO'su</returns>
-        Task<ItemDto?> CreateItemAsync(CreateItemRequestDto request);
+        /// <param name="itemCode">Item code</param>
+        /// <returns>Item entity'si</returns>
+        Task<Item?> GetItemByCodeAsync(int itemCode);
 
         /// <summary>
-        /// ID'ye göre item getirir
+        /// Ship'in equipment bonuslarını hesaplar
         /// </summary>
-        /// <param name="itemId">Item ID'si</param>
-        /// <returns>Item DTO'su veya null</returns>
-        Task<ItemDto?> GetItemByIdAsync(int itemId);
+        /// <param name="shipId">Ship ID</param>
+        /// <returns>Stats bonusları</returns>
+        Task<StatsBonusDto> GetShipEquipmentBonusesAsync(Guid shipId);
 
         /// <summary>
-        /// Tüm itemları getirir (sayfalama ile)
+        /// Ship'in inventory item'larını getirir
         /// </summary>
-        /// <param name="page">Sayfa numarası (1'den başlar)</param>
-        /// <param name="pageSize">Sayfa boyutu</param>
-        /// <returns>Item listesi</returns>
-        Task<IEnumerable<ItemDto>> GetAllItemsAsync(int page = 1, int pageSize = 50);
+        /// <param name="shipId">Ship ID</param>
+        /// <returns>Inventory item listesi</returns>
+        Task<IEnumerable<InventoryItemDto>> GetShipInventoryItemsAsync(Guid shipId);
 
         /// <summary>
-        /// Item tipine göre itemları getirir
+        /// Ship'e item ekler
         /// </summary>
-        /// <param name="itemType">Item tipi</param>
-        /// <returns>Item listesi</returns>
-        Task<IEnumerable<ItemDto>> GetItemsByTypeAsync(Shared.Enums.ItemType itemType);
+        /// <param name="shipId">Ship ID</param>
+        /// <param name="itemCode">Item code</param>
+        /// <param name="quantity">Miktar</param>
+        /// <returns>İşlem başarılı mı</returns>
+        Task<bool> AddItemToShipAsync(Guid shipId, int itemCode, int quantity = 1);
 
         /// <summary>
-        /// Item adına göre arama yapar
+        /// Ship'ten item çıkarır
         /// </summary>
-        /// <param name="searchTerm">Arama terimi</param>
-        /// <returns>Eşleşen item listesi</returns>
-        Task<IEnumerable<ItemDto>> SearchItemsAsync(string searchTerm);
-
-        /// <summary>
-        /// Item bilgilerini günceller
-        /// </summary>
-        /// <param name="itemId">Item ID'si</param>
-        /// <param name="request">Güncelleme isteği</param>
-        /// <returns>Güncellenen item DTO'su</returns>
-        Task<ItemDto?> UpdateItemAsync(int itemId, CreateItemRequestDto request);
-
-        /// <summary>
-        /// Item'ı siler (soft delete)
-        /// </summary>
-        /// <param name="itemId">Item ID'si</param>
-        /// <returns>Silme işlemi başarılı mı</returns>
-        Task<bool> DeleteItemAsync(int itemId);
-
-        /// <summary>
-        /// Cannonball tipindeki itemları getirir (hasar sisteminde kullanmak için)
-        /// </summary>
-        /// <returns>Cannonball item listesi</returns>
-        Task<IEnumerable<ItemDto>> GetCannonballsAsync();
-
-        /// <summary>
-        /// Belirli bir player'ın sahip olduğu itemları getirir
-        /// </summary>
-        /// <param name="playerId">Player ID'si</param>
-        /// <returns>Player'ın inventory'sindeki item listesi</returns>
-        Task<IEnumerable<InventoryItemDto>> GetPlayerItemsAsync(int playerId);
-
-        /// <summary>
-        /// Ship'in sahip olduğu cannonball'ları getirir
-        /// </summary>
-        /// <param name="shipId">Ship ID'si</param>
-        /// <returns>Ship'in inventory'sindeki cannonball listesi</returns>
-        Task<IEnumerable<InventoryItemDto>> GetShipCannonballsAsync(Guid shipId);
-
-        /// <summary>
-        /// Ship'e cannonball ekler (satın alma veya loot için)
-        /// </summary>
-        /// <param name="shipId">Ship ID'si</param>
-        /// <param name="cannonballItemId">Cannonball Item ID'si</param>
-        /// <param name="quantity">Eklenecek miktar</param>
-        /// <returns>Ekleme işlemi başarılı mı</returns>
-        Task<bool> AddCannonballToShipAsync(Guid shipId, int cannonballItemId, int quantity);
-
-        /// <summary>
-        /// Ship'in aktif cannonball tipini değiştirir
-        /// </summary>
-        /// <param name="shipId">Ship ID'si</param>
-        /// <param name="cannonballTypeCode">Cannonball item code'u</param>
-        /// <returns>Değiştirme işlemi başarılı mı</returns>
-        Task<bool> SetActiveCannonballAsync(Guid shipId, int cannonballTypeCode);
+        /// <param name="shipId">Ship ID</param>
+        /// <param name="itemCode">Item code</param>
+        /// <param name="quantity">Miktar</param>
+        /// <returns>İşlem başarılı mı</returns>
+        Task<bool> RemoveItemFromShipAsync(Guid shipId, int itemCode, int quantity = 1);
     }
 } 

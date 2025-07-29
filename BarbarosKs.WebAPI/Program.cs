@@ -2,7 +2,9 @@ using System.Text;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
+using BarbarosKs.WebAPI.Managers;
 using BarbarosKs.WebAPI.Security;
+using BarbarosKs.WebAPI.World;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -123,13 +125,39 @@ builder.Services.AddDbContext<GameDbContext>(options =>
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
-builder.Services.AddScoped<IItemService, ItemService>();
 builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 builder.Services.AddScoped<ICannonballService, CannonballService>();
 builder.Services.AddScoped<ICrewService, CrewService>();
+builder.Services.AddScoped<IInventoryService, InventoryService>();
+builder.Services.AddScoped<IItemService, ItemService>();
+
+// Manager'ları kaydet
+builder.Services.AddSingleton<GameWorld>();
+builder.Services.AddSingleton<ShipStatsManager>();
+builder.Services.AddSingleton<CombatManager>();
+builder.Services.AddSingleton<AmmoManager>();
+builder.Services.AddSingleton<AOIManager>();
+builder.Services.AddSingleton<GameStateManager>();
+builder.Services.AddSingleton<AbilityManager>();
 
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
+
+// Manager'ları birbirlerine inject et
+using (var scope = app.Services.CreateScope())
+{
+    var gameWorld = scope.ServiceProvider.GetRequiredService<GameWorld>();
+    var shipStatsManager = scope.ServiceProvider.GetRequiredService<ShipStatsManager>();
+    var combatManager = scope.ServiceProvider.GetRequiredService<CombatManager>();
+    var ammoManager = scope.ServiceProvider.GetRequiredService<AmmoManager>();
+    var aoiManager = scope.ServiceProvider.GetRequiredService<AOIManager>();
+    var gameStateManager = scope.ServiceProvider.GetRequiredService<GameStateManager>();
+    var abilityManager = scope.ServiceProvider.GetRequiredService<AbilityManager>();
+
+    // Cross-manager injections
+    gameWorld.InjectManagers(shipStatsManager, gameStateManager, combatManager, aoiManager, ammoManager, abilityManager);
+    combatManager.InjectManagers(ammoManager, aoiManager);
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -156,7 +184,19 @@ using (var scope = app.Services.CreateScope())
     // Apply migrations
     await context.Database.MigrateAsync();
     
-    // // Seed cannonball types
+    // Cache cannonball types to Redis (API başlangıcında)
+    try
+    {
+        var ammoManager = scope.ServiceProvider.GetRequiredService<AmmoManager>();
+        await ammoManager.CacheAllCannonballTypesAsync();
+        logger.LogInformation("✅ Cannonball types cached to Redis successfully");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "❌ Failed to cache cannonball types to Redis");
+    }
+    
+    // Seed cannonball types
     // await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
     // await RoleSeeder.SeedRolesAsync(context, logger);
     //

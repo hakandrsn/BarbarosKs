@@ -419,7 +419,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     SkillCooldownReduction = table.Column<float>(type: "real", nullable: false),
                     DodgeChance = table.Column<float>(type: "real", nullable: false),
                     HealingPower = table.Column<float>(type: "real", nullable: false),
-                    HealingCannonPower = table.Column<float>(type: "real", nullable: false),
                     HealingHitRate = table.Column<float>(type: "real", nullable: false),
                     HealingCriticalChance = table.Column<float>(type: "real", nullable: false),
                     HealingCriticalMultiplier = table.Column<float>(type: "real", nullable: false),

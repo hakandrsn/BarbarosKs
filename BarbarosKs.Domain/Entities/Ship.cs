@@ -93,7 +93,7 @@ namespace BarbarosKs.Domain.Entities
             }
         }
 
-        public bool IsActive { get; private set; }
+        public bool IsActive { get; set; }
 
         // --- TEMEL STATLAR ---
         public int CurrentHull { get; private set; } // Can Puanı (HP)
@@ -104,25 +104,21 @@ namespace BarbarosKs.Domain.Entities
         // --- SAVAŞ STATLARı ---
         public float AttackPower { get; private set; } // Normal saldırı gücü
 
-        public float
-            AttackRate { get; private set; } // Saldırı hızı (saniye cinsinden ateş aralığı) - Varsayılan: 15 saniye
-
         public float Range { get; private set; } // Menzili (saniye cinsinden)
         public float Cooldown { get; private set; }
         public float Armor { get; private set; } // Zırh (gelen hasarı azaltma oranı %)
         public float Speed { get; private set; } // Hız
         public float Maneuverability { get; private set; } // Manevra Kabiliyeti
-        public float CannonPower { get; private set; } // Normal top gücü (çarpan)
         public float HitRate { get; private set; } // Normal top isabet oranı (%)
         public float CriticalHitChance { get; private set; } // Normal top kritik vuruş şansı (%)
-        public float CriticalHitDamage { get; private set; } // Normal top kritik vuruş hasarı (çarpan)
+
+        public float CriticalHitMultiplier { get; private set; } // Normal top kritik vuruş hasarı (çarpan)
         public float SkillPower { get; private set; } // Yetenek gücü (çarpan)
         public float SkillCooldownReduction { get; private set; } // Yetenek bekleme süresi azaltma (%)
         public float DodgeChance { get; private set; } // Kaçınma şansı (%)
 
         // --- ŞİFA TOPU STATLARı ---
         public float HealingPower { get; private set; } // Şifa gücü (temel şifa miktarı)
-        public float HealingCannonPower { get; private set; } // Şifa topu gücü (çarpan)
         public float HealingHitRate { get; private set; } // Şifa topu isabet oranı (%)
         public float HealingCriticalChance { get; private set; } // Şifa topu kritik şansı (%)
         public float HealingCriticalMultiplier { get; private set; } // Şifa topu kritik çarpanı
@@ -151,10 +147,16 @@ namespace BarbarosKs.Domain.Entities
         public int Victories { get; private set; } = 0;
         public int Defeats { get; private set; } = 0;
 
+        public int TotalDamageDealt { get; private set; } = 0; // verilen toplam hasar
+
+        public int TotalDamageTaken { get; private set; } = 0; // alınan toplam hasar
+
         // --- AMBAR (HOLD) SİSTEMİ ---
-        public int MaxHoldWeight { get; private set; } = 100; // Kg
+
+        public int InventoryLength { get; set; } = 15;
+        public float MaxHoldWeight { get; private set; } = 100; // Kg
         public int CurrentHoldWeight => Hold.Sum(i => i.Quantity * i.Item.Weight);
-        public ICollection<InventoryItem> Hold { get; private set; } = new List<InventoryItem>();
+        public ICollection<InventoryItem> Hold { get; private set; } = new List<InventoryItem>(); // ambar
 
         // --- GÜLLE SİSTEMİ ---
         public int? ActiveCannonballCode { get; private set; } // Aktif olarak seçili gülle tipi ID'si
@@ -248,7 +250,7 @@ namespace BarbarosKs.Domain.Entities
 
         public void AddExperience(int amount)
         {
-            if (amount <= 0 || IsSinking) return;
+            if (amount <= 0) return;
             Experience += amount;
             while (Experience >= RequiredExperienceForNextLevel) LevelUp();
             UpdatedAt = DateTime.UtcNow;
@@ -287,11 +289,11 @@ namespace BarbarosKs.Domain.Entities
             if (CurrentHoldWeight + (item.Weight * quantity) > MaxHoldWeight)
                 throw new InvalidOperationException("Ambarda yeterli yer yok.");
 
-            var existingItem = Hold.FirstOrDefault(i => i.ItemId == item.Id);
+            var existingItem = Hold.FirstOrDefault(i => i.ItemCode == item.Code);
             if (existingItem != null)
                 existingItem.AddQuantity(quantity);
             else
-                Hold.Add(new InventoryItem(Id, item.Id, quantity));
+                Hold.Add(new InventoryItem(Id, item.Code, quantity));
 
             UpdatedAt = DateTime.UtcNow;
         }
@@ -339,13 +341,12 @@ namespace BarbarosKs.Domain.Entities
         {
             // Temel statları hesapla (seviye bazlı)
             var baseAttackPower = 5f + (Level * 0.02f);
-            var baseAttackRate =
+            var baseCooldown =
                 15f - (Level * 0.05f); // Saldırı aralığı - varsayılan 15 saniye, seviye başına -0.05 saniye (hızlanır)
             var baseMaxHull = 200 + (Level * 32);
             var baseArmor = 7f + (Level * 0.08f);
             var baseSpeed = 2f + (Level * 0.05f);
             var baseManeuverability = 200f + (Level * 10f);
-            var baseCannonPower = 1f + (Level * 0.005f);
             var baseHitRate = 70f + (Level * 0.2f);
             var baseCriticalHitChance = 5f + (Level * 0.03f);
             var baseCriticalHitDamage = 1.1f + (Level * 0.005f);
@@ -357,7 +358,6 @@ namespace BarbarosKs.Domain.Entities
 
             // Şifa topu temel statları
             var baseHealingPower = 3f + (Level * 0.015f);
-            var baseHealingCannonPower = 1f + (Level * 0.004f);
             var baseHealingHitRate = 75f + (Level * 0.15f);
             var baseHealingCriticalChance = 3f + (Level * 0.02f);
             var baseHealingCriticalMultiplier = 1.2f + (Level * 0.003f);
@@ -371,19 +371,17 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 100 + (Level * 8);
                     AttackPower = baseAttackPower * 0.98f; // -2% saldırı gücü
-                    AttackRate = baseAttackRate * 0.92f; // -8% ateş aralığı (daha hızlı ateş - hızlı gemi)
+                    Cooldown = baseCooldown * 0.92f; // -8% ateş aralığı (daha hızlı ateş - hızlı gemi)
                     Armor = baseArmor;
                     Speed = baseSpeed * 1.05f; // +5% temel hareket hızı
                     Maneuverability = baseManeuverability;
-                    CannonPower = baseCannonPower;
                     HitRate = baseHitRate;
                     CriticalHitChance = baseCriticalHitChance;
-                    CriticalHitDamage = baseCriticalHitDamage;
+                    CriticalHitMultiplier = baseCriticalHitDamage;
                     SkillPower = baseSkillPower;
                     SkillCooldownReduction = baseSkillCooldownReduction;
                     // Şifa topu statları (normal seviyede)
                     HealingPower = baseHealingPower;
-                    HealingCannonPower = baseHealingCannonPower;
                     HealingHitRate = baseHealingHitRate;
                     HealingCriticalChance = baseHealingCriticalChance;
                     HealingCriticalMultiplier = baseHealingCriticalMultiplier;
@@ -399,19 +397,17 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 120 + (Level * 10); // Şifa için daha fazla mana
                     AttackPower = baseAttackPower; // Normal saldırı
-                    AttackRate = baseAttackRate * 1.05f; // +5% ateş aralığı (daha yavaş ateş - healer focus)
+                    Cooldown = baseCooldown * 1.05f; // +5% ateş aralığı (daha yavaş ateş - healer focus)
                     Armor = baseArmor;
                     Speed = baseSpeed;
                     Maneuverability = baseManeuverability;
-                    CannonPower = baseCannonPower;
                     HitRate = baseHitRate;
                     CriticalHitChance = baseCriticalHitChance;
-                    CriticalHitDamage = baseCriticalHitDamage;
+                    CriticalHitMultiplier = baseCriticalHitDamage;
                     SkillPower = baseSkillPower * 1.03f; // +3% temel şifa hasarı (skill power olarak)
                     SkillCooldownReduction = baseSkillCooldownReduction + 15f; // Şifa topu yükleme süresi -15%
                     // Şifa topu statları (healer bonusları ile)
                     HealingPower = baseHealingPower * 1.15f; // +15% şifa gücü
-                    HealingCannonPower = baseHealingCannonPower * 1.10f; // +10% şifa topu gücü
                     HealingHitRate = baseHealingHitRate * 1.05f; // +5% şifa topu isabet oranı
                     HealingCriticalChance = baseHealingCriticalChance * 1.20f; // +20% şifa kritik şansı
                     HealingCriticalMultiplier = baseHealingCriticalMultiplier * 1.05f; // +5% şifa kritik çarpanı
@@ -427,19 +423,17 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 90 + (Level * 7);
                     AttackPower = baseAttackPower * 0.95f; // -5% saldırı gücü
-                    AttackRate = baseAttackRate * 1.08f; // +8% ateş aralığı (daha yavaş ateş - merchant focus)
+                    Cooldown = baseCooldown * 1.08f; // +8% ateş aralığı (daha yavaş ateş - merchant focus)
                     Armor = baseArmor;
                     Speed = baseSpeed;
                     Maneuverability = baseManeuverability;
-                    CannonPower = baseCannonPower;
                     HitRate = baseHitRate;
                     CriticalHitChance = baseCriticalHitChance;
-                    CriticalHitDamage = baseCriticalHitDamage;
+                    CriticalHitMultiplier = baseCriticalHitDamage;
                     SkillPower = baseSkillPower;
                     SkillCooldownReduction = baseSkillCooldownReduction;
                     // Şifa topu statları (normal seviyede)
                     HealingPower = baseHealingPower;
-                    HealingCannonPower = baseHealingCannonPower;
                     HealingHitRate = baseHealingHitRate;
                     HealingCriticalChance = baseHealingCriticalChance;
                     HealingCriticalMultiplier = baseHealingCriticalMultiplier;
@@ -455,19 +449,17 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)baseMaxHull;
                     MaxVigor = 110 + (Level * 9);
                     AttackPower = baseAttackPower * 1.02f; // +2% temel saldırı gücü
-                    AttackRate = baseAttackRate * 0.88f; // -12% ateş aralığı (çok hızlı ateş - fighter focus)
+                    Cooldown = baseCooldown * 0.88f; // -12% ateş aralığı (çok hızlı ateş - fighter focus)
                     Armor = baseArmor;
                     Speed = baseSpeed - 2f; // -2 temel hareket hızı
                     Maneuverability = baseManeuverability;
-                    CannonPower = baseCannonPower;
                     HitRate = baseHitRate;
                     CriticalHitChance = baseCriticalHitChance;
-                    CriticalHitDamage = baseCriticalHitDamage;
+                    CriticalHitMultiplier = baseCriticalHitDamage;
                     SkillPower = baseSkillPower;
                     SkillCooldownReduction = baseSkillCooldownReduction;
                     // Şifa topu statları (normal seviyede)
                     HealingPower = baseHealingPower;
-                    HealingCannonPower = baseHealingCannonPower;
                     HealingHitRate = baseHealingHitRate;
                     HealingCriticalChance = baseHealingCriticalChance;
                     HealingCriticalMultiplier = baseHealingCriticalMultiplier;
@@ -483,19 +475,17 @@ namespace BarbarosKs.Domain.Entities
                     MaxHull = (int)(baseMaxHull * 1.10f); // +10% dayanıklılık
                     MaxVigor = (int)((100 + (Level * 8)) * 1.10f); // +10% mana
                     AttackPower = baseAttackPower;
-                    AttackRate = baseAttackRate; // Normal ateş aralığı (engineer focus)
+                    Cooldown = baseCooldown; // Normal ateş aralığı (engineer focus)
                     Armor = baseArmor;
                     Speed = baseSpeed;
                     Maneuverability = baseManeuverability;
-                    CannonPower = baseCannonPower;
                     HitRate = baseHitRate;
                     CriticalHitChance = baseCriticalHitChance;
-                    CriticalHitDamage = baseCriticalHitDamage;
+                    CriticalHitMultiplier = baseCriticalHitDamage;
                     SkillPower = baseSkillPower * 1.07f; // +7% tamir hızı (skill power olarak)
                     SkillCooldownReduction = baseSkillCooldownReduction + 15f; // Dayanıklılık tüketimi -15%
                     // Şifa topu statları (normal seviyede)
                     HealingPower = baseHealingPower;
-                    HealingCannonPower = baseHealingCannonPower;
                     HealingHitRate = baseHealingHitRate;
                     HealingCriticalChance = baseHealingCriticalChance;
                     HealingCriticalMultiplier = baseHealingCriticalMultiplier;
@@ -513,14 +503,13 @@ namespace BarbarosKs.Domain.Entities
 
             // Maksimum değerleri kontrol et
             AttackPower = Math.Min(AttackPower, 25f);
-            AttackRate = Math.Max(AttackRate, 2f); // Minimum 2 saniye ateş aralığı
+            Cooldown = Math.Max(Cooldown, 2f); // Minimum 2 saniye ateş aralığı
             Armor = Math.Min(Armor, 15f);
             Speed = Math.Min(Speed, 15f);
             Maneuverability = Math.Min(Maneuverability, 1000f);
-            CannonPower = Math.Min(CannonPower, 1.5f);
             HitRate = Math.Min(HitRate, 90f);
             CriticalHitChance = Math.Min(CriticalHitChance, 8f);
-            CriticalHitDamage = Math.Min(CriticalHitDamage, 1.6f);
+            CriticalHitMultiplier = Math.Min(CriticalHitMultiplier, 1.6f);
             SkillPower = Math.Min(SkillPower, 1.4f);
             SkillCooldownReduction = Math.Min(SkillCooldownReduction, 20f);
             TradeCapacity = Math.Min(TradeCapacity, 700);
@@ -530,7 +519,6 @@ namespace BarbarosKs.Domain.Entities
 
             // Şifa topu maksimum değerleri kontrol et
             HealingPower = Math.Min(HealingPower, 15f);
-            HealingCannonPower = Math.Min(HealingCannonPower, 1.4f);
             HealingHitRate = Math.Min(HealingHitRate, 95f);
             HealingCriticalChance = Math.Min(HealingCriticalChance, 6f);
             HealingCriticalMultiplier = Math.Min(HealingCriticalMultiplier, 1.5f);
@@ -611,21 +599,18 @@ namespace BarbarosKs.Domain.Entities
             return new ShipStats
             {
                 AttackPower = tempShip.AttackPower,
-                AttackRate = tempShip.AttackRate,
                 Range = tempShip.Range,
                 Cooldown = tempShip.Cooldown,
                 Armor = tempShip.Armor,
                 Speed = tempShip.Speed,
                 Maneuverability = tempShip.Maneuverability,
-                CannonPower = tempShip.CannonPower,
                 HitRate = tempShip.HitRate,
                 CriticalHitChance = tempShip.CriticalHitChance,
-                CriticalHitDamage = tempShip.CriticalHitDamage,
+                CriticalHitMultiplier = tempShip.CriticalHitMultiplier,
                 SkillPower = tempShip.SkillPower,
                 SkillCooldownReduction = tempShip.SkillCooldownReduction,
                 DodgeChance = tempShip.DodgeChance,
                 HealingPower = tempShip.HealingPower,
-                HealingCannonPower = tempShip.HealingCannonPower,
                 HealingHitRate = tempShip.HealingHitRate,
                 HealingCriticalChance = tempShip.HealingCriticalChance,
                 HealingCriticalMultiplier = tempShip.HealingCriticalMultiplier,
@@ -698,15 +683,13 @@ namespace BarbarosKs.Domain.Entities
                 totalBonuses.Armor += new StatBonus(bonuses.Armor, 0f);
                 totalBonuses.Speed += new StatBonus(bonuses.Speed, 0f);
                 totalBonuses.Maneuverability += new StatBonus(bonuses.Maneuverability, 0f);
-                totalBonuses.CannonPower += new StatBonus(bonuses.CannonPower, 0f);
                 totalBonuses.HitRate += new StatBonus(bonuses.HitRate, 0f);
                 totalBonuses.CriticalHitChance += new StatBonus(bonuses.CriticalHitChance, 0f);
-                totalBonuses.CriticalHitDamage += new StatBonus(bonuses.CriticalHitDamage, 0f);
+                totalBonuses.CriticalHitMultiplier += new StatBonus(bonuses.CriticalHitDamage, 0f);
                 totalBonuses.SkillPower += new StatBonus(bonuses.SkillPower, 0f);
                 totalBonuses.SkillCooldownReduction += new StatBonus(bonuses.SkillCooldownReduction, 0f);
                 totalBonuses.DodgeChance += new StatBonus(bonuses.DodgeChance, 0f);
                 totalBonuses.HealingPower += new StatBonus(bonuses.HealingPower, 0f);
-                totalBonuses.HealingCannonPower += new StatBonus(bonuses.HealingCannonPower, 0f);
                 totalBonuses.HealingHitRate += new StatBonus(bonuses.HealingHitRate, 0f);
                 totalBonuses.HealingCriticalChance += new StatBonus(bonuses.HealingCriticalChance, 0f);
                 totalBonuses.HealingCriticalMultiplier += new StatBonus(bonuses.HealingCriticalMultiplier, 0f);
@@ -730,21 +713,18 @@ namespace BarbarosKs.Domain.Entities
             return new ShipStats
             {
                 AttackPower = bonuses.AttackPower.ApplyToBase(baseStats.AttackPower),
-                AttackRate = bonuses.AttackRate.ApplyToBase(baseStats.AttackRate),
                 Range = bonuses.Range.ApplyToBase(baseStats.Range),
                 Cooldown = bonuses.Cooldown.ApplyToBase(baseStats.Cooldown),
                 Armor = bonuses.Armor.ApplyToBase(baseStats.Armor),
                 Speed = bonuses.Speed.ApplyToBase(baseStats.Speed),
                 Maneuverability = bonuses.Maneuverability.ApplyToBase(baseStats.Maneuverability),
-                CannonPower = bonuses.CannonPower.ApplyToBase(baseStats.CannonPower),
                 HitRate = bonuses.HitRate.ApplyToBase(baseStats.HitRate),
                 CriticalHitChance = bonuses.CriticalHitChance.ApplyToBase(baseStats.CriticalHitChance),
-                CriticalHitDamage = bonuses.CriticalHitDamage.ApplyToBase(baseStats.CriticalHitDamage),
+                CriticalHitMultiplier = bonuses.CriticalHitMultiplier.ApplyToBase(baseStats.CriticalHitMultiplier),
                 SkillPower = bonuses.SkillPower.ApplyToBase(baseStats.SkillPower),
                 SkillCooldownReduction = bonuses.SkillCooldownReduction.ApplyToBase(baseStats.SkillCooldownReduction),
                 DodgeChance = bonuses.DodgeChance.ApplyToBase(baseStats.DodgeChance),
                 HealingPower = bonuses.HealingPower.ApplyToBase(baseStats.HealingPower),
-                HealingCannonPower = bonuses.HealingCannonPower.ApplyToBase(baseStats.HealingCannonPower),
                 HealingHitRate = bonuses.HealingHitRate.ApplyToBase(baseStats.HealingHitRate),
                 HealingCriticalChance = bonuses.HealingCriticalChance.ApplyToBase(baseStats.HealingCriticalChance),
                 HealingCriticalMultiplier =
@@ -793,7 +773,7 @@ namespace BarbarosKs.Domain.Entities
         /// </summary>
         public float GetTotalAttackRate()
         {
-            return GetCalculatedStats().AttackRate;
+            return GetCalculatedStats().Cooldown;
         }
 
         public float GetTotalCooldown()
@@ -825,20 +805,13 @@ namespace BarbarosKs.Domain.Entities
             return GetCalculatedStats().Maneuverability;
         }
 
-        /// <summary>
-        /// Tayfa bonusları ile birlikte toplam top gücünü döner
-        /// </summary>
-        public float GetTotalCannonPower()
-        {
-            return GetCalculatedStats().CannonPower;
-        }
 
         /// <summary>
         /// Tayfa bonusları ile birlikte toplam kritik hasarını döner
         /// </summary>
-        public float GetTotalCriticalHitDamage()
+        public float GetTotalCriticalHitMultiplier()
         {
-            return GetCalculatedStats().CriticalHitDamage;
+            return GetCalculatedStats().CriticalHitMultiplier;
         }
 
         /// <summary>
@@ -871,14 +844,6 @@ namespace BarbarosKs.Domain.Entities
         public float GetTotalHealingPower()
         {
             return GetCalculatedStats().HealingPower;
-        }
-
-        /// <summary>
-        /// Tayfa bonusları ile birlikte toplam şifa top gücünü döner
-        /// </summary>
-        public float GetTotalHealingCannonPower()
-        {
-            return GetCalculatedStats().HealingCannonPower;
         }
 
         /// <summary>
@@ -1217,7 +1182,7 @@ namespace BarbarosKs.Domain.Entities
         public bool CanFire()
         {
             var activeCannonball = GetActiveCannonball();
-            return activeCannonball != null && activeCannonball.Quantity > 0;
+            return activeCannonball is { Quantity: > 0 };
         }
 
         /// <summary>
@@ -1353,6 +1318,19 @@ namespace BarbarosKs.Domain.Entities
         {
             if (amount < 0) return;
             Gold = amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public int SetCurrentHull(int hull)
+        {
+            CurrentHull = hull;
+            UpdatedAt = DateTime.UtcNow;
+            return CurrentHull;
+        }
+
+        public void SetExperience(int experience)
+        {
+            Experience = experience;
             UpdatedAt = DateTime.UtcNow;
         }
 

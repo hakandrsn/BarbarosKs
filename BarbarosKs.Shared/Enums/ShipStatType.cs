@@ -8,7 +8,6 @@ namespace BarbarosKs.Shared.Enums
         Armor, // Zırh (Gelen hasarı azaltma oranı)
         Speed, // Hız
         Maneuverability, // Manevra Kabiliyeti
-        CannonPower, // Top Gücü (Temel saldırı gücü çarpanı)
         Accuracy, // İsabet Oranı
         CriticalChance, // Kritik Vuruş Şansı
         CriticalDamage, // Kritik Vuruş Hasarı

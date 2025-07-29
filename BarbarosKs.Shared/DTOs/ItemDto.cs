@@ -8,7 +8,7 @@ namespace BarbarosKs.Shared.DTOs
     /// </summary>
     public class ItemDto
     {
-        public int Id { get; set; }
+        public int Code { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public ItemType Type { get; set; }
@@ -16,7 +16,6 @@ namespace BarbarosKs.Shared.DTOs
         // --- GÖRSEL ÖZELLİKLER ---
         public string? Icon { get; set; }
         public string? Sprite { get; set; }
-        public int Code { get; set; }
         
         // --- TEMEL ÖZELLİKLER ---
         public int RequiredLevel { get; set; } = 1;
@@ -28,6 +27,16 @@ namespace BarbarosKs.Shared.DTOs
         public EquipmentSlotType? EquipmentSlot { get; set; }
         public int Durability { get; set; } = 100;
         public int MaxDurability { get; set; } = 100;
+        
+        // --- COMBAT STATS ---
+        public float AttackPower { get; set; } = 0f;
+        public float Armor { get; set; } = 0f;
+        public float Speed { get; set; } = 0f;
+        public float Maneuverability { get; set; } = 0f;
+        public float HitRate { get; set; } = 0f;
+        public float CriticalHitChance { get; set; } = 0f;
+        public float CriticalHitDamage { get; set; } = 0f;
+        public float Cooldown { get; set; } = 0f;
         
         // --- EKONOMİ ÖZELLİKLERİ ---
         public bool IsTradable { get; set; } = true;

@@ -46,22 +46,20 @@ namespace BarbarosKs.Shared.DTOs
 
         // --- SAVAŞ STATLARı ---
         public float AttackPower { get; set; } // Normal saldırı gücü
-        public float AttackRate { get; set; }
+        public float Cooldown { get; set; }
         public float Range { get; set; }
         public float Armor { get; set; } // Zırh (gelen hasarı azaltma oranı %)
         public float Speed { get; set; } // Hız
         public float Maneuverability { get; set; } // Manevra Kabiliyeti
-        public float CannonPower { get; set; } // Normal top gücü (çarpan)
         public float HitRate { get; set; } // Normal top isabet oranı (%)
         public float CriticalHitChance { get; set; } // Normal top kritik vuruş şansı (%)
-        public float CriticalHitDamage { get; set; } // Normal top kritik vuruş hasarı (çarpan)
+        public float CriticalHitMultiplier { get; set; } // Normal top kritik vuruş hasarı (çarpan)
         public float SkillPower { get; set; } // Yetenek gücü (çarpan)
         public float SkillCooldownReduction { get; set; } // Yetenek bekleme süresi azaltma (%)
         public float DodgeChance { get; set; } // Kaçınma şansı (%)
 
         // --- ŞİFA TOPU STATLARı ---
         public float HealingPower { get; set; } // Şifa gücü (temel şifa miktarı)
-        public float HealingCannonPower { get; set; } // Şifa topu gücü (çarpan)
         public float HealingHitRate { get; set; } // Şifa topu isabet oranı (%)
         public float HealingCriticalChance { get; set; } // Şifa topu kritik şansı (%)
         public float HealingCriticalMultiplier { get; set; } // Şifa topu kritik çarpanı

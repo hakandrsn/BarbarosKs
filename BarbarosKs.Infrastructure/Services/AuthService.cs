@@ -78,7 +78,6 @@ namespace BarbarosKs.Infrastructure.Services
                 return new AuthResponseDto { Success = false, Message = "E-posta veya şifre hatalı." };
             }
 
-            var characterData = await playerService.GetCharacterSelectionDataAsync(accountEntity.Id);
             var token = tokenService.GenerateJwtToken(accountEntity);
             var refreshToken = tokenService.GenerateRefreshToken();
 

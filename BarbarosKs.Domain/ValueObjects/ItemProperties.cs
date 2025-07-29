@@ -16,7 +16,6 @@ namespace BarbarosKs.Domain.ValueObjects
         public float ArmorFlat { get; set; } = 0f;
         public float SpeedFlat { get; set; } = 0f;
         public float ManeuverabilityFlat { get; set; } = 0f;
-        public float CannonPowerFlat { get; set; } = 0f;
         public float HitRateFlat { get; set; } = 0f;
         public float CriticalHitChanceFlat { get; set; } = 0f;
         public float CriticalHitDamageFlat { get; set; } = 0f;
@@ -32,7 +31,6 @@ namespace BarbarosKs.Domain.ValueObjects
         public float ArmorPercent { get; set; } = 0f;
         public float SpeedPercent { get; set; } = 0f;
         public float ManeuverabilityPercent { get; set; } = 0f;
-        public float CannonPowerPercent { get; set; } = 0f;
         public float HitRatePercent { get; set; } = 0f;
         public float CriticalHitChancePercent { get; set; } = 0f;
         public float CriticalHitDamagePercent { get; set; } = 0f;
@@ -42,7 +40,6 @@ namespace BarbarosKs.Domain.ValueObjects
 
         // ŞİFA STATLARı - FLAT
         public float HealingPowerFlat { get; set; } = 0f;
-        public float HealingCannonPowerFlat { get; set; } = 0f;
         public float HealingHitRateFlat { get; set; } = 0f;
         public float HealingCriticalChanceFlat { get; set; } = 0f;
         public float HealingCriticalMultiplierFlat { get; set; } = 0f;
@@ -50,7 +47,6 @@ namespace BarbarosKs.Domain.ValueObjects
 
         // ŞİFA STATLARı - PERCENTAGE
         public float HealingPowerPercent { get; set; } = 0f;
-        public float HealingCannonPowerPercent { get; set; } = 0f;
         public float HealingHitRatePercent { get; set; } = 0f;
         public float HealingCriticalChancePercent { get; set; } = 0f;
         public float HealingCriticalMultiplierPercent { get; set; } = 0f;
@@ -107,15 +103,13 @@ namespace BarbarosKs.Domain.ValueObjects
                 Armor = new StatBonus(ArmorFlat, ArmorPercent),
                 Speed = new StatBonus(SpeedFlat, SpeedPercent),
                 Maneuverability = new StatBonus(ManeuverabilityFlat, ManeuverabilityPercent),
-                CannonPower = new StatBonus(CannonPowerFlat, CannonPowerPercent),
                 HitRate = new StatBonus(HitRateFlat, HitRatePercent),
                 CriticalHitChance = new StatBonus(CriticalHitChanceFlat, CriticalHitChancePercent),
-                CriticalHitDamage = new StatBonus(CriticalHitDamageFlat, CriticalHitDamagePercent),
+                CriticalHitMultiplier = new StatBonus(CriticalHitDamageFlat, CriticalHitDamagePercent),
                 SkillPower = new StatBonus(SkillPowerFlat, SkillPowerPercent),
                 SkillCooldownReduction = new StatBonus(SkillCooldownReductionFlat, SkillCooldownReductionPercent),
                 DodgeChance = new StatBonus(DodgeChanceFlat, DodgeChancePercent),
                 HealingPower = new StatBonus(HealingPowerFlat, HealingPowerPercent),
-                HealingCannonPower = new StatBonus(HealingCannonPowerFlat, HealingCannonPowerPercent),
                 HealingHitRate = new StatBonus(HealingHitRateFlat, HealingHitRatePercent),
                 HealingCriticalChance = new StatBonus(HealingCriticalChanceFlat, HealingCriticalChancePercent),
                 HealingCriticalMultiplier = new StatBonus(HealingCriticalMultiplierFlat, HealingCriticalMultiplierPercent),

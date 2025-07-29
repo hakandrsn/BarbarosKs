@@ -14,6 +14,7 @@ namespace BarbarosKs.Domain.ValueObjects
         public float CriticalChanceBonus { get; set; } = 0f;
         public string CannonballType { get; set; } = string.Empty;
         public int RemainingCount { get; set; } = 0;
+        public float Cooldown { get; set; } = 0f;
         
         // Factory method - Empty bonuses
         public static CannonballBonuses CreateEmpty()

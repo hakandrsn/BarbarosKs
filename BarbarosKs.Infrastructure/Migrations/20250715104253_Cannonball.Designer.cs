@@ -727,9 +727,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("AttackRate")
                         .HasColumnType("real");
 
-                    b.Property<float>("CannonPower")
-                        .HasColumnType("real");
-
                     b.Property<float>("Cooldown")
                         .HasColumnType("real");
 
@@ -762,9 +759,6 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.Property<int>("Gold")
                         .HasColumnType("integer");
-
-                    b.Property<float>("HealingCannonPower")
-                        .HasColumnType("real");
 
                     b.Property<float>("HealingCriticalChance")
                         .HasColumnType("real");

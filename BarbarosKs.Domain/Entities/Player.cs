@@ -62,7 +62,7 @@ namespace BarbarosKs.Domain.Entities
 
         public ICollection<Ship> Ships { get; private set; } = new List<Ship>();
 
-        public Guid? ActiveShipId { get; private set; }
+        public Guid? ActiveShipId { get; set; }
         [ForeignKey(nameof(ActiveShipId))] public Ship? ActiveShip { get; private set; }
 
         #endregion
