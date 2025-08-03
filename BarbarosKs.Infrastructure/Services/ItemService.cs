@@ -93,7 +93,7 @@ namespace BarbarosKs.Infrastructure.Services
                         bonuses.Maneuverability += itemStats.Maneuverability;
                         bonuses.HitRate += itemStats.HitRate;
                         bonuses.CriticalHitChance += itemStats.CriticalHitChance;
-                        bonuses.CriticalHitDamage += itemStats.CriticalHitDamage;
+                        bonuses.CriticalHitMultiplier += itemStats.CriticalHitMultiplier;
                         bonuses.Cooldown += itemStats.Cooldown;
 
                         _logger.LogDebug(
@@ -138,7 +138,7 @@ namespace BarbarosKs.Infrastructure.Services
                     Maneuverability = GetFloatValue(properties, "maneuverability"),
                     HitRate = GetFloatValue(properties, "hitRate"),
                     CriticalHitChance = GetFloatValue(properties, "criticalHitChance"),
-                    CriticalHitDamage = GetFloatValue(properties, "criticalHitDamage"),
+                    CriticalHitMultiplier = GetFloatValue(properties, "CriticalHitMultiplier"),
                     Cooldown = GetFloatValue(properties, "cooldown")
                 };
             }
@@ -318,7 +318,7 @@ namespace BarbarosKs.Infrastructure.Services
                         Maneuverability = itemStats.Maneuverability,
                         HitRate = itemStats.HitRate,
                         CriticalHitChance = itemStats.CriticalHitChance,
-                        CriticalHitDamage = itemStats.CriticalHitDamage,
+                        CriticalHitMultiplier = itemStats.CriticalHitMultiplier,
                         Cooldown = itemStats.Cooldown,
                         PropertiesJson = inventoryItem.Item.PropertiesJson
                     }

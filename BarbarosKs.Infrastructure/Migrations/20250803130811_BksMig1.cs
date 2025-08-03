@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BarbarosKs.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class Cannonball : Migration
+    public partial class BksMig1 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -56,7 +56,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "CannonballTypes",
+                name: "Cannonballs",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
@@ -82,8 +82,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_CannonballTypes", x => x.Id);
-                    table.UniqueConstraint("AK_CannonballTypes_Code", x => x.Code);
+                    table.PrimaryKey("PK_Cannonballs", x => x.Id);
+                    table.UniqueConstraint("AK_Cannonballs_Code", x => x.Code);
                 });
 
             migrationBuilder.CreateTable(
@@ -117,14 +117,13 @@ namespace BarbarosKs.Infrastructure.Migrations
                 name: "Items",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "integer", nullable: false)
+                    Code = table.Column<int>(type: "integer", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     Type = table.Column<int>(type: "integer", nullable: false),
                     Icon = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     Sprite = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Code = table.Column<int>(type: "integer", nullable: false),
                     RequiredLevel = table.Column<int>(type: "integer", nullable: false),
                     Weight = table.Column<int>(type: "integer", nullable: false),
                     MaxStackSize = table.Column<int>(type: "integer", nullable: false),
@@ -148,7 +147,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Items", x => x.Id);
+                    table.PrimaryKey("PK_Items", x => x.Code);
                 });
 
             migrationBuilder.CreateTable(
@@ -210,7 +209,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         name: "FK_Recipes_Items_ResultItemId",
                         column: x => x.ResultItemId,
                         principalTable: "Items",
-                        principalColumn: "Id",
+                        principalColumn: "Code",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -255,7 +254,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         name: "FK_RecipeIngredients_Items_ItemId",
                         column: x => x.ItemId,
                         principalTable: "Items",
-                        principalColumn: "Id",
+                        principalColumn: "Code",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_RecipeIngredients_Recipes_RecipeId",
@@ -271,7 +270,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     ShipId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ItemId = table.Column<int>(type: "integer", nullable: false),
+                    ItemCode = table.Column<int>(type: "integer", nullable: false),
                     SlotType = table.Column<int>(type: "integer", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
@@ -280,10 +279,10 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_EquipmentSlots", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_EquipmentSlots_Items_ItemId",
-                        column: x => x.ItemId,
+                        name: "FK_EquipmentSlots_Items_ItemCode",
+                        column: x => x.ItemCode,
                         principalTable: "Items",
-                        principalColumn: "Id",
+                        principalColumn: "Code",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -292,18 +291,19 @@ namespace BarbarosKs.Infrastructure.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ItemId = table.Column<int>(type: "integer", nullable: false),
+                    ItemCode = table.Column<int>(type: "integer", nullable: false),
                     ShipId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Quantity = table.Column<int>(type: "integer", nullable: false)
+                    Quantity = table.Column<int>(type: "integer", nullable: false),
+                    PropertiesJson = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_InventoryItems", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_InventoryItems_Items_ItemId",
-                        column: x => x.ItemId,
+                        name: "FK_InventoryItems_Items_ItemCode",
+                        column: x => x.ItemCode,
                         principalTable: "Items",
-                        principalColumn: "Id",
+                        principalColumn: "Code",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -405,16 +405,14 @@ namespace BarbarosKs.Infrastructure.Migrations
                     CurrentVigor = table.Column<int>(type: "integer", nullable: false),
                     MaxVigor = table.Column<int>(type: "integer", nullable: false),
                     AttackPower = table.Column<float>(type: "real", nullable: false),
-                    AttackRate = table.Column<float>(type: "real", nullable: false),
                     Range = table.Column<float>(type: "real", nullable: false),
                     Cooldown = table.Column<float>(type: "real", nullable: false),
                     Armor = table.Column<float>(type: "real", nullable: false),
                     Speed = table.Column<float>(type: "real", nullable: false),
                     Maneuverability = table.Column<float>(type: "real", nullable: false),
-                    CannonPower = table.Column<float>(type: "real", nullable: false),
                     HitRate = table.Column<float>(type: "real", nullable: false),
                     CriticalHitChance = table.Column<float>(type: "real", nullable: false),
-                    CriticalHitDamage = table.Column<float>(type: "real", nullable: false),
+                    CriticalHitMultiplier = table.Column<float>(type: "real", nullable: false),
                     SkillPower = table.Column<float>(type: "real", nullable: false),
                     SkillCooldownReduction = table.Column<float>(type: "real", nullable: false),
                     DodgeChance = table.Column<float>(type: "real", nullable: false),
@@ -433,7 +431,10 @@ namespace BarbarosKs.Infrastructure.Migrations
                     IsDocked = table.Column<bool>(type: "boolean", nullable: false),
                     Victories = table.Column<int>(type: "integer", nullable: false),
                     Defeats = table.Column<int>(type: "integer", nullable: false),
-                    MaxHoldWeight = table.Column<int>(type: "integer", nullable: false),
+                    TotalDamageDealt = table.Column<int>(type: "integer", nullable: false),
+                    TotalDamageTaken = table.Column<int>(type: "integer", nullable: false),
+                    InventoryLength = table.Column<int>(type: "integer", nullable: false),
+                    MaxHoldWeight = table.Column<float>(type: "real", nullable: false),
                     ActiveCannonballCode = table.Column<int>(type: "integer", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -452,10 +453,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ShipCannonballInventory",
+                name: "ShipCannonballs",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
                     ShipId = table.Column<Guid>(type: "uuid", nullable: false),
                     CannonballCode = table.Column<int>(type: "integer", nullable: false),
                     Quantity = table.Column<int>(type: "integer", nullable: false),
@@ -464,15 +464,15 @@ namespace BarbarosKs.Infrastructure.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ShipCannonballInventory", x => x.Id);
+                    table.PrimaryKey("PK_ShipCannonballs", x => new { x.ShipId, x.CannonballCode });
                     table.ForeignKey(
-                        name: "FK_ShipCannonballInventory_CannonballTypes_CannonballCode",
+                        name: "FK_ShipCannonballs_Cannonballs_CannonballCode",
                         column: x => x.CannonballCode,
-                        principalTable: "CannonballTypes",
+                        principalTable: "Cannonballs",
                         principalColumn: "Code",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_ShipCannonballInventory_Ships_ShipId",
+                        name: "FK_ShipCannonballs_Ships_ShipId",
                         column: x => x.ShipId,
                         principalTable: "Ships",
                         principalColumn: "Id",
@@ -578,14 +578,14 @@ namespace BarbarosKs.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_CannonballTypes_Code",
-                table: "CannonballTypes",
+                name: "IX_Cannonballs_Code",
+                table: "Cannonballs",
                 column: "Code",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_CannonballTypes_Name",
-                table: "CannonballTypes",
+                name: "IX_Cannonballs_Name",
+                table: "Cannonballs",
                 column: "Name",
                 unique: true);
 
@@ -607,9 +607,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                 columns: new[] { "Role", "Tier" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_EquipmentSlots_ItemId",
+                name: "IX_EquipmentSlots_ItemCode",
                 table: "EquipmentSlots",
-                column: "ItemId");
+                column: "ItemCode");
 
             migrationBuilder.CreateIndex(
                 name: "IX_EquipmentSlots_ShipId",
@@ -617,21 +617,14 @@ namespace BarbarosKs.Infrastructure.Migrations
                 column: "ShipId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_InventoryItems_ItemId",
+                name: "IX_InventoryItems_ItemCode",
                 table: "InventoryItems",
-                column: "ItemId");
+                column: "ItemCode");
 
             migrationBuilder.CreateIndex(
-                name: "IX_InventoryItems_ShipId_ItemId",
+                name: "IX_InventoryItems_ShipId",
                 table: "InventoryItems",
-                columns: new[] { "ShipId", "ItemId" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Items_Code",
-                table: "Items",
-                column: "Code",
-                unique: true);
+                column: "ShipId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Items_Name",
@@ -698,13 +691,13 @@ namespace BarbarosKs.Infrastructure.Migrations
                 column: "ResultItemId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ShipCannonballInventory_CannonballCode",
-                table: "ShipCannonballInventory",
+                name: "IX_ShipCannonballs_CannonballCode",
+                table: "ShipCannonballs",
                 column: "CannonballCode");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ShipCannonballInventory_ShipId_CannonballCode",
-                table: "ShipCannonballInventory",
+                name: "IX_ShipCannonballs_ShipId_CannonballCode",
+                table: "ShipCannonballs",
                 columns: new[] { "ShipId", "CannonballCode" },
                 unique: true);
 
@@ -841,7 +834,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 name: "RecipeIngredients");
 
             migrationBuilder.DropTable(
-                name: "ShipCannonballInventory");
+                name: "ShipCannonballs");
 
             migrationBuilder.DropTable(
                 name: "ShipCrew");
@@ -862,7 +855,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 name: "Recipes");
 
             migrationBuilder.DropTable(
-                name: "CannonballTypes");
+                name: "Cannonballs");
 
             migrationBuilder.DropTable(
                 name: "CrewTypes");

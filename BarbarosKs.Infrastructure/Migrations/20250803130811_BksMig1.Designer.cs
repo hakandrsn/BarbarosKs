@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BarbarosKs.Infrastructure.Migrations
 {
     [DbContext(typeof(GameDbContext))]
-    [Migration("20250729103311_BksMig3")]
-    partial class BksMig3
+    [Migration("20250803130811_BksMig1")]
+    partial class BksMig1
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -328,7 +328,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("ItemId")
+                    b.Property<int>("ItemCode")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("ShipId")
@@ -342,7 +342,7 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ItemId");
+                    b.HasIndex("ItemCode");
 
                     b.HasIndex("ShipId");
 
@@ -355,8 +355,12 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int>("ItemId")
+                    b.Property<int>("ItemCode")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -366,7 +370,7 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ItemId");
+                    b.HasIndex("ItemCode");
 
                     b.HasIndex("ShipId");
 
@@ -375,14 +379,11 @@ namespace BarbarosKs.Infrastructure.Migrations
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Item", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<int>("Code")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("Code")
-                        .HasColumnType("integer");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Code"));
 
                     b.Property<int>("CooldownSeconds")
                         .HasColumnType("integer");
@@ -466,10 +467,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("Weight")
                         .HasColumnType("integer");
 
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
+                    b.HasKey("Code");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -897,7 +895,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.HasIndex("ShipId", "CannonballCode")
                         .IsUnique();
 
-                    b.ToTable("ShipCannonballInventory");
+                    b.ToTable("ShipCannonballs");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
@@ -1052,7 +1050,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemId")
+                        .HasForeignKey("ItemCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1071,7 +1069,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemId")
+                        .HasForeignKey("ItemCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

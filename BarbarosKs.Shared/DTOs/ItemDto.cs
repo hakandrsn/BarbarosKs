@@ -35,7 +35,7 @@ namespace BarbarosKs.Shared.DTOs
         public float Maneuverability { get; set; } = 0f;
         public float HitRate { get; set; } = 0f;
         public float CriticalHitChance { get; set; } = 0f;
-        public float CriticalHitDamage { get; set; } = 0f;
+        public float CriticalHitMultiplier { get; set; } = 0f;
         public float Cooldown { get; set; } = 0f;
         
         // --- EKONOMİ ÖZELLİKLERİ ---

@@ -892,7 +892,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.HasIndex("ShipId", "CannonballCode")
                         .IsUnique();
 
-                    b.ToTable("ShipCannonballInventory");
+                    b.ToTable("ShipCannonballs");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>

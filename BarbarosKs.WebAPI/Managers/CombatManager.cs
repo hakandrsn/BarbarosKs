@@ -23,8 +23,8 @@ namespace BarbarosKs.WebAPI.Managers
         private readonly ISubscriber _subscriber;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ShipStatsManager _statsManager;
+        private readonly ActiveCannonballManager _activeCannonballManager;
         private AmmoManager? _ammoManager;
-        private AOIManager? _aoiManager;
 
         // Combat tracking
         private readonly ConcurrentDictionary<Guid, CombatState> _combatStates = new();
@@ -32,7 +32,7 @@ namespace BarbarosKs.WebAPI.Managers
         private readonly ConcurrentDictionary<Guid, List<DamageEvent>> _recentDamage = new();
 
         // Combat configuration
-        private const float BASE_ATTACK_RANGE = 25.0f;
+        // Range kontrolü Unity Server'da yapılıyor - BASE_ATTACK_RANGE artık gerekmiyor
         private const float CRITICAL_HIT_MULTIPLIER = 2.0f;
         private const int DAMAGE_HISTORY_SECONDS = 10;
 
@@ -44,7 +44,8 @@ namespace BarbarosKs.WebAPI.Managers
             ILogger<CombatManager> logger,
             IConnectionMultiplexer redis,
             IServiceScopeFactory scopeFactory,
-            ShipStatsManager statsManager)
+            ShipStatsManager statsManager,
+            ActiveCannonballManager activeCannonballManager)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _redis = redis ?? throw new ArgumentNullException(nameof(redis));
@@ -52,6 +53,7 @@ namespace BarbarosKs.WebAPI.Managers
             _subscriber = _redis.GetSubscriber();
             _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
             _statsManager = statsManager ?? throw new ArgumentNullException(nameof(statsManager));
+            _activeCannonballManager = activeCannonballManager ?? throw new ArgumentNullException(nameof(activeCannonballManager));
 
             InitializeCombatSubscriptions();
         }
@@ -59,10 +61,9 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Manager'ları inject eder (circular dependency'yi önlemek için)
         /// </summary>
-        public void InjectManagers(AmmoManager ammoManager, AOIManager aoiManager)
+        public void InjectManagers(AmmoManager ammoManager)
         {
             _ammoManager = ammoManager;
-            _aoiManager = aoiManager;
         }
 
         #region Combat Actions
@@ -85,16 +86,13 @@ namespace BarbarosKs.WebAPI.Managers
                     return CombatResult.Failed("Ship not found in session");
                 }
 
-                // AMMO CHECK - Space attack için gülle kontrolü
-                if (_ammoManager != null)
+                // REDIS GÜLLE KONTROLÜ - Performance Optimized
+                var ammoCheckResult = await CheckAndConsumeActiveCannonballAsync(attackerShip.PlayerId);
+                if (!ammoCheckResult.success)
                 {
-                    var ammoResult = await _ammoManager.CheckAndConsumeAmmoAsync(attackerShipId, "space");
-                    if (!ammoResult.IsSuccess)
-                    {
-                        _logger.LogWarning("ammo result : {ammoResult}, Target: {attackerShipId}",
-                            ammoResult, attackerShipId);
-                        return CombatResult.Failed(ammoResult.Message);
-                    }
+                    _logger.LogWarning("Redis ammo check failed: {Message}, AttackerId: {AttackerShipId}, PlayerId: {PlayerId}",
+                        ammoCheckResult.message, attackerShipId, attackerShip.PlayerId);
+                    return CombatResult.Failed(ammoCheckResult.message);
                 }
 
                 // Get real-time stats (ammo consume'dan sonra gülle bonusları güncel olacak)
@@ -108,16 +106,7 @@ namespace BarbarosKs.WebAPI.Managers
                     return CombatResult.Failed(validation.Reason);
                 }
 
-                // AOI check - sadece görülebilir hedeflere saldırı
-                if (_aoiManager != null)
-                {
-                    var enemiesInRange =
-                        _aoiManager.GetEnemiesInCombatRange(attackerShipId, attackerShip.Position, BASE_ATTACK_RANGE);
-                    if (!enemiesInRange.Contains(targetShipId))
-                    {
-                        return CombatResult.Failed("Target not in combat range");
-                    }
-                }
+                // Range kontrolü Unity Server'da yapılıyor - WebAPI sadece hesaplama yapar
 
                 // Enter combat if not already
                 await EnterCombatAsync(attackerShipId, targetShipId);
@@ -334,18 +323,11 @@ namespace BarbarosKs.WebAPI.Managers
         #region Combat Validation
 
         /// <summary>
-        /// Attack validation - range, cooldown, ammo checks
+        /// Attack validation - cooldown ve vigor checks (Range Unity Server'da kontrol edilir)
         /// </summary>
         private async Task<ValidationResult> ValidateAttackAsync(Ship attacker, Ship target, ShipStatsDto attackerStats)
         {
-            // Range check
-            var distance = System.Numerics.Vector3.Distance(attacker.Position, target.Position);
-            var attackRange = BASE_ATTACK_RANGE + attackerStats.Speed * 0.1f; // Range bonus from speed
-
-            if (distance > attackRange)
-            {
-                return ValidationResult.Invalid("Target out of range");
-            }
+            // Range kontrolü Unity Server'da yapılıyor - burada skip
 
             // Cooldown check
             if (_lastAttackTime.TryGetValue(attacker.Id, out var lastAttack))
@@ -360,11 +342,7 @@ namespace BarbarosKs.WebAPI.Managers
                 }
             }
 
-            // Ammo check
-            if (!attacker.CanFire())
-            {
-                return ValidationResult.Invalid("No ammunition");
-            }
+            // Ammo check artık Redis'te yapılıyor - burada skip
 
             // Vigor check (for abilities)
             if (attacker.CurrentVigor < 10) // Minimum vigor for attack
@@ -404,7 +382,7 @@ namespace BarbarosKs.WebAPI.Managers
             }
 
             // Critical hit calculation
-            var critChance = attackerStats.CriticalHitChance;
+            var critChance = attackerStats.CriticalHitChance+80;
             var critRoll = Random.Shared.NextSingle() * 100f;
             var isCritical = critRoll <= critChance;
 
@@ -413,7 +391,7 @@ namespace BarbarosKs.WebAPI.Managers
 
             if (isCritical)
             {
-                finalDamage *= attackerStats.CriticalHitDamage / 100f;
+                finalDamage *= attackerStats.CriticalHitMultiplier;
             }
 
             // Apply armor reduction
@@ -440,10 +418,9 @@ namespace BarbarosKs.WebAPI.Managers
         /// </summary>
         private double CalculateAttackCooldown(ShipStatsDto stats)
         {
-            var baseCooldown = 15.0; // Base 15 seconds
-            var speedReduction = stats.Speed * 0.02; // Speed reduces cooldown
+            var baseCooldown = stats.Cooldown;
 
-            return Math.Max(5.0, baseCooldown - speedReduction); // Minimum 5 seconds
+            return Math.Max(2.0, baseCooldown); // Minimum 2 seconds
         }
 
         #endregion
@@ -519,7 +496,7 @@ namespace BarbarosKs.WebAPI.Managers
             try
             {
                 // Find ships in AOE range from session
-                var aoeRange = BASE_ATTACK_RANGE * 0.6f; // 60% of normal range
+                var aoeRange = 15.0f; // AOE range (Unity Server range kontrolü yapar)
                 var nearbyShips = new List<Ship>();
 
                 // Get all active ships from session (simplified - in real implementation you'd get from session)
@@ -749,6 +726,49 @@ namespace BarbarosKs.WebAPI.Managers
         public CombatState? GetCombatState(Guid combatId)
         {
             return _combatStates.TryGetValue(combatId, out var state) ? state : null;
+        }
+
+        #endregion
+
+        #region Redis-Based Ammo Management
+
+        /// <summary>
+        /// Redis tabanlı aktif gülle kontrolü ve tüketimi
+        /// </summary>
+        private async Task<(bool success, string message)> CheckAndConsumeActiveCannonballAsync(Guid playerId)
+        {
+            try
+            {
+                // Aktif gülle var mı kontrol et
+                var activeCannonball = await _activeCannonballManager.GetActiveCannonballAsync(playerId);
+                if (activeCannonball == null)
+                {
+                    return (false, "No active cannonball selected");
+                }
+
+                // Yeterli miktar var mı kontrol et
+                if (activeCannonball.Quantity <= 0)
+                {
+                    return (false, "No ammunition");
+                }
+
+                // Gülle tüket (kritik seviye kontrolü ile)
+                var consumeResult = await _activeCannonballManager.ConsumeActiveCannonballWithCheckAsync(playerId, 1);
+                if (!consumeResult)
+                {
+                    return (false, "Failed to consume ammunition");
+                }
+
+                _logger.LogDebug("⚡ Active cannonball consumed: PlayerId={PlayerId}, Code={CannonballCode}, Remaining={Remaining}", 
+                    playerId, activeCannonball.CannonballCode, activeCannonball.Quantity - 1);
+
+                return (true, "Ammunition consumed successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Error in Redis ammo check: {PlayerId}", playerId);
+                return (false, "Ammo system error");
+            }
         }
 
         #endregion

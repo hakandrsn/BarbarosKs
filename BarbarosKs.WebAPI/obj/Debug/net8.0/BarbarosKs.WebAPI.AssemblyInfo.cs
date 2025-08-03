@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BarbarosKs.WebAPI")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ab67e373b842e56f3a06ec8ebead0387b6b89c6d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+06bf493b6396ea0f5062a353d16b8e85d4f6a5e2")]
 [assembly: System.Reflection.AssemblyProductAttribute("BarbarosKs.WebAPI")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BarbarosKs.WebAPI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

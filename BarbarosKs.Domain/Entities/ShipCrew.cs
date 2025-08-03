@@ -179,7 +179,7 @@ public class ShipCrew
             Maneuverability = properties.Maneuverability * efficiency,
             HitRate = properties.HitRate * efficiency,
             CriticalHitChance = properties.CriticalHitChance * efficiency,
-            CriticalHitDamage = properties.CriticalHitDamage * efficiency,
+            CriticalHitMultiplier = properties.CriticalHitMultiplier * efficiency,
             SkillPower = properties.SkillPower * efficiency,
             SkillCooldownReduction = properties.SkillCooldownReduction * efficiency,
             DodgeChance = properties.DodgeChance * efficiency,

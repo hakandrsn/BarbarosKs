@@ -15,7 +15,7 @@ public class CrewProperties
     [JsonPropertyName("maneuverability")] public float Maneuverability { get; set; } = 0f;
     [JsonPropertyName("hitRate")] public float HitRate { get; set; } = 0f;
     [JsonPropertyName("criticalHitChance")] public float CriticalHitChance { get; set; } = 0f;
-    [JsonPropertyName("criticalHitDamage")] public float CriticalHitDamage { get; set; } = 0f;
+    [JsonPropertyName("criticalHitMultiplier")] public float CriticalHitMultiplier { get; set; } = 0f;
     [JsonPropertyName("skillPower")] public float SkillPower { get; set; } = 0f;
     [JsonPropertyName("skillCooldownReduction")] public float SkillCooldownReduction { get; set; } = 0f;
     [JsonPropertyName("dodgeChance")] public float DodgeChance { get; set; } = 0f;
@@ -43,7 +43,7 @@ public class CrewProperties
     public float CalculateTotalBonus()
     {
         return AttackPower + Armor + Speed + Maneuverability + 
-               HitRate + CriticalHitChance + CriticalHitDamage + SkillPower + 
+               HitRate + CriticalHitChance + CriticalHitMultiplier + SkillPower + 
                SkillCooldownReduction + DodgeChance + HealingPower + HealingHitRate + HealingCriticalChance + 
                HealingCriticalMultiplier + HealingRange + MaxHull + MaxVigor + 
                TradeCapacity + ExplorationRange + AbilityValue;
@@ -62,7 +62,7 @@ public class CrewProperties
         if (Maneuverability > 0) descriptions.Add($"Manevra: +{Maneuverability}");
         if (HitRate > 0) descriptions.Add($"İsabet Oranı: +{HitRate}%");
         if (CriticalHitChance > 0) descriptions.Add($"Kritik Şansı: +{CriticalHitChance}%");
-        if (CriticalHitDamage > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitDamage}");
+        if (CriticalHitMultiplier > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitMultiplier}");
         if (SkillPower > 0) descriptions.Add($"Yetenek Gücü: +{SkillPower}");
         if (SkillCooldownReduction > 0) descriptions.Add($"Yetenek Hızı: +{SkillCooldownReduction}%");
         if (DodgeChance > 0) descriptions.Add($"Kaçınma: +{DodgeChance}%");

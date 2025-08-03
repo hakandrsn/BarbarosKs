@@ -18,7 +18,8 @@ namespace BarbarosKs.WebAPI.Controllers
         IPlayerService playerService,
         IInventoryService inventoryService,
         GameStateManager gameStateManager,
-        ShipStatsManager shipStatsManager) : ControllerBase
+        ShipStatsManager shipStatsManager,
+        ActiveCannonballManager activeCannonballManager) : ControllerBase
     {
         /// <summary>
         /// Player datasını getirir sadece ilişki yok
@@ -84,7 +85,10 @@ namespace BarbarosKs.WebAPI.Controllers
                 // 4. Ship stats'ını hesapla ve cache'le
                 var shipStats = await shipStatsManager.GetRealTimeStatsAsync(shipId);
 
-                // 5. Response oluştur
+                // 5. Active cannonball sistemini initialize et
+                await activeCannonballManager.OnPlayerConnectedAsync(ship.PlayerId);
+
+                // 6. Response oluştur
                 var response = new PlayerSessionDto
                 {
                     AccountId = sessionData.AccountId,
@@ -200,6 +204,131 @@ namespace BarbarosKs.WebAPI.Controllers
         [HttpPost("inventory/drop-item")]
         public async Task DropItem(InventoryProcess dropItem)
         {
+        }
+
+        /// <summary>
+        /// Oyuncunun aktif güllesini değiştirir
+        /// </summary>
+        /// <param name="playerId">Player ID</param>
+        /// <param name="cannonballCode">Yeni aktif gülle kodu</param>
+        [HttpPost("cannonball/{playerId:guid}/set-active/{cannonballCode:int}")]
+        public async Task<ActionResult<ApiResponse<object>>> SetActiveCannonball(Guid playerId, int cannonballCode)
+        {
+            try
+            {
+                logger.LogInformation("SetActiveCannonball çağrıldı. PlayerId: {PlayerId}, CannonballCode: {CannonballCode}", 
+                    playerId, cannonballCode);
+
+                var result = await activeCannonballManager.SetActiveCannonballAsync(playerId, cannonballCode);
+
+                if (result)
+                {
+                    var newActiveCannonball = await activeCannonballManager.GetActiveCannonballAsync(playerId);
+                    
+                    logger.LogInformation("Active cannonball başarıyla değiştirildi. PlayerId: {PlayerId}, NewCannonball: {CannonballCode}", 
+                        playerId, cannonballCode);
+
+                    return Ok(ApiResponse<object>.SuccessResult(
+                        new 
+                        { 
+                            PlayerId = playerId,
+                            CannonballCode = cannonballCode,
+                            ActiveCannonball = newActiveCannonball,
+                            UpdatedAt = DateTime.UtcNow 
+                        },
+                        $"Aktif gülle başarıyla değiştirildi: {cannonballCode}"
+                    ));
+                }
+                else
+                {
+                    logger.LogWarning("Active cannonball değiştirilemedi. PlayerId: {PlayerId}, CannonballCode: {CannonballCode}", 
+                        playerId, cannonballCode);
+
+                    return BadRequest(ApiResponse<object>.ErrorResult(
+                        $"Aktif gülle değiştirilemedi. Gülle {cannonballCode} envanterinizde yok veya miktar yetersiz."
+                    ));
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "SetActiveCannonball sırasında hata oluştu. PlayerId: {PlayerId}, CannonballCode: {CannonballCode}", 
+                    playerId, cannonballCode);
+
+                return StatusCode(500, ApiResponse<object>.ErrorResult(
+                    "Aktif gülle değiştirilirken hata oluştu"
+                ));
+            }
+        }
+
+        /// <summary>
+        /// Oyuncunun gülle envanterini getirir
+        /// </summary>
+        /// <param name="playerId">Player ID</param>
+        [HttpGet("cannonball/{playerId:guid}/inventory")]
+        public async Task<ActionResult<ApiResponse<object>>> GetCannonballInventory(Guid playerId)
+        {
+            try
+            {
+                var activeCannonball = await activeCannonballManager.GetActiveCannonballAsync(playerId);
+                var inventory = await activeCannonballManager.GetPlayerCannonballInventoryAsync(playerId);
+
+                var result = new
+                {
+                    PlayerId = playerId,
+                    ActiveCannonball = activeCannonball,
+                    Inventory = inventory,
+                    TotalCannonballs = inventory.Count,
+                    TotalQuantity = inventory.Sum(i => i.Quantity),
+                    CheckedAt = DateTime.UtcNow
+                };
+
+                return Ok(ApiResponse<object>.SuccessResult(
+                    result,
+                    $"Gülle envanteri başarıyla alındı. Toplam {inventory.Count} farklı gülle tipi."
+                ));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "GetCannonballInventory sırasında hata oluştu. PlayerId: {PlayerId}", playerId);
+
+                return StatusCode(500, ApiResponse<object>.ErrorResult(
+                    "Gülle envanteri alınırken hata oluştu"
+                ));
+            }
+        }
+
+        /// <summary>
+        /// Oyuncunun bağlantısını sonlandırır ve verileri DB'ye sync eder
+        /// </summary>
+        /// <param name="playerId">Player ID</param>
+        [HttpPost("disconnect/{playerId:guid}")]
+        public async Task<ActionResult<ApiResponse<object>>> PlayerDisconnect(Guid playerId)
+        {
+            try
+            {
+                logger.LogInformation("PlayerDisconnect çağrıldı. PlayerId: {PlayerId}", playerId);
+
+                // Active cannonball verilerini DB'ye sync et
+                await activeCannonballManager.OnPlayerDisconnectedAsync(playerId);
+
+                // Game state'i temizle
+                await gameStateManager.EndPlayerSessionAsync(playerId);
+
+                logger.LogInformation("Player başarıyla disconnect edildi. PlayerId: {PlayerId}", playerId);
+
+                return Ok(ApiResponse<object>.SuccessResult(
+                    new { PlayerId = playerId, DisconnectedAt = DateTime.UtcNow },
+                    "Oyuncu başarıyla çıkış yaptı, veriler kaydedildi"
+                ));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "PlayerDisconnect sırasında hata oluştu. PlayerId: {PlayerId}", playerId);
+
+                return StatusCode(500, ApiResponse<object>.ErrorResult(
+                    "Oyuncu çıkışı sırasında hata oluştu"
+                ));
+            }
         }
 
         /// <summary>

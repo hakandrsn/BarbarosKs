@@ -225,12 +225,14 @@ namespace BarbarosKs.Infrastructure.Services
         /// </summary>
         public async Task<IEnumerable<ShipCannonballInventoryDto>> GetShipCannonballInventoryAsync(Guid shipId)
         {
-            var inventory = await context.ShipCannonballInventory
-                .Where(sci => sci.ShipId == shipId && sci.Quantity > 0)
-                .Select(sci => new ShipCannonballInventoryDto
+            var inventory = await context.Ships
+                .Where(s => s.Id == shipId)
+                .SelectMany(s => s.ShipCannonballs)
+                .Where(scb => scb.Quantity > 0)
+                .Select(scb => new ShipCannonballInventoryDto
                 {
-                    Quantity = sci.Quantity,
-                    CannonballCode = sci.CannonballCode,
+                    Quantity = scb.Quantity,
+                    CannonballCode = scb.CannonballCode,
                 })
                 .ToListAsync();
 
@@ -450,9 +452,9 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+                var dbContext = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-                var inventory = await context.ShipCannonballInventory
+                var inventory = await dbContext.ShipCannonballs
                     .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CannonballCode == cannonballCode);
 
                 if (inventory == null)
@@ -463,7 +465,7 @@ namespace BarbarosKs.Infrastructure.Services
                 }
 
                 inventory.UpdateQuantity(quantity);
-                await context.SaveChangesAsync();
+                await dbContext.SaveChangesAsync();
 
                 _logger.LogDebug(
                     "✅ Ship cannonball quantity güncellendi: ShipId={ShipId}, TypeId={TypeId}, Quantity={Quantity}",

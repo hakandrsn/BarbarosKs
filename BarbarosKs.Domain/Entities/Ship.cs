@@ -685,7 +685,7 @@ namespace BarbarosKs.Domain.Entities
                 totalBonuses.Maneuverability += new StatBonus(bonuses.Maneuverability, 0f);
                 totalBonuses.HitRate += new StatBonus(bonuses.HitRate, 0f);
                 totalBonuses.CriticalHitChance += new StatBonus(bonuses.CriticalHitChance, 0f);
-                totalBonuses.CriticalHitMultiplier += new StatBonus(bonuses.CriticalHitDamage, 0f);
+                totalBonuses.CriticalHitMultiplier += new StatBonus(bonuses.CriticalHitMultiplier, 0f);
                 totalBonuses.SkillPower += new StatBonus(bonuses.SkillPower, 0f);
                 totalBonuses.SkillCooldownReduction += new StatBonus(bonuses.SkillCooldownReduction, 0f);
                 totalBonuses.DodgeChance += new StatBonus(bonuses.DodgeChance, 0f);
@@ -1127,7 +1127,9 @@ namespace BarbarosKs.Domain.Entities
 
             return ShipCannonballs.FirstOrDefault(ci =>
                 ci.CannonballCode == ActiveCannonballCode.Value &&
-                ci is { Quantity: > 0, Cannonballs.IsActive: true }
+                ci.Quantity > 0 &&
+                ci.Cannonballs != null &&
+                ci.Cannonballs.IsActive
             );
         }
 

@@ -390,7 +390,7 @@ namespace BarbarosKs.Infrastructure.Services
                         crewDto.TotalManeuverability += bonuses.Maneuverability;
                         crewDto.TotalHitRate += bonuses.HitRate;
                         crewDto.TotalCriticalHitChance += bonuses.CriticalHitChance;
-                        crewDto.TotalCriticalHitDamage += bonuses.CriticalHitDamage;
+                        crewDto.TotalCriticalHitMultiplier += bonuses.CriticalHitMultiplier;
                         crewDto.TotalHealingPower += bonuses.HealingPower;
                         crewDto.TotalMaxHull += bonuses.MaxHull;
                         crewDto.TotalTradeCapacity += bonuses.TradeCapacity;

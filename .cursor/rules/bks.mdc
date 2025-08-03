@@ -3,6 +3,90 @@ description:
 globs: 
 alwaysApply: true
 ---
-**KURAL** İçerikleri her zaman ingilizce oluştur yorum satırlarını her zaman türkçe yaz
-**KURAL** design patterne uygun işlemler yap
-**KURAL** Shared prpojesi için netstander2.1 versiyonuna uyumlu kodlar yaz.
+# Proje Anayasası: Barbaros Kızıl Sakal MMO
+
+Bu dosya, "Barbaros Kızıl Sakal" adlı projenin temel mimari kurallarını, felsefesini ve teknik standartlarını tanımlar. Bu dosyada belirtilen kurallara uymak, projenin tutarlı, ölçeklenebilir ve yönetilebilir kalması için zorunludur.
+
+## 1. Projenin Yüksek Seviye Hedefi
+
+**Barbaros Kızıl Sakal**, oyuncuların kendi gemilerini yönettiği, açık dünyada diğer oyuncularla ve NPC'lerle savaştığı, ticaret yaptığı ve keşfe çıktığı, **top-down** (yukarıdan aşağı) kamera açısına sahip bir **MMORPG**'dir. Oyunun temel amacı, oyuncuya gemisini ve tayfasını geliştirerek denizlerin hakimi olma hissini yaşatmaktır.
+
+---
+
+## 2. Temel Mimari Felsefesi: Sorumlulukların Ayrılması
+
+Projemiz, her biri tek bir işe odaklanmış üç ana sistemden oluşur. Bu sistemler arasındaki sınırlar nettir ve birbirlerinin iş mantığına müdahale etmezler.
+
+### 2.1. Web API (Backend - "Anayasa Kitabı ve Arşiv")
+- **Görevi:** Oyunun kalıcı verilerini ve temel kurallarını yönetir. Tek ve nihai otoritedir.
+- **Sorumlulukları:**
+    - Oyuncu hesaplarını, profillerini, gemilerini ve envanterlerini **veritabanında (PostgreSQL)** saklamak.
+    - Savaş formülleri, hasar hesaplamaları, seviye atlama kuralları gibi tüm **oyun mantığını** barındırmak.
+    - Unity sunucusundan gelen isteklere göre bu hesaplamaları yapmak ve sonucu döndürmek.
+- **KURAL:** Web API, oyunun anlık durumuyla (`state`) ilgilenmez. Hangi oyuncunun nerede olduğunu veya canının kaç olduğunu **bilmez.** Sadece kendisine sorulan sorulara cevap verir.
+
+### 2.2. Unity Dedicated Server ("Maçın Hakemi")
+- **Görevi:** Oyunun canlı, anlık durumunu (`state`) yönetir. Grafik arayüzü yoktur (`headless`).
+- **Sorumlulukları:**
+    - Oyuncuların ve NPC'lerin anlık pozisyonlarını, rotasyonlarını ve hedeflerini bilir.
+    - Oyuncudan gelen komutları alır ("Şuraya git", "Bu hedefe saldır").
+    - Bir aksiyonun sonucunu öğrenmek için **Web API'ye danışır.** ("Bu saldırı ne kadar hasar verir?").
+    - Web API'den gelen sonucu alır ve oyun dünyasına uygular (örneğin, bir geminin canını azaltır).
+    - Dünyadaki değişiklikleri, **Area of Interest (AOI)** prensibine göre sadece ilgili oyunculara senkronize eder.
+- **KURAL:** Unity Sunucusu, kendi başına hasar formülü gibi karmaşık oyun kurallarını **hesaplamaz.** Sadece bir hakem gibi, API'den gelen kararları uygular.
+
+### 2.3. Unity Client (Oyuncu - "Kokpit")
+- **Görevi:** Oyuncunun dünyayı gördüğü, gemisini kontrol ettiği ve arayüzle etkileşime girdiği uygulamadır.
+- **Sorumlulukları:**
+    - Oyuncu girdilerini (`input`) alır ve niyetini **Unity Sunucusuna** iletir.
+    - Unity Sunucusundan gelen durum güncellemelerini (diğer gemilerin pozisyonları, can değişiklikleri vb.) ekranda görselleştirir.
+- **KURAL:** Client, **asla** kendi başına bir oyun kararı veremez. "Ben 50 hasar vurdum" diyemez, sadece "Ben ateş etme komutu verdim" diyebilir.
+
+---
+
+## 3. `Ship` Varlığı ve Veri Yönetimi
+
+`Ship` entity'si oyunun merkezindedir. Verileri, canlılık durumuna göre farklı yerlerde yönetilir.
+
+- **Kalıcı Veriler (PostgreSQL - `Ship` Entity'si):**
+    - `BaseHull`, `BaseVigor`, `AttackPower`, `Speed` gibi temel, çıplak statlar.
+    - `Level`, `Experience`, `Gold`, `Silver`.
+    - `Crew`, `Equipment`, `Hold`, `ShipCannonballs` gibi envanter koleksiyonları.
+    - `ActiveCannonballCode`: Oyuncunun en son seçtiği gülle.
+    - Bu veriler, sadece `IPlayerService` gibi **Servisler** aracılığıyla değiştirilebilir.
+
+- **Hesaplanmış Statlar (Redis Cache - `ShipStatsManager`):**
+    - Bir geminin ekipman, tayfa ve diğer bonuslarla birlikte hesaplanmış anlık (`live`) statları (toplam zırh, toplam kritik şansı vb.).
+    - Bu veriler, sık erişim için Redis üzerinde tutulur ve `ShipStatsManager` tarafından yönetilir. Veritabanına sık sık gitmeyi önler.
+
+- **Canlı Durum (Unity Server - `NetworkVariable`'lar):**
+    - `CurrentHull`, `CurrentVigor` gibi oyun sırasında anlık olarak değişen ve tüm oyuncular tarafından görülmesi gereken veriler.
+    - Bu veriler, Unity sunucusundaki gemi objesinin üzerindeki `Health` gibi bileşenlerde `NetworkVariable` olarak tutulur.
+
+---
+
+## 4. Savaş ve Gülle Sistemi Kuralları
+
+- **Saldırı Akışı:**
+    1.  Client, `PlayerController` aracılığıyla `RequestAttackToggleServerRpc`'yi çağırır.
+    2.  Unity Sunucusundaki `ShipCombat`, bu komutu alır ve otomatik saldırı modunu başlatır.
+    3.  `ShipCombat.Update()` metodu (sunucuda), her karede şu kontrolleri yapar: **Menzil -> Cooldown -> Mühimmat.**
+    4.  Tüm koşullar uygunsa, `PerformAttack` metodu tetiklenir.
+    5.  `PerformAttack`, Unity Sunucusundan Web API'ye bir istek göndererek nihai hasarı sormaz (bu performans kaybı yaratır). Bunun yerine, **önceden Redis'te cache'lenmiş statları** kullanarak hasarı hesaplayan **`CombatManager`'ı** çağırır.
+    6.  Hesaplanan hasar, hedef geminin `Health` bileşenine uygulanır.
+    7.  Görsel efektler (`muzzleFlash`, `impactEffect`), `ClientRpc` komutları ile tüm ilgili client'larda oynatılır.
+
+- **Gülle Veri Yönetimi:**
+    - Güllelerin **mekanik verileri** (hasar, hız çarpanı, özel efektler) API'den `CannonballTypeDto` olarak gelir ve `GameDataService`'te saklanır.
+    - Güllelerin **görsel verileri** (mermi prefab'ı, patlama efekti) Unity'de `CannonballData` `ScriptableObject`'leri olarak tutulur ve `Code` ile eşleştirilir.
+    - Bir gülle ateşlendiğinde, `ShipCombat` bu iki veri kaynağını birleştirerek saldırıyı gerçekleştirir.
+
+---
+
+## 5. Network Felsefesi
+
+- **Hareket:** Hareket, **Sunucu Otoriteli (Server-Authoritative)** olmak zorundadır. Client, sadece gitmek istediği hedefi sunucuya bir `ServerRpc` ile bildirir. Gemiyi fiziksel olarak hareket ettiren ve pozisyonunu senkronize eden, sunucudaki `NavMeshAgent` ve `NetworkTransform`'dur.
+- **Veri Senkronizasyonu:** Oyuncuların birbirlerinin görmesi gereken tüm canlı veriler (`CurrentHull`, `EquippedCannonballCode`, `Speed` vb.) `NetworkVariable` olarak tanımlanmalıdır. Sadece oyuncunun kendisini ilgilendiren veriler (`CurrentVigor` gibi), sahibine özel `ClientRpc` ile gönderilmelidir.
+- **Area of Interest (AOI):** Pozisyon güncellemeleri ve diğer sık gönderilen veriler, tüm sunucuya değil, sadece bir oyuncunun "ilgi alanı" içindeki diğer oyunculara gönderilmelidir. Bu, gelecekte eklenecek bir optimizasyon kuralıdır.
+
+Bu anayasa, projemizin temelini oluşturur. Yazılacak tüm yeni kodlar, bu prensiplerle uyumlu olmalıdır.

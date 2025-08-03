@@ -19,7 +19,7 @@ namespace BarbarosKs.Shared.DTOs.stats
         public float Maneuverability { get; set; }
         public float HitRate { get; set; }
         public float CriticalHitChance { get; set; }
-        public float CriticalHitDamage { get; set; }
+        public float CriticalHitMultiplier { get; set; }
         public float Cooldown { get; set; }
     }
 
@@ -35,7 +35,7 @@ namespace BarbarosKs.Shared.DTOs.stats
         public float Maneuverability { get; set; }
         public float HitRate { get; set; }
         public float CriticalHitChance { get; set; }
-        public float CriticalHitDamage { get; set; }
+        public float CriticalHitMultiplier { get; set; }
 
         public float Cooldown { get; set; }
 

@@ -42,7 +42,7 @@ namespace BarbarosKs.Shared.DTOs
         public float TotalManeuverability { get; set; } = 0f;
         public float TotalHitRate { get; set; } = 0f;
         public float TotalCriticalHitChance { get; set; } = 0f;
-        public float TotalCriticalHitDamage { get; set; } = 0f;
+        public float TotalCriticalHitMultiplier { get; set; } = 0f;
         public float TotalSkillPower { get; set; } = 0f;
         public float TotalSkillCooldownReduction { get; set; } = 0f;
         public float TotalDodgeChance { get; set; } = 0f;

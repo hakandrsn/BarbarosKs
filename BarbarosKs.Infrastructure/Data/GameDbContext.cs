@@ -3,12 +3,8 @@ using BarbarosKs.Domain.Entities;
 
 namespace BarbarosKs.Infrastructure.Data
 {
-    public class GameDbContext : DbContext
+    public class GameDbContext(DbContextOptions<GameDbContext> options) : DbContext(options)
     {
-        public GameDbContext(DbContextOptions<GameDbContext> options) : base(options)
-        {
-        }
-
         // --- Veritabanı Tablolarımızı Temsil Eden DbSet'ler ---
         public DbSet<Account> Accounts { get; set; }
         public DbSet<Player> Players { get; set; }
@@ -28,7 +24,7 @@ namespace BarbarosKs.Infrastructure.Data
 
         // Cannonball System
         public DbSet<Cannonballs> Cannonballs { get; set; }
-        public DbSet<ShipCannonballs> ShipCannonballInventory { get; set; }
+        public DbSet<ShipCannonballs> ShipCannonballs { get; set; }
 
         // Crew System
         public DbSet<CrewType> CrewTypes { get; set; }

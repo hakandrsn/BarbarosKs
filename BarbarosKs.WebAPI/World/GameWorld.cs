@@ -50,7 +50,7 @@ namespace BarbarosKs.WebAPI.World
             _abilityManager = abilityManager;
             
             // Cross-manager injections
-            combatManager.InjectManagers(ammoManager, aoiManager);
+            combatManager.InjectManagers(ammoManager);
         }
 
         /// <summary>

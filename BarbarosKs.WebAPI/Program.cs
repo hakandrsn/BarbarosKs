@@ -131,6 +131,9 @@ builder.Services.AddScoped<ICrewService, CrewService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemService, ItemService>();
 
+// Redis Infrastructure
+builder.Services.AddSingleton<BarbarosKs.WebAPI.Redis.RedisManager>();
+
 // Manager'ları kaydet
 builder.Services.AddSingleton<GameWorld>();
 builder.Services.AddSingleton<ShipStatsManager>();
@@ -139,6 +142,7 @@ builder.Services.AddSingleton<AmmoManager>();
 builder.Services.AddSingleton<AOIManager>();
 builder.Services.AddSingleton<GameStateManager>();
 builder.Services.AddSingleton<AbilityManager>();
+builder.Services.AddSingleton<ActiveCannonballManager>();
 
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
@@ -156,7 +160,7 @@ using (var scope = app.Services.CreateScope())
 
     // Cross-manager injections
     gameWorld.InjectManagers(shipStatsManager, gameStateManager, combatManager, aoiManager, ammoManager, abilityManager);
-    combatManager.InjectManagers(ammoManager, aoiManager);
+    combatManager.InjectManagers(ammoManager);
 }
 
 // Configure the HTTP request pipeline.
