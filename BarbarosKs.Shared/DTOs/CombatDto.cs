@@ -111,18 +111,7 @@ namespace BarbarosKs.Shared.DTOs
         public int CriticalHits { get; set; }
     }
 
-    /// <summary>
-    /// Combat request DTO for client-server communication
-    /// </summary>
-    public class CombatRequestDto
-    {
-        public Guid AttackerId { get; set; }
-        public Guid TargetId { get; set; }
-        public string AttackType { get; set; } = "PRIMARY";
-        public Vector3? TargetPosition { get; set; }
-        public Dictionary<string, object> Parameters { get; set; } = new Dictionary<string, object>();
-        public DateTime RequestTime { get; set; } = DateTime.UtcNow;
-    }
+
 
     /// <summary>
     /// Combat statistics DTO for performance monitoring

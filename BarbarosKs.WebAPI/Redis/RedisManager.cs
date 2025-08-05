@@ -221,6 +221,135 @@ namespace BarbarosKs.WebAPI.Redis
 
         #endregion
 
+        #region Set Operations
+        
+        /// <summary>
+        /// Set'e element ekleme
+        /// </summary>
+        public async Task<bool> AddToSetAsync<T>(string key, T value)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(value);
+                var result = await _database.SetAddAsync(key, json);
+                
+                if (result)
+                {
+                    _logger.LogDebug("✅ Redis SET ADD: {Key}", key);
+                }
+                
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis SET ADD error: {Key}", key);
+                return false;
+            }
+        }
+        
+        /// <summary>
+        /// Set'ten element silme
+        /// </summary>
+        public async Task<bool> RemoveFromSetAsync<T>(string key, T value)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(value);
+                var result = await _database.SetRemoveAsync(key, json);
+                
+                if (result)
+                {
+                    _logger.LogDebug("✅ Redis SET REMOVE: {Key}", key);
+                }
+                
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis SET REMOVE error: {Key}", key);
+                return false;
+            }
+        }
+        
+        /// <summary>
+        /// Set'teki tüm elementleri getirme
+        /// </summary>
+        public async Task<List<T>?> GetSetMembersAsync<T>(string key)
+        {
+            try
+            {
+                var values = await _database.SetMembersAsync(key);
+                var result = new List<T>();
+                
+                foreach (var value in values)
+                {
+                    if (value.HasValue)
+                    {
+                        try
+                        {
+                            var item = JsonSerializer.Deserialize<T>(value);
+                            if (item != null)
+                            {
+                                result.Add(item);
+                            }
+                        }
+                        catch (JsonException ex)
+                        {
+                            _logger.LogWarning(ex, "⚠️ Redis SET DESERIALIZE error for item: {Key}", key);
+                        }
+                    }
+                }
+                
+                _logger.LogDebug("✅ Redis SET GET: {Key} ({Count} items)", key, result.Count);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis SET GET error: {Key}", key);
+                return null;
+            }
+        }
+        
+        /// <summary>
+        /// Set'te element var mı kontrol etme
+        /// </summary>
+        public async Task<bool> IsInSetAsync<T>(string key, T value)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(value);
+                var result = await _database.SetContainsAsync(key, json);
+                
+                _logger.LogDebug("✅ Redis SET CONTAINS: {Key} = {Result}", key, result);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis SET CONTAINS error: {Key}", key);
+                return false;
+            }
+        }
+        
+        /// <summary>
+        /// Set'teki element sayısını getirme
+        /// </summary>
+        public async Task<long> GetSetCountAsync(string key)
+        {
+            try
+            {
+                var result = await _database.SetLengthAsync(key);
+                _logger.LogDebug("✅ Redis SET COUNT: {Key} = {Count}", key, result);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis SET COUNT error: {Key}", key);
+                return 0;
+            }
+        }
+        
+        #endregion
+
         #region List Operations
 
         /// <summary>

@@ -30,6 +30,9 @@ namespace BarbarosKs.Infrastructure.Data
         public DbSet<CrewType> CrewTypes { get; set; }
         public DbSet<ShipCrewInventory> ShipCrewInventories { get; set; }
 
+        // Server Management
+        public DbSet<Server> Servers { get; set; }
+
         /// <summary>
         /// Bu metot, veritabanı modeli oluşturulurken EF Core tarafından çağrılır.
         /// Burada sadece Data Annotations ile yapılamayan karmaşık ayarları, index'leri ve ilişkileri tanımlıyoruz.
@@ -48,6 +51,13 @@ namespace BarbarosKs.Infrastructure.Data
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.Name).IsUnique());
 
             modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Name).IsUnique());
+
+            // Server Management indexes
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.Name).IsUnique());
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => new { s.HostName, s.Port }).IsUnique());
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.IsActive));
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.IsHealthy));
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.Region));
 
             // InventoryItem için unique constraint kaldırıldı - stack-based sistem için
             // modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());

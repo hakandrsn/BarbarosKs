@@ -172,12 +172,14 @@ namespace BarbarosKs.WebAPI.Controllers
                     stats.PlayerSessionCacheCount = -1;
                 }
 
-                return Ok(ApiResponse<RedisCacheStatsDto>.SuccessResult(stats, "Redis cache istatistikleri başarıyla alındı"));
+                return Ok(ApiResponse<RedisCacheStatsDto>.SuccessResult(stats,
+                    "Redis cache istatistikleri başarıyla alındı"));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Redis cache istatistikleri alınırken hata oluştu");
-                return StatusCode(500, ApiResponse<RedisCacheStatsDto>.ErrorResult("Redis cache istatistikleri alınamadı"));
+                return StatusCode(500,
+                    ApiResponse<RedisCacheStatsDto>.ErrorResult("Redis cache istatistikleri alınamadı"));
             }
         }
 
@@ -195,7 +197,7 @@ namespace BarbarosKs.WebAPI.Controllers
 
                 // Write test
                 var writeSuccess = await database.StringSetAsync(testKey, testValue, TimeSpan.FromMinutes(1));
-                
+
                 // Read test
                 var readValue = await database.StringGetAsync(testKey);
                 var readSuccess = readValue == testValue;
@@ -414,115 +416,15 @@ namespace BarbarosKs.WebAPI.Controllers
                     result.TotalPlayerSessions = -1;
                 }
 
-                return Ok(ApiResponse<RedisPlayerSessionsDto>.SuccessResult(result, "Player sessions cache başarıyla alındı"));
+                return Ok(ApiResponse<RedisPlayerSessionsDto>.SuccessResult(result,
+                    "Player sessions cache başarıyla alındı"));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Player sessions cache alınırken hata oluştu");
-                return StatusCode(500, ApiResponse<RedisPlayerSessionsDto>.ErrorResult("Player sessions cache alınamadı"));
+                return StatusCode(500,
+                    ApiResponse<RedisPlayerSessionsDto>.ErrorResult("Player sessions cache alınamadı"));
             }
         }
     }
-
-    #region DTOs
-
-    public class RedisStatusDto
-    {
-        public bool IsConnected { get; set; }
-        public int ConnectionCount { get; set; }
-        public string[] EndPoints { get; set; } = Array.Empty<string>();
-        public Dictionary<string, string> ServerInfo { get; set; } = new();
-        public int DatabaseCount { get; set; }
-        public DateTime LastPing { get; set; }
-        public double PingTime { get; set; }
-        public bool IsResponsive { get; set; }
-    }
-
-    public class SystemStatusDto
-    {
-        public DateTime Timestamp { get; set; }
-        public int ProcessId { get; set; }
-        public string ProcessName { get; set; } = string.Empty;
-        public long MemoryUsage { get; set; }
-        public TimeSpan CpuTime { get; set; }
-        public int ThreadCount { get; set; }
-        public int HandleCount { get; set; }
-        public bool IsRedisConnected { get; set; }
-        public string Environment { get; set; } = string.Empty;
-        public string MachineName { get; set; } = string.Empty;
-        public string OsVersion { get; set; } = string.Empty;
-        public int ProcessorCount { get; set; }
-    }
-
-    public class RedisCacheStatsDto
-    {
-        public DateTime Timestamp { get; set; }
-        public bool IsConnected { get; set; }
-        public int TotalKeys { get; set; }
-        public int ShipStatsCacheCount { get; set; }
-        public int PlayerSessionCacheCount { get; set; }
-    }
-
-    public class RedisTestDto
-    {
-        public DateTime Timestamp { get; set; }
-        public bool WriteTest { get; set; }
-        public bool ReadTest { get; set; }
-        public bool DeleteTest { get; set; }
-        public bool IsConnected { get; set; }
-        public TimeSpan PingTime { get; set; }
-    }
-
-    public class RedisKeysDto
-    {
-        public DateTime Timestamp { get; set; }
-        public bool IsConnected { get; set; }
-        public int TotalKeys { get; set; }
-        public List<RedisKeyInfo> Keys { get; set; } = new();
-    }
-
-    public class RedisKeyInfo
-    {
-        public string Key { get; set; } = string.Empty;
-        public string Type { get; set; } = string.Empty;
-        public double TTL { get; set; }
-        public string Value { get; set; } = string.Empty;
-        public int Size { get; set; }
-    }
-
-    public class RedisShipStatsDto
-    {
-        public DateTime Timestamp { get; set; }
-        public bool IsConnected { get; set; }
-        public int TotalShipStats { get; set; }
-        public List<ShipStatInfo> ShipStats { get; set; } = new();
-    }
-
-    public class ShipStatInfo
-    {
-        public string Key { get; set; } = string.Empty;
-        public string ShipId { get; set; } = string.Empty;
-        public string Value { get; set; } = string.Empty;
-        public double TTL { get; set; }
-        public int Size { get; set; }
-    }
-
-    public class RedisPlayerSessionsDto
-    {
-        public DateTime Timestamp { get; set; }
-        public bool IsConnected { get; set; }
-        public int TotalPlayerSessions { get; set; }
-        public List<PlayerSessionInfo> PlayerSessions { get; set; } = new();
-    }
-
-    public class PlayerSessionInfo
-    {
-        public string Key { get; set; } = string.Empty;
-        public string PlayerId { get; set; } = string.Empty;
-        public string Value { get; set; } = string.Empty;
-        public double TTL { get; set; }
-        public int Size { get; set; }
-    }
-
-    #endregion
-} 
+}

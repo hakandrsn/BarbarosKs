@@ -73,11 +73,18 @@ namespace BarbarosKs.WebAPI.Managers
         /// </summary>
         public async Task<CombatResult> ProcessPrimaryAttackAsync(Guid attackerShipId, Guid targetShipId)
         {
+            var combatStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var stepStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            
             try
             {
-                // Get ships from Player Session (not GameWorld)
+                // ⚡ STEP 1: Ship Data Loading (Redis First!)
+                stepStopwatch.Restart();
                 var attackerShip = await GetShipFromSessionAsync(attackerShipId);
                 var targetShip = await GetShipFromSessionAsync(targetShipId);
+                stepStopwatch.Stop();
+                
+                _logger.LogInformation("📦 Ship Data Load: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
 
                 if (attackerShip == null || targetShip == null)
                 {
@@ -86,8 +93,13 @@ namespace BarbarosKs.WebAPI.Managers
                     return CombatResult.Failed("Ship not found in session");
                 }
 
-                // REDIS GÜLLE KONTROLÜ - Performance Optimized
+                // ⚡ STEP 2: Ammo Check (Redis)
+                stepStopwatch.Restart();
                 var ammoCheckResult = await CheckAndConsumeActiveCannonballAsync(attackerShip.PlayerId);
+                stepStopwatch.Stop();
+                
+                _logger.LogInformation("🎯 Ammo Check: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
+                
                 if (!ammoCheckResult.success)
                 {
                     _logger.LogWarning("Redis ammo check failed: {Message}, AttackerId: {AttackerShipId}, PlayerId: {PlayerId}",
@@ -95,32 +107,40 @@ namespace BarbarosKs.WebAPI.Managers
                     return CombatResult.Failed(ammoCheckResult.message);
                 }
 
-                // Get real-time stats (ammo consume'dan sonra gülle bonusları güncel olacak)
+                // ⚡ STEP 3: Stats Retrieval (Redis)
+                stepStopwatch.Restart();
                 var attackerStats = await _statsManager.GetRealTimeStatsAsync(attackerShipId);
                 var targetStats = await _statsManager.GetRealTimeStatsAsync(targetShipId);
+                stepStopwatch.Stop();
+                
+                _logger.LogInformation("📊 Stats Retrieval: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
 
-                // Validation checks
-                var validation = await ValidateAttackAsync(attackerShip, targetShip, attackerStats);
-                if (!validation.IsValid)
-                {
-                    return CombatResult.Failed(validation.Reason);
-                }
-
-                // Range kontrolü Unity Server'da yapılıyor - WebAPI sadece hesaplama yapar
-
-                // Enter combat if not already
+                // ⚡ STEP 4: Combat State
+                stepStopwatch.Restart();
                 await EnterCombatAsync(attackerShipId, targetShipId);
+                stepStopwatch.Stop();
+                
+                _logger.LogInformation("⚔️ Combat State: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
 
-                // Calculate damage
+                // ⚡ STEP 5: Damage Calculation
+                stepStopwatch.Restart();
                 var damageResult = CalculateDamage(attackerStats, targetStats);
+                stepStopwatch.Stop();
+                
+                _logger.LogInformation("🎯 Damage Calc: {StepMs}ms (Damage: {Damage}, Critical: {IsCritical})", 
+                    stepStopwatch.ElapsedMilliseconds, damageResult.FinalDamage, damageResult.IsCritical);
 
-                // Apply damage to target ship
+                // ⚡ STEP 6: Apply Damage & Update Redis
+                stepStopwatch.Restart();
                 targetShip.TakeDamage((int)damageResult.FinalDamage);
-
-                // Update ship in session
                 await UpdateShipInSessionAsync(targetShipId, targetShip);
+                stepStopwatch.Stop();
+                
+                _logger.LogInformation("💾 Ship Update: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
 
-                // Record damage event
+                // ⚡ STEP 7: Event Processing
+                stepStopwatch.Restart();
+                
                 var damageEvent = new DamageEvent
                 {
                     AttackerShipId = attackerShipId,
@@ -132,11 +152,8 @@ namespace BarbarosKs.WebAPI.Managers
                 };
 
                 await RecordDamageEventAsync(damageEvent);
-
-                // Update cooldowns
                 _lastAttackTime[attackerShipId] = DateTime.UtcNow;
 
-                // Broadcast combat event
                 await BroadcastCombatEventAsync(new CombatEvent
                 {
                     EventType = "Attack",
@@ -146,22 +163,42 @@ namespace BarbarosKs.WebAPI.Managers
                     IsCritical = damageResult.IsCritical,
                     Timestamp = DateTime.UtcNow
                 });
+                
+                stepStopwatch.Stop();
+                _logger.LogInformation("📡 Event Processing: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
 
-                // Check if target is destroyed
+                // ☠️ Ship destroyed check
                 if (targetShip.IsSinking)
                 {
+                    stepStopwatch.Restart();
                     await HandleShipDestroyedAsync(attackerShipId, targetShipId);
+                    stepStopwatch.Stop();
+                    _logger.LogInformation("☠️ Ship Destroyed: {StepMs}ms", stepStopwatch.ElapsedMilliseconds);
                 }
 
+                combatStopwatch.Stop();
+                
                 _logger.LogInformation(
-                    "Primary attack: {Attacker} -> {Target}, Damage: {Damage}, Critical: {IsCritical}",
-                    attackerShipId, targetShipId, damageResult.FinalDamage, damageResult.IsCritical);
+                    "⚔️ Combat Complete: {TotalMs}ms | {Attacker} → {Target} | Damage: {Damage} | Critical: {IsCritical}",
+                    combatStopwatch.ElapsedMilliseconds, attackerShipId, targetShipId, 
+                    damageResult.FinalDamage, damageResult.IsCritical);
+
+                // 🚀 Performance benchmark
+                if (combatStopwatch.ElapsedMilliseconds <= 10)
+                {
+                    _logger.LogInformation("🚀 ULTRA FAST Combat: {TotalMs}ms (EXCELLENT!)", combatStopwatch.ElapsedMilliseconds);
+                }
+                else if (combatStopwatch.ElapsedMilliseconds > 50)
+                {
+                    _logger.LogWarning("⚠️ SLOW Combat: {TotalMs}ms (needs optimization)", combatStopwatch.ElapsedMilliseconds);
+                }
 
                 return CombatResult.Success(damageResult);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error processing primary attack");
+                combatStopwatch.Stop();
+                _logger.LogError(ex, "❌ Combat Error after {TotalMs}ms", combatStopwatch.ElapsedMilliseconds);
                 return CombatResult.Failed("Internal error");
             }
         }
@@ -206,41 +243,36 @@ namespace BarbarosKs.WebAPI.Managers
         #region Player Session Ship Management
 
         /// <summary>
-        /// Player Session'dan ship'i getirir
+        /// Redis'ten ship data getirir - PERFORMANCE OPTIMIZED! 🚀
         /// </summary>
-        private async Task<Ship?> GetShipFromSessionAsync(Guid shipId)
+        private async Task<ShipData?> GetShipFromSessionAsync(Guid shipId)
         {
+            var stepStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            
             try
             {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                // Database'den Ship entity'sini al
-                var ship = await context.Ships
-                    .Include(s => s.Player)
-                    .Include(s => s.Equipment)
-                    .Include(s => s.Crew)
-                    .FirstOrDefaultAsync(s => s.Id == shipId);
-
-                if (ship == null)
-                {
-                    _logger.LogWarning("Ship not found in database: {ShipId}", shipId);
-                    return null;
-                }
-
-                // Redis'ten ship position ve combat data'sını al (varsa)
+                // 1. Önce Redis'ten dene - BLAZING FAST! ⚡
+                stepStopwatch.Restart();
                 var shipDataKey = $"ship:data:{shipId}";
                 var shipDataJson = await _database.StringGetAsync(shipDataKey);
+                stepStopwatch.Stop();
 
                 if (shipDataJson.HasValue)
                 {
                     try
                     {
-                        var shipData = JsonSerializer.Deserialize<ShipData>(shipDataJson);
-                        if (shipData != null)
+                        var deserializeStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                        var redisShipData = JsonSerializer.Deserialize<ShipData>(shipDataJson);
+                        deserializeStopwatch.Stop();
+                        
+                        if (redisShipData != null)
                         {
-                            // Redis'teki position ve combat data'sını Ship entity'sine uygula
-                            ship.UpdateTransform(shipData.Position, shipData.Rotation);
+                            _logger.LogInformation("🚀 Redis Hit: {RedisMs}ms + Deserialize: {DeserializeMs}ms = {TotalMs}ms | Ship: {ShipId}", 
+                                stepStopwatch.ElapsedMilliseconds, 
+                                deserializeStopwatch.ElapsedMilliseconds,
+                                stepStopwatch.ElapsedMilliseconds + deserializeStopwatch.ElapsedMilliseconds,
+                                shipId);
+                            return redisShipData;
                         }
                     }
                     catch (Exception ex)
@@ -249,72 +281,109 @@ namespace BarbarosKs.WebAPI.Managers
                     }
                 }
 
-                return ship;
+                // 2. Redis'te yoksa DB'den al ve Redis'e kaydet (fallback)
+                _logger.LogWarning("⚠️ Redis Miss - Fallback to DB: {ShipId}", shipId);
+                
+                var dbStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                
+                using var scope = _scopeFactory.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                var ship = await context.Ships
+                    .Include(s => s.Player)
+                    .FirstOrDefaultAsync(s => s.Id == shipId);
+
+                dbStopwatch.Stop();
+                _logger.LogInformation("🐌 DB Query: {DbMs}ms | Ship: {ShipId}", dbStopwatch.ElapsedMilliseconds, shipId);
+
+                if (ship == null)
+                {
+                    _logger.LogWarning("❌ Ship not found in database: {ShipId}", shipId);
+                    return null;
+                }
+
+                // DB'den alınan ship'i Redis'e kaydet
+                var cacheStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                var shipData = ShipData.FromShip(ship);
+                var shipDataJsonToSave = JsonSerializer.Serialize(shipData);
+                await _database.StringSetAsync(shipDataKey, shipDataJsonToSave, TimeSpan.FromMinutes(30));
+                cacheStopwatch.Stop();
+
+                _logger.LogInformation("💾 DB→Redis Cache: DB {DbMs}ms + Cache {CacheMs}ms = {TotalMs}ms | Ship: {ShipId}", 
+                    dbStopwatch.ElapsedMilliseconds, 
+                    cacheStopwatch.ElapsedMilliseconds,
+                    dbStopwatch.ElapsedMilliseconds + cacheStopwatch.ElapsedMilliseconds,
+                    shipId);
+                    
+                return shipData;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting ship from session: {ShipId}", shipId);
+                stepStopwatch.Stop();
+                _logger.LogError(ex, "❌ Ship Session Error after {TotalMs}ms: {ShipId}", stepStopwatch.ElapsedMilliseconds, shipId);
                 return null;
             }
         }
 
         /// <summary>
-        /// Ship'i Player Session'da günceller
+        /// Ship data'yı Redis'te günceller - PERFORMANCE OPTIMIZED! 🚀
         /// </summary>
-        private async Task UpdateShipInSessionAsync(Guid shipId, Ship ship)
+        private async Task UpdateShipInSessionAsync(Guid shipId, ShipData shipData)
         {
             try
             {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                // Database'deki Ship entity'sini güncelle
-                var dbShip = await context.Ships.FindAsync(shipId);
-                if (dbShip != null)
-                {
-                    // Combat-related değişiklikleri güncelle
-                    dbShip.SetCurrentHull(ship.CurrentHull);
-
-                    // Experience ve gold güncellemeleri
-                    if (ship.Experience > dbShip.Experience)
-                    {
-                        dbShip.SetExperience(ship.Experience);
-                    }
-
-                    if (ship.Gold != dbShip.Gold)
-                    {
-                        dbShip.SetGold(ship.Gold);
-                    }
-
-                    await context.SaveChangesAsync();
-                }
-
-                // Redis'te sadece position ve combat data'sını güncelle
-                var shipData = new ShipData
-                {
-                    ShipId = ship.Id,
-                    PlayerId = ship.PlayerId,
-                    Position = ship.Position,
-                    Rotation = ship.Rotation,
-                    CurrentHull = ship.CurrentHull,
-                    MaxHull = ship.MaxHull,
-                    Level = ship.Level,
-                    ShipType = ship.Type,
-                    IsInCombat = ship.IsInCombat,
-                    LastActivity = DateTime.UtcNow
-                };
-
-                var shipDataJson = JsonSerializer.Serialize(shipData);
+                // 1. Redis'i HEMEN güncelle - INSTANT UPDATE! ⚡
                 var shipDataKey = $"ship:data:{shipId}";
-
+                var shipDataJson = JsonSerializer.Serialize(shipData);
                 await _database.StringSetAsync(shipDataKey, shipDataJson, TimeSpan.FromMinutes(30));
 
-                _logger.LogDebug("Ship updated: {ShipId}, Hull: {CurrentHull}/{MaxHull}",
-                    shipId, ship.CurrentHull, ship.MaxHull);
+                _logger.LogDebug("🚀 Ship data updated in Redis: {ShipId}, Hull: {CurrentHull}/{MaxHull}",
+                    shipId, shipData.CurrentHull, shipData.MaxHull);
+
+                // 2. DB güncellemesi ASYNC olarak yap (non-blocking)
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        using var scope = _scopeFactory.CreateScope();
+                        var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+
+                        var dbShip = await context.Ships.FindAsync(shipId);
+                        if (dbShip != null)
+                        {
+                            // Combat-related değişiklikleri güncelle
+                            dbShip.SetCurrentHull(shipData.CurrentHull);
+                            dbShip.SetCurrentVigor(shipData.CurrentVigor);
+
+                            // Experience ve gold güncellemeleri
+                            if (shipData.Experience > dbShip.Experience)
+                            {
+                                dbShip.SetExperience(shipData.Experience);
+                            }
+
+                            if (shipData.Gold != dbShip.Gold)
+                            {
+                                dbShip.SetGold(shipData.Gold);
+                            }
+
+                            if (shipData.Silver != dbShip.Silver)
+                            {
+                                dbShip.SetSilver(shipData.Silver);
+                            }
+
+                            await context.SaveChangesAsync();
+                            _logger.LogDebug("💾 Ship data synced to DB: {ShipId}", shipId);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "❌ Error syncing ship to DB: {ShipId}", shipId);
+                    }
+                });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating ship in session: {ShipId}", shipId);
+                _logger.LogError(ex, "❌ Error updating ship in session: {ShipId}", shipId);
             }
         }
 
@@ -330,25 +399,25 @@ namespace BarbarosKs.WebAPI.Managers
             // Range kontrolü Unity Server'da yapılıyor - burada skip
 
             // Cooldown check
-            if (_lastAttackTime.TryGetValue(attacker.Id, out var lastAttack))
-            {
-                var cooldownSeconds = CalculateAttackCooldown(attackerStats);
-                var timeSinceLastAttack = (DateTime.UtcNow - lastAttack).TotalSeconds;
-
-                if (timeSinceLastAttack < cooldownSeconds)
-                {
-                    return ValidationResult.Invalid(
-                        $"Attack on cooldown ({cooldownSeconds - timeSinceLastAttack:F1}s remaining)");
-                }
-            }
+            // if (_lastAttackTime.TryGetValue(attacker.Id, out var lastAttack))
+            // {
+            //     var cooldownSeconds = CalculateAttackCooldown(attackerStats);
+            //     var timeSinceLastAttack = (DateTime.UtcNow - lastAttack).TotalSeconds;
+            //
+            //     if (timeSinceLastAttack < cooldownSeconds)
+            //     {
+            //         return ValidationResult.Invalid(
+            //             $"Attack on cooldown ({cooldownSeconds - timeSinceLastAttack:F1}s remaining)");
+            //     }
+            // }
 
             // Ammo check artık Redis'te yapılıyor - burada skip
 
             // Vigor check (for abilities)
-            if (attacker.CurrentVigor < 10) // Minimum vigor for attack
-            {
-                return ValidationResult.Invalid("Insufficient vigor");
-            }
+            // if (attacker.CurrentVigor < 10) // Minimum vigor for attack
+            // {
+            //     return ValidationResult.Invalid("Insufficient vigor");
+            // }
 
             return ValidationResult.Valid();
         }
@@ -382,7 +451,7 @@ namespace BarbarosKs.WebAPI.Managers
             }
 
             // Critical hit calculation
-            var critChance = attackerStats.CriticalHitChance+80;
+            var critChance = attackerStats.CriticalHitChance;
             var critRoll = Random.Shared.NextSingle() * 100f;
             var isCritical = critRoll <= critChance;
 
@@ -430,7 +499,7 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Heal ability
         /// </summary>
-        private async Task<CombatResult> ProcessHealAbilityAsync(Ship ship, ShipStatsDto stats)
+        private async Task<CombatResult> ProcessHealAbilityAsync(ShipData ship, ShipStatsDto stats)
         {
             var healAmount = (int)(stats.HealingPower * 1.5f);
             ship.Repair(healAmount);
@@ -438,11 +507,14 @@ namespace BarbarosKs.WebAPI.Managers
             // Vigor cost
             ship.TrySpendVigor(20);
 
+            // Update ship in Redis
+            await UpdateShipInSessionAsync(ship.ShipId, ship);
+
             await BroadcastCombatEventAsync(new CombatEvent
             {
                 EventType = "Heal",
-                AttackerShipId = ship.Id,
-                TargetShipId = ship.Id,
+                AttackerShipId = ship.ShipId,
+                TargetShipId = ship.ShipId,
                 Damage = -healAmount, // Negative for healing
                 Timestamp = DateTime.UtcNow
             });
@@ -453,16 +525,19 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Rage ability - damage boost
         /// </summary>
-        private async Task<CombatResult> ProcessRageAbilityAsync(Ship ship, ShipStatsDto stats)
+        private async Task<CombatResult> ProcessRageAbilityAsync(ShipData ship, ShipStatsDto stats)
         {
             // Apply temporary buff (would need buff system)
             ship.TrySpendVigor(30);
 
+            // Update ship in Redis
+            await UpdateShipInSessionAsync(ship.ShipId, ship);
+
             await BroadcastCombatEventAsync(new CombatEvent
             {
                 EventType = "Rage",
-                AttackerShipId = ship.Id,
-                TargetShipId = ship.Id,
+                AttackerShipId = ship.ShipId,
+                TargetShipId = ship.ShipId,
                 Timestamp = DateTime.UtcNow
             });
 
@@ -472,16 +547,19 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Shield ability - damage reduction
         /// </summary>
-        private async Task<CombatResult> ProcessShieldAbilityAsync(Ship ship, ShipStatsDto stats)
+        private async Task<CombatResult> ProcessShieldAbilityAsync(ShipData ship, ShipStatsDto stats)
         {
             // Apply temporary shield (would need buff system)
             ship.TrySpendVigor(25);
 
+            // Update ship in Redis
+            await UpdateShipInSessionAsync(ship.ShipId, ship);
+
             await BroadcastCombatEventAsync(new CombatEvent
             {
                 EventType = "Shield",
-                AttackerShipId = ship.Id,
-                TargetShipId = ship.Id,
+                AttackerShipId = ship.ShipId,
+                TargetShipId = ship.ShipId,
                 Timestamp = DateTime.UtcNow
             });
 
@@ -491,13 +569,13 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// AOE attack
         /// </summary>
-        private async Task<CombatResult> ProcessAOEAttackAsync(Ship attacker, Guid primaryTargetId, ShipStatsDto stats)
+        private async Task<CombatResult> ProcessAOEAttackAsync(ShipData attacker, Guid primaryTargetId, ShipStatsDto stats)
         {
             try
             {
                 // Find ships in AOE range from session
                 var aoeRange = 15.0f; // AOE range (Unity Server range kontrolü yapar)
-                var nearbyShips = new List<Ship>();
+                var nearbyShips = new List<ShipData>();
 
                 // Get all active ships from session (simplified - in real implementation you'd get from session)
                 var activeShipKeys = await _database.ExecuteAsync("KEYS", "ship:data:*");
@@ -506,7 +584,7 @@ namespace BarbarosKs.WebAPI.Managers
                 foreach (var shipKey in shipKeys.Take(10)) // Limit to 10 ships for performance
                 {
                     var shipId = Guid.Parse(shipKey.Replace("ship:data:", ""));
-                    if (shipId != attacker.Id)
+                    if (shipId != attacker.ShipId)
                     {
                         var targetShip = await GetShipFromSessionAsync(shipId);
                         if (targetShip != null)
@@ -524,7 +602,7 @@ namespace BarbarosKs.WebAPI.Managers
 
                 foreach (var target in nearbyShips.Take(5)) // Max 5 targets
                 {
-                    var targetStats = await _statsManager.GetRealTimeStatsAsync(target.Id);
+                    var targetStats = await _statsManager.GetRealTimeStatsAsync(target.ShipId);
                     var damageResult = CalculateDamage(stats, targetStats);
 
                     // AOE damage is reduced
@@ -534,13 +612,13 @@ namespace BarbarosKs.WebAPI.Managers
                     results.Add(damageResult);
 
                     // Update target in session
-                    await UpdateShipInSessionAsync(target.Id, target);
+                    await UpdateShipInSessionAsync(target.ShipId, target);
 
                     await BroadcastCombatEventAsync(new CombatEvent
                     {
                         EventType = "AOE",
-                        AttackerShipId = attacker.Id,
-                        TargetShipId = target.Id,
+                        AttackerShipId = attacker.ShipId,
+                        TargetShipId = target.ShipId,
                         Damage = damageResult.FinalDamage,
                         IsCritical = damageResult.IsCritical,
                         Timestamp = DateTime.UtcNow
@@ -549,6 +627,9 @@ namespace BarbarosKs.WebAPI.Managers
 
                 // High vigor cost
                 attacker.TrySpendVigor(50);
+
+                // Update attacker in Redis
+                await UpdateShipInSessionAsync(attacker.ShipId, attacker);
 
                 return CombatResult.Success(results.FirstOrDefault() ?? new DamageCalculation());
             }
@@ -585,13 +666,15 @@ namespace BarbarosKs.WebAPI.Managers
         }
 
         /// <summary>
-        /// Ship destroyed handling
+        /// Ship destroyed handling - REDIS OPTIMIZED! ⚡
         /// </summary>
         private async Task HandleShipDestroyedAsync(Guid winnerId, Guid loserId)
         {
+            var destroyStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            
             try
             {
-                // Get ships from session
+                // ⚡ INSTANT Redis operations - no DB calls!
                 var winnerShip = await GetShipFromSessionAsync(winnerId);
                 var loserShip = await GetShipFromSessionAsync(loserId);
 
@@ -600,22 +683,25 @@ namespace BarbarosKs.WebAPI.Managers
                     var expGained = 500; // Base experience
                     var goldGained = 250; // Base gold
 
-                    winnerShip.AddExperience(expGained);
-                    winnerShip.RecordVictory(goldGained, expGained);
+                    winnerShip.Experience += expGained;
+                    winnerShip.Gold += goldGained;
 
-                    // Update winner in session
+                    // Update winner in Redis (background DB sync)
                     await UpdateShipInSessionAsync(winnerId, winnerShip);
+                    
+                    _logger.LogInformation("🏆 Winner Rewards: +{ExpGained} EXP, +{GoldGained} Gold | {WinnerId}", 
+                        expGained, goldGained, winnerId);
                 }
 
                 if (loserShip != null)
                 {
-                    loserShip.RecordDefeat();
-
-                    // Update loser in session
+                    // Ship already sinking, just ensure Redis consistency
                     await UpdateShipInSessionAsync(loserId, loserShip);
+                    
+                    _logger.LogInformation("☠️ Ship Sunk: {LoserId}", loserId);
                 }
 
-                // Broadcast ship destroyed event
+                // Broadcast ship destroyed event (Redis pub/sub)
                 await BroadcastCombatEventAsync(new CombatEvent
                 {
                     EventType = "ShipDestroyed",
@@ -624,11 +710,22 @@ namespace BarbarosKs.WebAPI.Managers
                     Timestamp = DateTime.UtcNow
                 });
 
-                _logger.LogInformation("Ship destroyed: {Winner} defeated {Loser}", winnerId, loserId);
+                destroyStopwatch.Stop();
+                
+                _logger.LogInformation("Ship destroyed: {Winner} defeated {Loser} in {DestroyMs}ms", 
+                    winnerId, loserId, destroyStopwatch.ElapsedMilliseconds);
+                    
+                // 🚀 Performance check
+                if (destroyStopwatch.ElapsedMilliseconds <= 5)
+                {
+                    _logger.LogInformation("🚀 INSTANT Ship Destroy: {DestroyMs}ms (excellent!)", destroyStopwatch.ElapsedMilliseconds);
+                }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error handling ship destroyed: {Winner} vs {Loser}", winnerId, loserId);
+                destroyStopwatch.Stop();
+                _logger.LogError(ex, "❌ Ship Destroy Error after {DestroyMs}ms: {Winner} vs {Loser}", 
+                    destroyStopwatch.ElapsedMilliseconds, winnerId, loserId);
             }
         }
 
@@ -838,7 +935,7 @@ namespace BarbarosKs.WebAPI.Managers
     }
 
     /// <summary>
-    /// Redis'te saklanan ship data DTO'su
+    /// Redis'te saklanan ship data DTO'su - Combat için gereken tüm bilgiler
     /// </summary>
     public class ShipData
     {
@@ -848,10 +945,81 @@ namespace BarbarosKs.WebAPI.Managers
         public System.Numerics.Quaternion Rotation { get; set; }
         public int CurrentHull { get; set; }
         public int MaxHull { get; set; }
+        public int CurrentVigor { get; set; }
+        public int MaxVigor { get; set; }
         public int Level { get; set; }
+        public int Experience { get; set; }
+        public int Gold { get; set; }
+        public int Silver { get; set; }
         public ShipType ShipType { get; set; }
         public bool IsInCombat { get; set; }
+        public bool IsDocked { get; set; }
+        public bool IsSinking { get; set; }
         public DateTime LastActivity { get; set; }
+        
+        /// <summary>
+        /// Ship entity'den ShipData oluşturur
+        /// </summary>
+        public static ShipData FromShip(Ship ship)
+        {
+            return new ShipData
+            {
+                ShipId = ship.Id,
+                PlayerId = ship.PlayerId,
+                Position = ship.Position,
+                Rotation = ship.Rotation,
+                CurrentHull = ship.CurrentHull,
+                MaxHull = ship.MaxHull,
+                CurrentVigor = ship.CurrentVigor,
+                MaxVigor = ship.MaxVigor,
+                Level = ship.Level,
+                Experience = ship.Experience,
+                Gold = ship.Gold,
+                Silver = ship.Silver,
+                ShipType = ship.Type,
+                IsInCombat = ship.IsInCombat,
+                IsDocked = ship.IsDocked,
+                IsSinking = ship.IsSinking,
+                LastActivity = DateTime.UtcNow
+            };
+        }
+        
+        /// <summary>
+        /// Ship entity'ye damage uygular
+        /// </summary>
+        public void TakeDamage(int damage)
+        {
+            CurrentHull = Math.Max(0, CurrentHull - damage);
+            if (CurrentHull <= 0)
+            {
+                IsSinking = true;
+            }
+        }
+        
+        /// <summary>
+        /// Ship entity'ye heal uygular
+        /// </summary>
+        public void Repair(int healAmount)
+        {
+            CurrentHull = Math.Min(MaxHull, CurrentHull + healAmount);
+            if (CurrentHull > 0)
+            {
+                IsSinking = false;
+            }
+        }
+        
+        /// <summary>
+        /// Vigor harcama
+        /// </summary>
+        public bool TrySpendVigor(int amount)
+        {
+            if (CurrentVigor >= amount)
+            {
+                CurrentVigor = Math.Max(0, CurrentVigor - amount);
+                return true;
+            }
+            return false;
+        }
     }
 
     #endregion

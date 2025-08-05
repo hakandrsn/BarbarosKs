@@ -188,6 +188,25 @@ namespace BarbarosKs.WebAPI.Redis
         
         #endregion
 
+        #region Server Keys
+        
+        /// <summary>
+        /// Server information: server:info:{serverId}
+        /// </summary>
+        public static string GetServerInfoKey(string serverId) => $"server:info:{serverId}";
+        
+        /// <summary>
+        /// Server load balancing data: server:load:{serverId}
+        /// </summary>
+        public static string GetServerLoadKey(string serverId) => $"server:load:{serverId}";
+        
+        /// <summary>
+        /// Server status: server:status:{serverId}
+        /// </summary>
+        public static string GetServerStatusKey(string serverId) => $"server:status:{serverId}";
+        
+        #endregion
+
         #region Channel Names
         
         /// <summary>

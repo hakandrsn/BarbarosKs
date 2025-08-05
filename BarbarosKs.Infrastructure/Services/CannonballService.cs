@@ -404,20 +404,20 @@ namespace BarbarosKs.Infrastructure.Services
         {
             try
             {
-                var cost = await CalculatePurchaseCostAsync(request.CannonballTypeId, request.Quantity);
+                var cost = await CalculatePurchaseCostAsync(request.CannonballCode, request.Quantity);
 
                 // TODO: Para kontrolü ve kesintisi burada yapılacak
                 // var ship = await _context.Ships.FirstOrDefaultAsync(s => s.Id == shipId);
                 // if (ship.Silver < cost) return false;
                 // ship.SpendSilver(cost);
 
-                var success = await AddCannonballToShipAsync(shipId, request.CannonballTypeId, request.Quantity);
+                var success = await AddCannonballToShipAsync(shipId, request.CannonballCode, request.Quantity);
 
                 if (success)
                 {
                     _logger.LogInformation(
-                        "✅ Cannonball satın alındı: CannonballTypeId={CannonballTypeId} x{Quantity}, Cost={Cost} → Ship: {ShipId}",
-                        request.CannonballTypeId, request.Quantity, cost, shipId);
+                        "✅ Cannonball satın alındı: CannonballTypeId={CannonballCode} x{Quantity}, Cost={Cost} → Ship: {ShipId}",
+                        request.CannonballCode, request.Quantity, cost, shipId);
                 }
 
                 return success;
@@ -425,8 +425,8 @@ namespace BarbarosKs.Infrastructure.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "❌ Cannonball satın alma hatası: Ship={ShipId}, CannonballTypeId={CannonballTypeId}",
-                    shipId, request.CannonballTypeId);
+                    "❌ Cannonball satın alma hatası: Ship={ShipId}, CannonballTypeId={CannonballCode}",
+                    shipId, request.CannonballCode);
                 return false;
             }
         }

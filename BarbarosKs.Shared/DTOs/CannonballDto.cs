@@ -31,42 +31,5 @@ namespace BarbarosKs.Shared.DTOs
         public int Quantity { get; set; }       // Kaç tane olduğu
     }
 
-    /// <summary>
-    /// Cannonball satın alma isteği DTO'su
-    /// </summary>
-    public class PurchaseCannonballRequestDto
-    {
-        public int CannonballTypeId { get; set; }
-        public int Quantity { get; set; } = 1;
-    }
 
-    /// <summary>
-    /// Aktif cannonball değiştirme isteği DTO'su
-    /// </summary>
-    public class SetActiveCannonballRequestDto
-    {
-        public int CannonballCode { get; set; }
-    }
-
-    /// <summary>
-    /// Cannonball oluşturma/güncelleme isteği DTO'su (Admin)
-    /// </summary>
-    public class CreateCannonballTypeRequestDto
-    {
-        public int Code { get; set; } // Unity prefab code
-        public string Name { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public int BaseDamage { get; set; } = 50;
-        public float RangeBonus { get; set; } = 0f;
-        public float AccuracyBonus { get; set; } = 0f;
-        public float CriticalChanceBonus { get; set; } = 0f;
-        public float SpeedMultiplier { get; set; } = 1f;
-        public int PurchasePrice { get; set; } = 100;
-        public int SellPrice { get; set; } = 50;
-        public int RequiredLevel { get; set; } = 1;
-        public ItemRarity Rarity { get; set; } = ItemRarity.Common;
-        public int MaxStackSize { get; set; } = 100;
-        public int Weight { get; set; } = 2;
-        public string SpecialEffectsJson { get; set; } = "{}";
-    }
 } 

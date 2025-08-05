@@ -1323,6 +1323,19 @@ namespace BarbarosKs.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        public void SetSilver(int amount)
+        {
+            if (amount < 0) return;
+            Silver = amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void SetCurrentVigor(int vigor)
+        {
+            CurrentVigor = vigor;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public int SetCurrentHull(int hull)
         {
             CurrentHull = hull;

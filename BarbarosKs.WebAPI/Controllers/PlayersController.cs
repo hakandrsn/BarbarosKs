@@ -50,72 +50,39 @@ namespace BarbarosKs.WebAPI.Controllers
         }
 
         /// <summary>
-        /// Gemi seçim ekranında seçtiği gemi de çalışır.
+        /// DEPRECATED: Ship validation only - Use /api/connection/request for full connection management
+        /// Legacy endpoint for ship selection validation
         /// </summary>
         /// <param name="accountId">Account ID</param>
         /// <param name="shipId">Ship ID</param>
         [HttpGet("ship/{accountId:guid}/{shipId:guid}/set-active")]
-        public async Task<ActionResult<ApiResponse<PlayerSessionDto>>> SetActiveShip(Guid accountId, Guid shipId)
+        [Obsolete("Use /api/connection/request for proper connection management")]
+        public async Task<ActionResult<ApiResponse<object>>> SetActiveShip(Guid accountId, Guid shipId)
         {
             try
             {
-                logger.LogInformation("SetActiveShip çağrıldı. AccountId: {AccountId}, ShipId: {ShipId}", accountId, shipId);
+                logger.LogWarning("⚠️ DEPRECATED ENDPOINT USED: SetActiveShip - Use /api/connection/request instead. AccountId: {AccountId}, ShipId: {ShipId}", accountId, shipId);
 
-                // 1. Ship'i getir ve player bilgilerini al
+                // Basic ship validation only
                 var ship = await playerService.SetActiveShipAsync(accountId, shipId);
                 if (ship == null)
                 {
-                    return NotFound(ApiResponse<PlayerSessionDto>.ErrorResult("Gemi bulunamadı veya oyuncuya ait değil"));
+                    return NotFound(ApiResponse<object>.ErrorResult("Gemi bulunamadı veya oyuncuya ait değil"));
                 }
 
-                // 2. Player session oluştur
-                var sessionData = new PlayerSessionData
-                {
-                    AccountId = accountId,
-                    PlayerId = ship.PlayerId,
-                    ShipId = shipId,
-                    ConnectTime = DateTime.UtcNow,
-                    IsActive = true,
-                    ServerId = Environment.MachineName + "_" + Environment.ProcessId
-                };
+                logger.LogInformation("Ship validation passed for AccountId: {AccountId}, ShipId: {ShipId}", accountId, shipId);
 
-                // 3. Session'ı Redis'e kaydet
-                await gameStateManager.CreatePlayerSessionAsync(sessionData);
-
-                // 4. Ship stats'ını hesapla ve cache'le
-                var shipStats = await shipStatsManager.GetRealTimeStatsAsync(shipId);
-
-                // 5. Active cannonball sistemini initialize et
-                await activeCannonballManager.OnPlayerConnectedAsync(ship.PlayerId);
-
-                // 6. Response oluştur
-                var response = new PlayerSessionDto
-                {
-                    AccountId = sessionData.AccountId,
-                    PlayerId = sessionData.PlayerId,
-                    ShipId = sessionData.ShipId,
-                    ConnectTime = sessionData.ConnectTime,
-                    ServerId = sessionData.ServerId,
-                    ShipStats = shipStats
-                };
-
-                logger.LogInformation(
-                    "Player session oluşturuldu. AccountId: {AccountId}, PlayerId: {PlayerId}, ShipId: {ShipId}",
-                    sessionData.AccountId, sessionData.PlayerId, sessionData.ShipId);
-
-                return Ok(ApiResponse<PlayerSessionDto>.SuccessResult(
-                    response,
-                    "Oyuncu başarıyla aktif gemiye bağlandı"
+                return Ok(ApiResponse<object>.SuccessResult(
+                    new { ShipId = shipId, PlayerId = ship.PlayerId, Message = "Ship validation passed. Use /api/connection/request for full session." },
+                    "⚠️ DEPRECATED: Ship validated. Use /api/connection/request for proper connection."
                 ));
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "SetActiveShip sırasında hata oluştu. AccountId: {AccountId}, ShipId: {ShipId}", 
+                logger.LogError(ex, "SetActiveShip validation error. AccountId: {AccountId}, ShipId: {ShipId}", 
                     accountId, shipId);
 
-                return StatusCode(500, ApiResponse<PlayerSessionDto>.ErrorResult(
-                    "Aktif gemi ayarlanırken hata oluştu"
-                ));
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Ship validation failed"));
             }
         }
 

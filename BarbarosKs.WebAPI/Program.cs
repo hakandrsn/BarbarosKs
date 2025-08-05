@@ -200,6 +200,9 @@ using (var scope = app.Services.CreateScope())
         logger.LogError(ex, "❌ Failed to cache cannonball types to Redis");
     }
     
+    // Seed servers for connection management
+    await ServerSeeder.SeedAsync(context, logger);
+    
     // Seed cannonball types
     // await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
     // await RoleSeeder.SeedRolesAsync(context, logger);

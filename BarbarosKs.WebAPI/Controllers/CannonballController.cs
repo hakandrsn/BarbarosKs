@@ -278,7 +278,7 @@ namespace BarbarosKs.WebAPI.Controllers
                     return BadRequest(new { Message = "Quantity 0'dan büyük olmalıdır." });
                 }
 
-                var cost = await cannonballService.CalculatePurchaseCostAsync(request.CannonballTypeId, request.Quantity);
+                var cost = await cannonballService.CalculatePurchaseCostAsync(request.CannonballCode, request.Quantity);
                 var success = await cannonballService.PurchaseCannonballAsync(shipId, request);
                 
                 if (success)
