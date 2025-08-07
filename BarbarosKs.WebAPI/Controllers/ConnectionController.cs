@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using BarbarosKs.Shared.DTOs.player;
+using BarbarosKs.WebAPI.Metrics;
 
 
 namespace BarbarosKs.WebAPI.Controllers
@@ -19,123 +20,56 @@ namespace BarbarosKs.WebAPI.Controllers
     public class ConnectionController(
         ILogger<ConnectionController> logger,
         GameDbContext context,
-        RedisManager redisManager,
-        ShipStatsManager shipStatsManager,
-        ActiveCannonballManager activeCannonballManager) : ControllerBase
+        RedisManager redisManager, // Direkt RedisManager'a da ihtiyacımız var.
+        AmmoManager ammoManager,
+        SessionManager sessionManager,
+        ShipStatsManager shipStatsManager) : ControllerBase
     {
-        /// <summary>
-        /// Unity Client server bağlantı isteği - Load Balancing ile uygun server döner
-        /// </summary>
         [HttpPost("request")]
-        public async Task<ActionResult<ApiResponse<ConnectionResponseDto>>> RequestConnection(
-            [FromBody] ConnectionRequestDto request)
+        public async Task<ActionResult<ApiResponse<ConnectionResponseDto>>> RequestConnection([FromBody] ConnectionRequestDto request)
         {
             var totalStopwatch = Stopwatch.StartNew();
-            var requestId = Guid.NewGuid().ToString("N")[..8];
-
-            logger.LogInformation("🌐 CONNECTION REQUEST [ID:{RequestId}] Account: {AccountId}, Ship: {ShipId}",
-                requestId, request.AccountId, request.ShipId);
-
+            
             try
             {
-                // ⚡ STEP 1: Validate request
-                var validationStopwatch = Stopwatch.StartNew();
-
                 var ship = await context.Ships
+                    .AsNoTracking()
                     .Include(s => s.Player)
                     .FirstOrDefaultAsync(s => s.Id == request.ShipId && s.Player.AccountId == request.AccountId);
 
                 if (ship == null)
                 {
-                    return BadRequest(
-                        ApiResponse<ConnectionResponseDto>.ErrorResult("Ship not found or not owned by account"));
+                    return BadRequest(ApiResponse<ConnectionResponseDto>.ErrorResult("Ship not found or not owned by account"));
                 }
 
-                validationStopwatch.Stop();
-                logger.LogInformation("✅ [ID:{RequestId}] Validation: {ValidationMs}ms", requestId,
-                    validationStopwatch.ElapsedMilliseconds);
-
-                // ⚡ STEP 2: Find best available server
-                var serverStopwatch = Stopwatch.StartNew();
                 var availableServer = await FindBestServerAsync(request.PreferredRegion);
-
                 if (availableServer == null)
                 {
+                    ConnectionMetrics.ConnectionErrors.Add(1);
                     return StatusCode(503, ApiResponse<ConnectionResponseDto>.ErrorResult("No servers available"));
                 }
 
-                serverStopwatch.Stop();
-                logger.LogInformation("🖥️ [ID:{RequestId}] Server Selection: {ServerMs}ms | Server: {ServerName}",
-                    requestId, serverStopwatch.ElapsedMilliseconds, availableServer.Name);
-
-                // ⚡ STEP 3: Calculate and cache ship stats
-                var statsStopwatch = Stopwatch.StartNew();
-                var shipStats = await shipStatsManager.GetRealTimeStatsAsync(request.ShipId);
-                statsStopwatch.Stop();
-
-                logger.LogInformation("📊 [ID:{RequestId}] Stats Calculation: {StatsMs}ms", requestId,
-                    statsStopwatch.ElapsedMilliseconds);
-
-                // ⚡ STEP 4: Setup player session in Redis
-                var sessionStopwatch = Stopwatch.StartNew();
-
-                // Cache ship data
-                var shipDataKey = RedisKeyManager.GetShipDataKey(request.ShipId);
-                var shipData = new
+                // ⚡ ADIM 1: ÖNCE ESKİ OTURUMU VE VERİLERİ TEMİZLE (varsa)
+                var oldSession = await redisManager.GetAsync<PlayerSessionDto>(RedisKeyManager.GetPlayerSessionKey(ship.PlayerId));
+                if (oldSession != null)
                 {
-                    ShipId = ship.Id,
-                    PlayerId = ship.PlayerId,
-                    Position = new { X = ship.PositionX, Y = ship.PositionY, Z = ship.PositionZ },
-                    Rotation = new { X = ship.RotationX, Y = ship.RotationY, Z = ship.RotationZ, W = ship.RotationW },
-                    CurrentHull = ship.CurrentHull,
-                    MaxHull = ship.MaxHull,
-                    CurrentVigor = ship.CurrentVigor,
-                    MaxVigor = ship.MaxVigor,
-                    Level = ship.Level,
-                    Experience = ship.Experience,
-                    Gold = ship.Gold,
-                    Silver = ship.Silver,
-                    ShipType = ship.Type,
-                    IsInCombat = ship.IsInCombat,
-                    IsDocked = ship.IsDocked,
-                    IsSinking = ship.CurrentHull <= 0,
-                    LastActivity = DateTime.UtcNow
-                };
+                    logger.LogInformation("Player {PlayerId} is switching ships or re-connecting. Cleaning up old session data for Ship {OldShipId}.", ship.PlayerId, oldSession.ShipId);
+                    await sessionManager.EndSessionAsync(ship.PlayerId);
+                }
 
-                await redisManager.SetAsync(shipDataKey, shipData, TimeSpan.FromMinutes(30));
+                // ⚡ ADIM 2: YENİ GEMİ İÇİN VERİLERİ OLUŞTUR
+                var shipStats = await shipStatsManager.GetRealTimeStatsAsync(ship.Id);
+                await ammoManager.InitializeShipAmmoAsync(ship.Id);
 
-                // Create player session
-                var sessionData = new PlayerSessionDto()
-                {
-                    AccountId = request.AccountId,
-                    PlayerId = ship.PlayerId,
-                    ShipId = request.ShipId,
-                    ConnectTime = DateTime.UtcNow,
-                    ServerId = availableServer.Name,
-                    ShipStats = shipStats
-                };
+                // ⚡ ADIM 3: YENİ OTURUMU OLUŞTUR
+                var sessionData = await sessionManager.CreateSessionAsync(
+                    request.AccountId, ship.PlayerId, ship.Id, availableServer.Name, HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
-                var sessionKey = RedisKeyManager.GetPlayerSessionKey(ship.PlayerId);
-                await redisManager.SetAsync(sessionKey, sessionData, TimeSpan.FromHours(6));
-
-                // Initialize player ammo system
-                await activeCannonballManager.OnPlayerConnectedAsync(ship.PlayerId);
-
-                sessionStopwatch.Stop();
-                logger.LogInformation("🎯 [ID:{RequestId}] Session Setup: {SessionMs}ms", requestId,
-                    sessionStopwatch.ElapsedMilliseconds);
-
-                // ⚡ STEP 5: Update server player count
-                availableServer.TryAddPlayer();
-                await context.SaveChangesAsync();
-
-                // Add to server player list in Redis
-                var serverPlayersKey = RedisKeyManager.GetServerPlayersKey(availableServer.Name);
-                var playerList = await redisManager.GetSetMembersAsync<Guid>(serverPlayersKey) ?? new List<Guid>();
-                await redisManager.AddToSetAsync(serverPlayersKey, ship.PlayerId);
-
-                totalStopwatch.Stop();
-
+                // ⚡ ADIM 4: VERİTABANINI GÜNCELLE
+                await context.Servers
+                    .Where(s => s.Id == availableServer.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(b => b.CurrentPlayers, b => b.CurrentPlayers + 1));
+                
                 var response = new ConnectionResponseDto
                 {
                     Success = true,
@@ -144,69 +78,46 @@ namespace BarbarosKs.WebAPI.Controllers
                     ServerPort = availableServer.Port,
                     SessionId = sessionData.PlayerId.ToString(),
                     PlayerSession = sessionData,
+                    ShipStats = shipStats,
                     ConnectionTime = totalStopwatch.ElapsedMilliseconds
                 };
 
-                logger.LogInformation(
-                    "🚀 [ID:{RequestId}] CONNECTION SUCCESS | Total: {TotalMs}ms | Server: {ServerName} ({LoadPercentage:F1}% load)",
-                    requestId, totalStopwatch.ElapsedMilliseconds, availableServer.Name,
-                    availableServer.LoadPercentage);
-
-                return Ok(ApiResponse<ConnectionResponseDto>.SuccessResult(response,
-                    $"Connected to {availableServer.Name}"));
+                ConnectionMetrics.ActiveConnections.Add(1);
+                return Ok(ApiResponse<ConnectionResponseDto>.SuccessResult(response, $"Connected to {availableServer.Name}"));
             }
             catch (Exception ex)
             {
-                totalStopwatch.Stop();
-                logger.LogError(ex, "❌ [ID:{RequestId}] CONNECTION ERROR in {TotalMs}ms", requestId,
-                    totalStopwatch.ElapsedMilliseconds);
-                return StatusCode(500, ApiResponse<ConnectionResponseDto>.ErrorResult("Connection failed"));
+                ConnectionMetrics.ConnectionErrors.Add(1);
+                logger.LogError(ex, "❌ CONNECTION ERROR for Account: {AccountId}", request.AccountId);
+                return StatusCode(500, ApiResponse<ConnectionResponseDto>.ErrorResult("Connection failed due to an internal error."));
+            }
+            finally
+            {
+                ConnectionMetrics.ConnectionRequestDuration.Record(totalStopwatch.Elapsed.TotalSeconds);
             }
         }
 
-        /// <summary>
-        /// Player disconnect - cleanup session
-        /// </summary>
         [HttpPost("disconnect")]
         public async Task<ActionResult<ApiResponse<object>>> Disconnect([FromBody] DisconnectRequestDto request)
         {
-            var requestId = Guid.NewGuid().ToString("N")[..8];
-            logger.LogInformation("👋 DISCONNECT [ID:{RequestId}] Player: {PlayerId}", requestId, request.PlayerId);
-
             try
             {
-                // Get session data
-                var sessionKey = RedisKeyManager.GetPlayerSessionKey(request.PlayerId);
-                var sessionData = await redisManager.GetAsync<PlayerSessionDto>(sessionKey);
+                var serverId = await sessionManager.EndSessionAsync(request.PlayerId);
 
-                if (sessionData != null)
+                if (!string.IsNullOrEmpty(serverId))
                 {
-                    // Find and update server
-                    var server = await context.Servers.FirstOrDefaultAsync(s => s.Name == sessionData.ServerId);
-                    if (server != null)
-                    {
-                        server.TryRemovePlayer();
-                        await context.SaveChangesAsync();
-                    }
-
-                    // Remove from server player list
-                    var serverPlayersKey = RedisKeyManager.GetServerPlayersKey(sessionData.ServerId);
-                    await redisManager.RemoveFromSetAsync(serverPlayersKey, request.PlayerId);
-
-                    // Cleanup player data
-                    await activeCannonballManager.OnPlayerDisconnectedAsync(request.PlayerId);
-                    await redisManager.DeleteAsync(sessionKey);
-
-                    logger.LogInformation("✅ [ID:{RequestId}] Player disconnected from {ServerId}", requestId,
-                        sessionData.ServerId);
+                    await context.Servers
+                        .Where(s => s.Name == serverId && s.CurrentPlayers > 0)
+                        .ExecuteUpdateAsync(s => s.SetProperty(b => b.CurrentPlayers, b => b.CurrentPlayers - 1));
                 }
 
+                ConnectionMetrics.ActiveConnections.Add(-1);
                 return Ok(ApiResponse<object>.SuccessResult(null, "Disconnected successfully"));
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "❌ [ID:{RequestId}] DISCONNECT ERROR", requestId);
-                return StatusCode(500, ApiResponse<object>.ErrorResult("Disconnect failed"));
+                logger.LogError(ex, "❌ DISCONNECT ERROR for Player {PlayerId}", request.PlayerId);
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Disconnect failed."));
             }
         }
 

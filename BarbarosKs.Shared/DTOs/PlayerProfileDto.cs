@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using BarbarosKs.Shared.DTOs.player;
 
 namespace BarbarosKs.Shared.DTOs
 {

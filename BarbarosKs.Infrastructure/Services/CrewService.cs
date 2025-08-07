@@ -292,7 +292,7 @@ namespace BarbarosKs.Infrastructure.Services
 
         #region Active Crew Management (Slot System)
 
-        public async Task<Dictionary<CrewRole, ShipCrewDto?>> GetActiveCrewSlotsAsync(Guid shipId)
+        public async Task<Dictionary<CrewRole, CrewDto?>> GetActiveCrewSlotsAsync(Guid shipId)
         {
             try
             {
@@ -305,7 +305,7 @@ namespace BarbarosKs.Infrastructure.Services
                     .Where(c => c.IsActive)
                     .ToListAsync();
 
-                var result = new Dictionary<CrewRole, ShipCrewDto?>();
+                var result = new Dictionary<CrewRole, CrewDto?>();
 
                 foreach (CrewRole role in Enum.GetValues(typeof(CrewRole)).Cast<CrewRole>())
                 {
@@ -346,7 +346,7 @@ namespace BarbarosKs.Infrastructure.Services
             return true;
         }
 
-        public async Task<CrewDto> GetTotalCrewBonusesAsync(Guid shipId)
+        public async Task<Shared.DTOs.CrewDto> GetTotalCrewBonusesAsync(Guid shipId)
         {
             try
             {
@@ -359,17 +359,18 @@ namespace BarbarosKs.Infrastructure.Services
 
                 if (ship == null)
                 {
-                    return new CrewDto();
+                    return new Shared.DTOs.CrewDto();
                 }
 
                 var activeCrew = ship.GetActiveCrew().ToList();
-                var crewDto = new CrewDto
+                var crewDto = new Shared.DTOs.CrewDto
                 {
                     TotalActiveCrew = activeCrew.Count,
                     CrewCountByRole = new Dictionary<CrewRole, int>(),
                     TotalMonthlySalary = activeCrew.Sum(c => c.Salary),
                     AverageTier = activeCrew.Any() ? (float)activeCrew.Average(c => c.Level) : 1.0f,
-                    AverageEfficiency = activeCrew.Any() ? (float)activeCrew.Average(c => c.CalculateEfficiency()) : 1.0f
+                    AverageEfficiency =
+                        activeCrew.Any() ? (float)activeCrew.Average(c => c.CalculateEfficiency()) : 1.0f
                 };
 
                 // Role sayıları ve bonuslar
@@ -426,14 +427,14 @@ namespace BarbarosKs.Infrastructure.Services
                 }
 
                 var totalCost = await CalculateHireCostAsync(request.CrewTypeId, request.Quantity);
-                
+
                 if (ship.Gold < totalCost)
                 {
                     return false;
                 }
 
                 var result = await AddCrewToShipAsync(shipId, request.CrewTypeId, request.Quantity);
-                
+
                 if (result)
                 {
                     ship.TrySpendGold(totalCost);
@@ -516,7 +517,7 @@ namespace BarbarosKs.Infrastructure.Services
 
         #region GameServer Support
 
-        public async Task<IEnumerable<ShipCrewDto>> GetCombatReadyCrewAsync(Guid shipId)
+        public async Task<IEnumerable<CrewDto>> GetCombatReadyCrewAsync(Guid shipId)
         {
             try
             {
@@ -639,31 +640,11 @@ namespace BarbarosKs.Infrastructure.Services
             };
         }
 
-        private static ShipCrewDto MapCrewToDto(ShipCrew crew)
+        private static CrewDto MapCrewToDto(ShipCrew crew)
         {
-            return new ShipCrewDto
+            return new CrewDto
             {
-                Id = crew.Id,
-                Name = crew.Name,
-                Role = crew.Role,
-                ShipId = crew.ShipId,
-                Level = crew.Level,
-                Experience = crew.Experience,
-                ExperienceToNextLevel = crew.ExperienceToNextLevel,
-                CanLevelUp = crew.CanLevelUp,
-                Loyalty = crew.Loyalty,
-                Salary = crew.Salary,
-                Morale = crew.Morale,
-                Fatigue = crew.Fatigue,
-                PropertiesJson = crew.PropertiesJson,
-                HiredAt = crew.HiredAt,
-                LastWorkedAt = crew.LastWorkedAt,
-                IsActive = crew.IsActive,
-                IsOnDuty = crew.IsOnDuty,
-                IsInjured = crew.IsInjured,
-                CanWork = crew.CanWork(),
-                Efficiency = crew.CalculateEfficiency(),
-                RoleDisplayName = crew.GetRoleDisplayName()
+                TotalAttackPower = crew.Fatigue
             };
         }
 
@@ -681,4 +662,4 @@ namespace BarbarosKs.Infrastructure.Services
 
         #endregion
     }
-} 
+}

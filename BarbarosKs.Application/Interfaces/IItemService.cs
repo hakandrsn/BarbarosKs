@@ -1,5 +1,5 @@
 using BarbarosKs.Domain.Entities;
-using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.player;
 using BarbarosKs.Shared.DTOs.stats;
 
 namespace BarbarosKs.Application.Interfaces

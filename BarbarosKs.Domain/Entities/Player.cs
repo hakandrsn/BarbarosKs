@@ -154,9 +154,6 @@ namespace BarbarosKs.Domain.Entities
         /// <returns>Oluşturulan yeni Ship nesnesi.</returns>
         public Ship AddShip(string name, ShipType type)
         {
-            if (Ships.Count >= MaxShipsAllowed)
-                throw new InvalidOperationException($"En fazla {MaxShipsAllowed} gemiye sahip olunabilir.");
-
             var newShip = new Ship(name, type, this.Id, this.AccountId);
             Ships.Add(newShip);
 

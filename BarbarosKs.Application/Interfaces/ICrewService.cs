@@ -77,7 +77,7 @@ namespace BarbarosKs.Application.Interfaces
         /// <summary>
         /// Ship'in aktif crew'larını getirir (her role'den 1 tane)
         /// </summary>
-        Task<Dictionary<CrewRole, ShipCrewDto?>> GetActiveCrewSlotsAsync(Guid shipId);
+        Task<Dictionary<CrewRole, CrewDto?>> GetActiveCrewSlotsAsync(Guid shipId);
 
         /// <summary>
         /// Belirli role slot'ına crew atar
@@ -97,7 +97,7 @@ namespace BarbarosKs.Application.Interfaces
         /// <summary>
         /// Ship'in aktif crew bonuslarını hesaplar
         /// </summary>
-        Task<CrewDto> GetTotalCrewBonusesAsync(Guid shipId);
+        Task<Shared.DTOs.CrewDto> GetTotalCrewBonusesAsync(Guid shipId);
 
         #endregion
 
@@ -130,7 +130,7 @@ namespace BarbarosKs.Application.Interfaces
         /// <summary>
         /// Ship'in savaşta kullanabileceği crew'ları getirir
         /// </summary>
-        Task<IEnumerable<ShipCrewDto>> GetCombatReadyCrewAsync(Guid shipId);
+        Task<IEnumerable<CrewDto>> GetCombatReadyCrewAsync(Guid shipId);
 
         /// <summary>
         /// Ship'in toplam crew kapasitesini kontrol eder

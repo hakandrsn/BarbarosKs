@@ -15,7 +15,12 @@ namespace BarbarosKs.WebAPI.Controllers;
 [ApiController]
 [Route("api/gateway")]
 // [Authorize] // Bu endpoint'e sadece token ile erişilebilir.
-public class GatewayController(ILogger<GatewayController> logger, CombatManager combatManager, IConnectionMultiplexer redis, GameDbContext context) : ControllerBase
+public class GatewayController(
+    ILogger<GatewayController> logger,
+    CombatManager combatManager,
+    AmmoManager ammoManager,
+    IConnectionMultiplexer redis,
+    GameDbContext context) : ControllerBase
 {
     /// <summary>
     /// Unity sunucusundan gelen bir saldırı isteğini işler.
@@ -25,134 +30,30 @@ public class GatewayController(ILogger<GatewayController> logger, CombatManager 
     [HttpPost("attack")]
     public async Task<ActionResult<ApiResponse<AttackResponseDto>>> OnPlayerAttack([FromBody] AttackRequestDto request)
     {
-        // 🎯 TOTAL REQUEST TIMING
         var totalStopwatch = Stopwatch.StartNew();
-        var requestId = Guid.NewGuid().ToString("N")[..8]; // Short request ID
-        
+        var combatResult = await combatManager.ProcessPrimaryAttackAsync(request.AttackerShipId, request.TargetShipId);
+        totalStopwatch.Stop();
+
+        if (!combatResult.IsSuccess || combatResult.DamageResult == null)
+        {
+            return BadRequest(ApiResponse<AttackResponseDto>.ErrorResult($"Saldırı başarısız: {combatResult.Message}"));
+        }
+
+        var response = new AttackResponseDto
+        {
+            Success = combatResult.IsSuccess,
+            Damage = (int)combatResult.DamageResult.FinalDamage,
+            IsCritical = combatResult.DamageResult.IsCritical,
+            IsHit = combatResult.DamageResult.IsHit,
+        };
+
         logger.LogInformation(
-            "🎯 ATTACK START [ID:{RequestId}] Attacker: {AttackerShipId} → Target: {TargetShipId}",
-            requestId, request.AttackerShipId, request.TargetShipId);
+            "✅ ATTACK SUCCESS | Total: {TotalMs}ms | Damage: {Damage} | Critical: {IsCritical} | Hit: {IsHit}",
+            totalStopwatch.ElapsedMilliseconds, response.Damage, response.IsCritical, response.IsHit);
 
-        try
-        {
-            // ⚡ COMBAT PROCESSING TIMING
-            var combatStopwatch = Stopwatch.StartNew();
-            
-            logger.LogInformation("⚔️ [ID:{RequestId}] Starting combat processing...", requestId);
-
-            var combatResult = await combatManager.ProcessPrimaryAttackAsync(request.AttackerShipId, request.TargetShipId);
-
-            combatStopwatch.Stop();
-            logger.LogInformation(
-                "⚔️ [ID:{RequestId}] Combat processing completed in {CombatMs}ms", 
-                requestId, combatStopwatch.ElapsedMilliseconds);
-
-            if (combatResult is { IsSuccess: true, DamageResult: not null })
-            {
-                var response = new AttackResponseDto
-                {
-                    Damage = (int)combatResult.DamageResult.FinalDamage,
-                    IsCritical = combatResult.DamageResult.IsCritical
-                };
-
-                totalStopwatch.Stop();
-
-                logger.LogInformation(
-                    "✅ [ID:{RequestId}] ATTACK SUCCESS | Total: {TotalMs}ms | Combat: {CombatMs}ms | Damage: {Damage} | Critical: {IsCritical} | Hit: {IsHit}", 
-                    requestId, 
-                    totalStopwatch.ElapsedMilliseconds,
-                    combatStopwatch.ElapsedMilliseconds,
-                    response.Damage, 
-                    response.IsCritical, 
-                    combatResult.DamageResult.IsHit);
-
-                // 🚀 PERFORMANCE ALERT - Slow response warning
-                if (totalStopwatch.ElapsedMilliseconds > 100)
-                {
-                    logger.LogWarning(
-                        "⚠️ [ID:{RequestId}] SLOW ATTACK RESPONSE: {TotalMs}ms (threshold: 100ms)", 
-                        requestId, totalStopwatch.ElapsedMilliseconds);
-                }
-                else if (totalStopwatch.ElapsedMilliseconds <= 20)
-                {
-                    logger.LogInformation(
-                        "🚀 [ID:{RequestId}] BLAZING FAST ATTACK: {TotalMs}ms (excellent!)", 
-                        requestId, totalStopwatch.ElapsedMilliseconds);
-                }
-
-                return Ok(ApiResponse<AttackResponseDto>.SuccessResult(
-                    response, 
-                    $"Saldırı başarılı. Hasar: {response.Damage}"
-                ));
-            }
-            else
-            {
-                totalStopwatch.Stop();
-                
-                logger.LogWarning(
-                    "❌ [ID:{RequestId}] ATTACK FAILED in {TotalMs}ms | Reason: {Message}", 
-                    requestId, totalStopwatch.ElapsedMilliseconds, combatResult.Message);
-                
-                return BadRequest(ApiResponse<AttackResponseDto>.ErrorResult(
-                    $"Saldırı başarısız: {combatResult.Message}"
-                ));
-            }
-        }
-        catch (Exception ex)
-        {
-            totalStopwatch.Stop();
-            
-            logger.LogError(ex, 
-                "💥 [ID:{RequestId}] ATTACK ERROR in {TotalMs}ms | Attacker: {AttackerShipId}, Target: {TargetShipId}", 
-                requestId, totalStopwatch.ElapsedMilliseconds, request.AttackerShipId, request.TargetShipId);
-            
-            return StatusCode(500, ApiResponse<AttackResponseDto>.ErrorResult(
-                "Sunucu tarafında bir hata oluştu."
-            ));
-        }
+        return Ok(ApiResponse<AttackResponseDto>.SuccessResult(response, "Saldırı başarılı."));
     }
-
-    /// <summary>
-    /// 🔧 Redis connection test endpoint
-    /// </summary>
-    [HttpGet("test-redis")]
-    public async Task<ActionResult<ApiResponse<object>>> TestRedis()
-    {
-        try
-        {
-            var database = redis.GetDatabase();
-            var testKey = "test:redis:connection";
-            var testValue = $"Redis works! {DateTime.UtcNow}";
-            
-            // Test Redis write
-            var writeStopwatch = Stopwatch.StartNew();
-            await database.StringSetAsync(testKey, testValue, TimeSpan.FromMinutes(1));
-            writeStopwatch.Stop();
-            
-            // Test Redis read
-            var readStopwatch = Stopwatch.StartNew();
-            var readValue = await database.StringGetAsync(testKey);
-            readStopwatch.Stop();
-            
-            logger.LogInformation("🚀 Redis Test: Write {WriteMs}ms + Read {ReadMs}ms = {TotalMs}ms", 
-                writeStopwatch.ElapsedMilliseconds, readStopwatch.ElapsedMilliseconds,
-                writeStopwatch.ElapsedMilliseconds + readStopwatch.ElapsedMilliseconds);
-            
-            return Ok(ApiResponse<object>.SuccessResult(new
-            {
-                IsConnected = readValue.HasValue,
-                WriteTimeMs = writeStopwatch.ElapsedMilliseconds,
-                ReadTimeMs = readStopwatch.ElapsedMilliseconds,
-                Value = readValue.ToString()
-            }, "Redis connection test successful"));
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "❌ Redis connection failed");
-            return StatusCode(500, ApiResponse<object>.ErrorResult("Redis connection failed"));
-        }
-    }
-
+    
     /// <summary>
     /// 🔧 Manuel ship cache endpoint
     /// </summary>
@@ -163,12 +64,12 @@ public class GatewayController(ILogger<GatewayController> logger, CombatManager 
         {
             var stopwatch = Stopwatch.StartNew();
             var database = redis.GetDatabase();
-            
+
             // Get all ships from DB
             var ships = await context.Ships
                 .Include(s => s.Player)
                 .ToListAsync();
-            
+
             var cachedCount = 0;
             foreach (var ship in ships)
             {
@@ -193,27 +94,49 @@ public class GatewayController(ILogger<GatewayController> logger, CombatManager 
                     IsSinking = ship.CurrentHull <= 0,
                     LastActivity = DateTime.UtcNow
                 };
-                
+
                 var shipJson = JsonSerializer.Serialize(shipData);
                 await database.StringSetAsync(shipKey, shipJson, TimeSpan.FromMinutes(30));
                 cachedCount++;
             }
-            
+
             stopwatch.Stop();
-            
-            logger.LogInformation("💾 Cached {Count} ships to Redis in {ElapsedMs}ms", 
+
+            logger.LogInformation("💾 Cached {Count} ships to Redis in {ElapsedMs}ms",
                 cachedCount, stopwatch.ElapsedMilliseconds);
-            
+
             return Ok(ApiResponse<object>.SuccessResult(new
-            {
-                CachedShips = cachedCount,
-                ElapsedMs = stopwatch.ElapsedMilliseconds
-            }, $"{cachedCount} ships cached to Redis"));
+                {
+                    CachedShips = cachedCount,
+                    ElapsedMs = stopwatch.ElapsedMilliseconds
+                }, $"{cachedCount} ships cached to Redis"));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "❌ Failed to cache ships");
             return StatusCode(500, ApiResponse<object>.ErrorResult("Failed to cache ships"));
+        }
+    }
+
+    /// <summary>
+    /// Oyuncunun aktif güllesini değiştirir. (YENİ ENDPOINT)
+    /// </summary>
+    [HttpPost("change-cannonball")]
+    public async Task<ActionResult<ApiResponse<object>>> OnChangeCannonball(
+        [FromBody] ChangeCannonballRequestDto request)
+    {
+        var success = await ammoManager.ChangeCannonballTypeAsync(request.ShipId, request.NewCannonballCode);
+
+        if (success)
+        {
+            return Ok(ApiResponse<object>.SuccessResult(new { newCannonballCode = request.NewCannonballCode },
+                "Gülle başarıyla değiştirildi."));
+        }
+        else
+        {
+            return BadRequest(
+                ApiResponse<object>.ErrorResult(
+                    "Gülle değiştirilemedi. Gülle envanterde bulunmuyor veya bitmiş olabilir."));
         }
     }
 }

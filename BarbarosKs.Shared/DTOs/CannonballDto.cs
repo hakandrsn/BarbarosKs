@@ -3,7 +3,6 @@ using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Shared.DTOs
 {
-    
     public class CannonballTypeDto
     {
         public int Code { get; set; }
@@ -13,7 +12,6 @@ namespace BarbarosKs.Shared.DTOs
         public int BaseDamage { get; set; }
         public float RangeBonus { get; set; }
         public float CriticalChanceBonus { get; set; }
-        public float SpeedMultiplier { get; set; }
         public int PurchasePrice { get; set; }
         public int SellPrice { get; set; }
         public int RequiredLevel { get; set; }
@@ -22,14 +20,47 @@ namespace BarbarosKs.Shared.DTOs
         public int Weight { get; set; }
         public string SpecialEffectsJson { get; set; }
     }
+
     /// <summary>
     /// Ship'in cannonball envanteri DTO'su
     /// </summary>
     public class ShipCannonballInventoryDto
     {
         public int CannonballCode { get; set; } // Hangi gülle tipi olduğu
-        public int Quantity { get; set; }       // Kaç tane olduğu
+        public int Quantity { get; set; } // Kaç tane olduğu
     }
 
+    public class CannonballBonuses
+    {
+        /// <summary>
+        /// Güllenin temel hasarı. Geminin saldırı gücüne eklenir.
+        /// </summary>
+        public int DamageBonus { get; set; }
 
-} 
+        /// <summary>
+        /// Güllenin menzil bonusu.
+        /// </summary>
+        public float RangeBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin isabet oranı bonusu.
+        /// </summary>
+        public float AccuracyBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin kritik vuruş şansı bonusu.
+        /// </summary>
+        public float CriticalChanceBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin kritik vuruş çarpanına eklediği bonus.
+        /// </summary>
+        public float CriticalMultiplierBonus { get; set; }
+    }
+    
+    public class ChangeCannonballRequestDto
+    {
+        public Guid ShipId { get; set; }
+        public int NewCannonballCode { get; set; }
+    }
+}

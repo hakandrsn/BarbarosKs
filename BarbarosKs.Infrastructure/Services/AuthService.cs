@@ -63,7 +63,7 @@ namespace BarbarosKs.Infrastructure.Services
         }
 
         /// <summary>
-        /// Kimlik doğrular, tüm veriyi (oyuncu profili ve gemiler dahil) çeker ve token ile birlikte paketler.
+        /// Kimlik doğrular, JWT token döner
         /// </summary>
         public async Task<AuthResponseDto?> LoginAsync(LoginRequestDto request)
         {
@@ -75,7 +75,7 @@ namespace BarbarosKs.Infrastructure.Services
             if (accountEntity == null || !VerifyPassword(request.Password, accountEntity.PasswordHash))
             {
                 logger.LogWarning("Başarısız giriş denemesi: {Email}", request.Email);
-                return new AuthResponseDto { Success = false, Message = "E-posta veya şifre hatalı." };
+                return new AuthResponseDto { Success = false, Message = "Unknown error. Please try again later." };
             }
 
             var token = tokenService.GenerateJwtToken(accountEntity);

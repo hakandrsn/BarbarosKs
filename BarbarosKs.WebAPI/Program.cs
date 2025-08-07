@@ -2,17 +2,49 @@ using System.Text;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Infrastructure.Services;
+using BarbarosKs.Shared;
 using BarbarosKs.WebAPI.Managers;
 using BarbarosKs.WebAPI.Security;
-using BarbarosKs.WebAPI.World;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using StackExchange.Redis;
+using Serilog;
+using OpenTelemetry.Metrics;
+
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
+Log.Information("Starting web host");
 
 var builder = WebApplication.CreateBuilder(args);
+
+// default values
+builder.Configuration.AddJsonFile("Constants/Default.json", optional: false, reloadOnChange: true);
+builder.Services.Configure<GameSettings>(builder.Configuration);
+
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext());
+
+// --- Metrikler için OpenTelemetry Yapılandırması ---
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(meterProviderBuilder =>
+    {
+        meterProviderBuilder
+            // ASP.NET Core ve HttpClient'tan gelen standart metrikleri yakala
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            // Kendi özel metriklerimizi eklemek için kaynak (Meter) belirtiyoruz
+            .AddMeter("BarbarosKs.WebAPI.Metrics")
+            // Metrikleri Prometheus formatında sunmak için exporter ekliyoruz
+            .AddPrometheusExporter();
+    });
+
 
 // Add Redis configuration
 builder.Services.AddStackExchangeRedisCache(options =>
@@ -38,9 +70,6 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
         throw new InvalidOperationException("Redis sunucusu çalışmıyor. Lütfen Redis'i başlatın veya geliştirme modunda çalışın.");
     }
 });
-
-// Register PlayerStatsService
-// builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
 
 // Add services to the container.
 builder.Services.AddControllers();
@@ -135,33 +164,16 @@ builder.Services.AddScoped<IItemService, ItemService>();
 builder.Services.AddSingleton<BarbarosKs.WebAPI.Redis.RedisManager>();
 
 // Manager'ları kaydet
-builder.Services.AddSingleton<GameWorld>();
 builder.Services.AddSingleton<ShipStatsManager>();
 builder.Services.AddSingleton<CombatManager>();
 builder.Services.AddSingleton<AmmoManager>();
-builder.Services.AddSingleton<AOIManager>();
-builder.Services.AddSingleton<GameStateManager>();
+builder.Services.AddSingleton<WorldStateManager>();
 builder.Services.AddSingleton<AbilityManager>();
 builder.Services.AddSingleton<ActiveCannonballManager>();
+builder.Services.AddSingleton<SessionManager>();
 
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();
-
-// Manager'ları birbirlerine inject et
-using (var scope = app.Services.CreateScope())
-{
-    var gameWorld = scope.ServiceProvider.GetRequiredService<GameWorld>();
-    var shipStatsManager = scope.ServiceProvider.GetRequiredService<ShipStatsManager>();
-    var combatManager = scope.ServiceProvider.GetRequiredService<CombatManager>();
-    var ammoManager = scope.ServiceProvider.GetRequiredService<AmmoManager>();
-    var aoiManager = scope.ServiceProvider.GetRequiredService<AOIManager>();
-    var gameStateManager = scope.ServiceProvider.GetRequiredService<GameStateManager>();
-    var abilityManager = scope.ServiceProvider.GetRequiredService<AbilityManager>();
-
-    // Cross-manager injections
-    gameWorld.InjectManagers(shipStatsManager, gameStateManager, combatManager, aoiManager, ammoManager, abilityManager);
-    combatManager.InjectManagers(ammoManager);
-}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -171,8 +183,11 @@ if (app.Environment.IsDevelopment())
 }
 
 // app.UseHttpsRedirection();
+app.MapPrometheusScrapingEndpoint();
 
 app.UseCors("AllowAll");
+
+app.UseSerilogRequestLogging();
 
 app.UseAuthentication();
 app.UseAuthorization();

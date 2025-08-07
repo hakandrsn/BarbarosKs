@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using BarbarosKs.WebAPI.World;
 
 namespace BarbarosKs.WebAPI.Managers
 {
@@ -11,8 +10,6 @@ namespace BarbarosKs.WebAPI.Managers
     public class AbilityManager
     {
         private readonly ILogger<AbilityManager> _logger;
-        private readonly GameWorld _gameWorld;
-        private readonly ShipStatsManager _statsManager;
 
         // Ability tracking
         private readonly ConcurrentDictionary<Guid, ShipAbilityState> _shipAbilityStates = new();
@@ -20,12 +17,9 @@ namespace BarbarosKs.WebAPI.Managers
 
         public AbilityManager(
             ILogger<AbilityManager> logger,
-            GameWorld gameWorld,
             ShipStatsManager statsManager)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _gameWorld = gameWorld ?? throw new ArgumentNullException(nameof(gameWorld));
-            _statsManager = statsManager ?? throw new ArgumentNullException(nameof(statsManager));
 
             InitializeBuiltInAbilities();
         }
@@ -163,4 +157,4 @@ namespace BarbarosKs.WebAPI.Managers
     }
 
     #endregion
-} 
+}

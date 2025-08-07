@@ -6,6 +6,7 @@ using BarbarosKs.Shared.DTOs.player;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
+
 namespace BarbarosKs.Infrastructure.Services;
 
 public class InventoryService(GameDbContext context, ILogger<InventoryService> logger) : IInventoryService
@@ -29,23 +30,23 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
         var shipId = addItem.ShipId;
         var itemCode = addItem.ItemCode;
         var quantity = addItem.Quantity;
-        
+
         var response = new AddItemResponseDto
         {
             TotalRequested = quantity,
             Success = false
         };
-        
+
         // Debug için logging
-        logger.LogInformation("AddItemDetailed çağrıldı: ShipId={ShipId}, ItemCode={ItemCode}, Quantity={Quantity}", 
+        logger.LogInformation("AddItemDetailed çağrıldı: ShipId={ShipId}, ItemCode={ItemCode}, Quantity={Quantity}",
             shipId, itemCode, quantity);
-        
+
         // Ship'inellik kontrolü
         var ship = await context.Ships.FindAsync(shipId);
         if (ship != null)
         {
             logger.LogInformation("Ship bulundu: InventoryLength={InventoryLength}", ship.InventoryLength);
-            
+
             // Eğer InventoryLength 0 ise, varsayılan değere güncelle
             if (ship.InventoryLength == 0)
             {
@@ -96,14 +97,13 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
                 updatedItems.Add(existingItem);
                 response.UpdatedStacks.Add(new InventoryItemDto
                 {
-                    Id = existingItem.Id,
-                    ShipId = existingItem.ShipId,
                     ItemCode = existingItem.ItemCode,
-                    Quantity = existingItem.Quantity
+                    Quantity = existingItem.Quantity,
                 });
             }
 
-            logger.LogInformation("Mevcut stack'e eklendi: {Added}, Kalan: {Remaining}", addedToStack, remainingQuantity);
+            logger.LogInformation("Mevcut stack'e eklendi: {Added}, Kalan: {Remaining}", addedToStack,
+                remainingQuantity);
         }
 
         // Kalan miktar için yeni stack'ler oluştur
@@ -113,7 +113,8 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
             var currentInventoryCount = await context.InventoryItems.CountAsync(ii => ii.ShipId == shipId);
             if (currentInventoryCount >= ship.InventoryLength)
             {
-                logger.LogWarning("Envanter dolu: {CurrentCount}/{MaxCapacity}", currentInventoryCount, ship.InventoryLength);
+                logger.LogWarning("Envanter dolu: {CurrentCount}/{MaxCapacity}", currentInventoryCount,
+                    ship.InventoryLength);
                 response.Reason = "Envanter dolu";
                 break;
             }
@@ -121,21 +122,20 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
             // Yeni stack oluştur
             var stackQuantity = Math.Min(remainingQuantity, item.MaxStackSize);
             var newInventoryItem = new InventoryItem(shipId, itemCode, stackQuantity);
-            
+
             await context.InventoryItems.AddAsync(newInventoryItem);
             createdItems.Add(newInventoryItem);
-            
+
             response.CreatedStacks.Add(new InventoryItemDto
             {
-                Id = newInventoryItem.Id,
-                ShipId = newInventoryItem.ShipId,
                 ItemCode = newInventoryItem.ItemCode,
                 Quantity = newInventoryItem.Quantity
             });
-            
+
             remainingQuantity -= stackQuantity;
-            
-            logger.LogInformation("Yeni stack oluşturuldu: {Quantity}, Kalan: {Remaining}", stackQuantity, remainingQuantity);
+
+            logger.LogInformation("Yeni stack oluşturuldu: {Quantity}, Kalan: {Remaining}", stackQuantity,
+                remainingQuantity);
         }
 
         // Değişiklikleri kaydet
@@ -147,7 +147,7 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
         response.RemainingNotAdded = remainingQuantity;
         response.StacksCreated = createdItems.Count;
         response.StacksUpdated = updatedItems.Count;
-        
+
         if (remainingQuantity > 0)
         {
             response.Message = $"Item eklendi. Eklenen: {response.TotalAdded}, Eklenemeyen: {remainingQuantity}";
@@ -156,8 +156,8 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
         {
             response.Message = $"Tüm item'lar başarıyla eklendi. Toplam: {response.TotalAdded}";
         }
-        
-        logger.LogInformation("Item ekleme tamamlandı. Toplam eklenen: {TotalAdded}, Kalan eklenemeyen: {Remaining}", 
+
+        logger.LogInformation("Item ekleme tamamlandı. Toplam eklenen: {TotalAdded}, Kalan eklenemeyen: {Remaining}",
             response.TotalAdded, remainingQuantity);
 
         return response;

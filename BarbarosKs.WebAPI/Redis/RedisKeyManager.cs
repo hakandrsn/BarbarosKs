@@ -45,7 +45,7 @@ namespace BarbarosKs.WebAPI.Redis
         /// <summary>
         /// Ship current data (position, combat state): ship:data:{shipId}
         /// </summary>
-        public static string GetShipDataKey(Guid shipId) => $"ship:data:{shipId}";
+        public static string GetShipCombatStateKey(Guid shipId) => $"ship:combat-state:{shipId}";
         
         /// <summary>
         /// Ship ammo state: ship:ammo:{shipId}
@@ -243,13 +243,13 @@ namespace BarbarosKs.WebAPI.Redis
         /// </summary>
         public static string[] GetAllShipKeys(Guid shipId)
         {
-            return new[]
-            {
+            return
+            [
                 GetShipStatsKey(shipId),
-                GetShipDataKey(shipId),
+                GetShipCombatStateKey(shipId),
                 GetShipAmmoKey(shipId),
                 GetShipAbilitiesKey(shipId)
-            };
+            ];
         }
         
         /// <summary>
@@ -257,14 +257,14 @@ namespace BarbarosKs.WebAPI.Redis
         /// </summary>
         public static string[] GetAllPlayerKeys(Guid playerId)
         {
-            return new[]
-            {
+            return
+            [
                 GetPlayerSessionKey(playerId),
                 GetPlayerLocationKey(playerId),
                 GetPlayerActiveCannonballKey(playerId),
                 GetPlayerCannonballInventoryKey(playerId),
                 GetTempPlayerActionKey(playerId)
-            };
+            ];
         }
         
         /// <summary>
@@ -272,13 +272,13 @@ namespace BarbarosKs.WebAPI.Redis
         /// </summary>
         public static string[] GetAllRegionKeys(string regionId)
         {
-            return new[]
-            {
+            return
+            [
                 GetRegionShipsKey(regionId),
                 GetRegionNPCsKey(regionId),
                 GetRegionMonstersKey(regionId),
                 GetRegionBossesKey(regionId)
-            };
+            ];
         }
         
         #endregion

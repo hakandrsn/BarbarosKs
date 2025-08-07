@@ -1,395 +1,193 @@
 ﻿using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
+using BarbarosKs.Shared.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.player;
 
 namespace BarbarosKs.Infrastructure.Services
 {
     public class PlayerService(
         GameDbContext context,
-        ILogger<PlayerService> logger,
-        IPlayerStatsService playerStatsService) : IPlayerService
+        ILogger<PlayerService> logger) : IPlayerService
     {
+        /// <summary>
+        /// Bir hesaba bağlı tüm gemileri, gemi seçim ekranı için özet DTO olarak getirir.
+        /// </summary>
+        public async Task<List<PlayerShipListDto>> GetShipsForAccountAsync(Guid accountId)
+        {
+            var ships = await context.Ships
+                .AsNoTracking()
+                .Where(s => s.AccountId == accountId)
+                .Select(s => new PlayerShipListDto
+                {
+                    ShipId = s.Id,
+                    ShipName = s.Name,
+                    Level = s.Level,
+                    ShipType = s.Type,
+                    IsActive = s.IsActive
+                })
+                .ToListAsync();
+
+            return ships;
+        }
 
         /// <summary>
         /// Bir oyuncunun sahip olduğu belirli bir geminin tüm detaylarını getirir.
         /// </summary>
-        public async Task<Ship?> GetShipDetailsAsync(Guid accountId, Guid shipId)
+        public async Task<ShipDetailDto?> GetShipDetailsAsync(Guid accountId, Guid shipId)
         {
-            // Güvenlik kontrolü: İstenen geminin, isteği yapan oyuncuya ait olduğunu doğruluyoruz.
-            // Tüm ilişkili verileri de çekiyoruz (Crew, Equipment, Hold)
-            var ship = await context.Ships
+            // PERFORMANS: .Include() yerine .Select() ile doğrudan DTO'ya projeksiyon yapıyoruz.
+            // Bu, veritabanından sadece ihtiyaç duyulan verilerin çekilmesini sağlar.
+            return await context.Ships
                 .AsNoTracking()
-                .Include(s => s.Crew)
-                .Include(s => s.ShipCannonballs)
-                .Include(s => s.Equipment)
-                .ThenInclude(e => e.Item)
-                .Include(s => s.Hold)
-                .ThenInclude(h => h.Item)
-                .FirstOrDefaultAsync(s => s.Id == shipId && s.Player != null && s.Player.AccountId == accountId);
-
-            return ship;
-
-            // Entity'yi tam detaylı ShipDetailDto'ya dönüştür.
-            // return new ShipDetailDto
-            // {
-            //     // --- TEMEL BİLGİLER ---
-            //     Id = ship.Id,
-            //     Name = ship.Name,
-            //     Type = ship.Type,
-            //     Level = ship.Level,
-            //     CurrentHull = ship.CurrentHull,
-            //     MaxHull = ship.MaxHull,
-            //     IsActive = ship.IsActive,
-            //
-            //     // --- POZİSYON VE ROTASYON ---
-            //     PositionX = ship.PositionX,
-            //     PositionY = ship.PositionY,
-            //     PositionZ = ship.PositionZ,
-            //     RotationX = ship.RotationX,
-            //     RotationY = ship.RotationY,
-            //     RotationZ = ship.RotationZ,
-            //     RotationW = ship.RotationW,
-            //
-            //     // --- TEMEL STATLAR ---
-            //     CurrentVigor = ship.CurrentVigor,
-            //     MaxVigor = ship.MaxVigor,
-            //
-            //     // --- SAVAŞ STATLARı ---
-            //     AttackPower = ship.AttackPower,
-            //     Armor = ship.Armor,
-            //     Speed = ship.Speed,
-            //     Maneuverability = ship.Maneuverability,
-            //     HitRate = ship.HitRate,
-            //     CriticalHitChance = ship.CriticalHitChance,
-            //     CriticalHitDamage = ship.CriticalHitDamage,
-            //     SkillPower = ship.SkillPower,
-            //     SkillCooldownReduction = ship.SkillCooldownReduction,
-            //     DodgeChance = ship.DodgeChance,
-            //
-            //     // --- ŞİFA TOPU STATLARı ---
-            //     HealingPower = ship.HealingPower,
-            //     HealingCannonPower = ship.HealingCannonPower,
-            //     HealingHitRate = ship.HealingHitRate,
-            //     HealingCriticalChance = ship.HealingCriticalChance,
-            //     HealingCriticalMultiplier = ship.HealingCriticalMultiplier,
-            //     HealingRange = ship.HealingRange,
-            //
-            //     // --- TİCARET VE KEŞİF STATLARı ---
-            //     TradeCapacity = ship.TradeCapacity,
-            //     ExplorationRange = ship.ExplorationRange,
-            //
-            //     // --- İLERLEME ---
-            //     Experience = ship.Experience,
-            //     RequiredExperienceForNextLevel = ship.RequiredExperienceForNextLevel,
-            //
-            //     // --- PARA ---
-            //     Gold = ship.Gold,
-            //     Silver = ship.Silver,
-            //
-            //     // --- DURUM ---
-            //     IsInCombat = ship.IsInCombat,
-            //     IsDocked = ship.IsDocked,
-            //
-            //     // --- AMBAR SİSTEMİ ---
-            //     MaxHoldWeight = ship.MaxHoldWeight,
-            //     Hold = ship.Hold.Select(h => new InventoryItemDto
-            //     {
-            //         Id = h.Id,
-            //         ShipId = h.ShipId,
-            //         ItemId = h.ItemId,
-            //         Quantity = h.Quantity,
-            //         Item = h.Item != null ? new ItemDto
-            //         {
-            //             Id = h.Item.Id,
-            //             Name = h.Item.Name,
-            //             Description = h.Item.Description,
-            //             Type = h.Item.Type,
-            //             Icon = h.Item.Icon,
-            //             Sprite = h.Item.Sprite,
-            //             Code = h.Item.Code,
-            //             RequiredLevel = h.Item.RequiredLevel,
-            //             Weight = h.Item.Weight,
-            //             MaxStackSize = h.Item.MaxStackSize,
-            //             Rarity = h.Item.Rarity,
-            //             EquipmentSlot = h.Item.EquipmentSlot,
-            //             Durability = h.Item.Durability,
-            //             MaxDurability = h.Item.MaxDurability,
-            //             IsTradable = h.Item.IsTradable,
-            //             IsUnique = h.Item.IsUnique,
-            //             IsQuestItem = h.Item.IsQuestItem,
-            //             VendorSellPrice = h.Item.VendorSellPrice,
-            //             VendorBuyPrice = h.Item.VendorBuyPrice,
-            //             IsConsumable = h.Item.IsConsumable,
-            //             CooldownSeconds = h.Item.CooldownSeconds,
-            //             UsageLimit = h.Item.UsageLimit,
-            //             ExpirationDate = h.Item.ExpirationDate,
-            //             PropertiesJson = h.Item.PropertiesJson,
-            //             CreatedAt = h.Item.CreatedAt,
-            //             IsActive = h.Item.IsActive
-            //         } : null
-            //     }).ToList(),
-            //
-            //     // --- GÜLLE SİSTEMİ ---
-            //     ActiveCannonballType = ship.ActiveCannonballTypeId?.ToString(),
-            //
-            //     // --- META VERİLER ---
-            //     CreatedAt = ship.CreatedAt,
-            //     Victories = ship.Victories,
-            //     Defeats = ship.Defeats,
-            //
-            //     // --- TAYFA İLİŞKİSİ ---
-            //     Crew = ship.Crew.Select(c => new ShipCrewDto
-            //     {
-            //         Id = c.Id,
-            //         Name = c.Name,
-            //         Role = c.Role,
-            //         ShipId = c.ShipId,
-            //         Level = c.Level,
-            //         Experience = c.Experience,
-            //         ExperienceToNextLevel = c.ExperienceToNextLevel,
-            //         CanLevelUp = c.CanLevelUp,
-            //         Loyalty = c.Loyalty,
-            //         Salary = c.Salary,
-            //         Morale = c.Morale,
-            //         Fatigue = c.Fatigue,
-            //         PropertiesJson = c.PropertiesJson,
-            //         HiredAt = c.HiredAt,
-            //         LastWorkedAt = c.LastWorkedAt,
-            //         IsActive = c.IsActive,
-            //         IsOnDuty = c.IsOnDuty,
-            //         IsInjured = c.IsInjured,
-            //         CanWork = c.CanWork(),
-            //         Efficiency = c.CalculateEfficiency(),
-            //         RoleDisplayName = c.GetRoleDisplayName()
-            //     }).ToList(),
-            //
-            //     // --- EKİPMAN İLİŞKİSİ ---
-            //     Equipment = ship.Equipment.Select(e => new EquipmentSlotDto
-            //     {
-            //         Id = e.Id,
-            //         ShipId = e.ShipId,
-            //         ItemId = e.ItemId,
-            //         SlotType = e.SlotType,
-            //         CreatedAt = e.CreatedAt,
-            //         UpdatedAt = e.UpdatedAt,
-            //         Item = e.Item != null ? new ItemDto
-            //         {
-            //             Id = e.Item.Id,
-            //             Name = e.Item.Name,
-            //             Description = e.Item.Description,
-            //             Type = e.Item.Type,
-            //             Icon = e.Item.Icon,
-            //             Sprite = e.Item.Sprite,
-            //             Code = e.Item.Code,
-            //             RequiredLevel = e.Item.RequiredLevel,
-            //             Weight = e.Item.Weight,
-            //             MaxStackSize = e.Item.MaxStackSize,
-            //             Rarity = e.Item.Rarity,
-            //             EquipmentSlot = e.Item.EquipmentSlot,
-            //             Durability = e.Item.Durability,
-            //             MaxDurability = e.Item.MaxDurability,
-            //             IsTradable = e.Item.IsTradable,
-            //             IsUnique = e.Item.IsUnique,
-            //             IsQuestItem = e.Item.IsQuestItem,
-            //             VendorSellPrice = e.Item.VendorSellPrice,
-            //             VendorBuyPrice = e.Item.VendorBuyPrice,
-            //             IsConsumable = e.Item.IsConsumable,
-            //             CooldownSeconds = e.Item.CooldownSeconds,
-            //             UsageLimit = e.Item.UsageLimit,
-            //             ExpirationDate = e.Item.ExpirationDate,
-            //             PropertiesJson = e.Item.PropertiesJson,
-            //             CreatedAt = e.Item.CreatedAt,
-            //             IsActive = e.Item.IsActive
-            //         } : null
-            //     }).ToList()
-            // };
+                .Where(s => s.Id == shipId && s.AccountId == accountId) // Güvenlik kontrolü
+                .Select(ship => MapShipToDetailDto(ship))
+                .FirstOrDefaultAsync();
         }
+
 
         /// <summary>
         /// Oyuncunun oyuna giriş yapacağı aktif gemiyi ayarlar.
         /// </summary>
         public async Task<Ship?> SetActiveShipAsync(Guid accountId, Guid shipId)
         {
+            // Bu metodun mevcut hali, DDD prensiplerine uygun olarak Player entity'si üzerinden
+            // işlem yaptığı için zaten oldukça iyi. Sadece loglamayı ve hata yönetimini standart hale getirebiliriz.
             try
             {
-                // Önce oyuncuyu ve TÜM gemilerini tek seferde çekiyoruz.
                 var player = await context.Players
                     .Include(p => p.Ships)
                     .FirstOrDefaultAsync(p => p.AccountId == accountId);
 
-                if (player == null) 
+                if (player == null)
                 {
-                    logger.LogWarning("Player bulunamadı. AccountId: {AccountId}", accountId);
+                    logger.LogWarning("Player not found for AccountId: {AccountId}", accountId);
                     return null;
                 }
 
-                // Seçilen geminin gerçekten bu oyuncuya ait olup olmadığını kontrol et.
-                var targetShip = player.Ships.FirstOrDefault(s => s.Id == shipId);
-                if (targetShip == null)
-                {
-                    logger.LogWarning("Ship bulunamadı veya oyuncuya ait değil. AccountId: {AccountId}, ShipId: {ShipId}", 
-                        accountId, shipId);
-                    return null;
-                }
+                // İş mantığını Entity'nin kendisine devrediyoruz.
+                player.SetActiveShip(shipId);
 
-                // Player'ın ActiveShip'ini güncelle
-                player.ActiveShipId = shipId;
-
-                // Tüm gemilerin IsActive durumunu güncelle
-                foreach (var ship in player.Ships)
-                {
-                    ship.IsActive = (ship.Id == shipId);
-                }
-
-                // Değişiklikleri veritabanına kaydet.
                 await context.SaveChangesAsync();
 
-                logger.LogInformation("Aktif gemi ayarlandı. AccountId: {AccountId}, PlayerId: {PlayerId}, ShipId: {ShipId}", 
-                    accountId, player.Id, shipId);
-
-                // 🚀 YENİ: Aktif gemi değiştiğinde stats'ları hesapla ve cache'le
-                try
-                {
-                    logger.LogInformation("🎯 Aktif gemi değişti, stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}",
-                        player.Id, shipId);
-
-                    await playerStatsService.CalculateAndCachePlayerStats(player.Id, shipId);
-
-                    logger.LogInformation("✅ Stats başarıyla cache'lendi: PlayerId={PlayerId}, ShipId={ShipId}",
-                        player.Id, shipId);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "❌ Stats cache'leme hatası: PlayerId={PlayerId}, ShipId={ShipId}",
-                        player.Id, shipId);
-                    // Stats cache'leme hatası oyun akışını bozmasın, devam et
-                }
-
-                // Aktif gemi bilgilerini döndür
-                return targetShip;
+                logger.LogInformation("Active ship set for AccountId: {AccountId}, ShipId: {ShipId}", accountId,
+                    shipId);
+                return player.Ships.First(s => s.Id == shipId);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "SetActiveShipAsync sırasında hata oluştu. AccountId: {AccountId}, ShipId: {ShipId}", 
-                    accountId, shipId);
+                logger.LogError(ex, "Error setting active ship for AccountId: {AccountId}, ShipId: {ShipId}", accountId,
+                    shipId);
                 return null;
             }
         }
 
+        /// <summary>
+        /// Sadece ID ile gemi detaylarını getirir (sahiplik kontrolü yapmaz).
+        /// Genellikle sunucular arası iç iletişim için kullanılır.
+        /// </summary>
         public async Task<ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId)
         {
-            // 1. Veritabanından, tüm ilişkileriyle birlikte tam Ship entity'sini çek.
-            // DTO'da ihtiyaç duyacağımız tüm ilişkili tabloları .Include() ile çağırdığımızdan emin olmalıyız.
-            var shipEntity = await context.Ships
-                .AsNoTracking() // Sadece okuma yapacağımız için performansı artırır.
-                .Include(s => s.Crew)
-                .Include(s => s.Equipment)
-                .ThenInclude(e => e.Item) // Ekipmanın kendi Item detaylarını da al.
-                .Include(s => s.Hold)
-                .ThenInclude(h => h.Item) // Ambardaki eşyaların Item detaylarını da al.
-                .Include(s => s.ShipCannonballs)
-                .FirstOrDefaultAsync(s => s.Id == shipId);
-
-            if (shipEntity == null)
-            {
-                return null; // Gemi bulunamadı.
-            }
-
-            // 2. Entity'yi DTO'ya dönüştür (Mapping).
-            var shipDetailDto = new ShipDetailDto
-            {
-                // Temel Gemi Bilgileri
-                Id = shipEntity.Id,
-                Name = shipEntity.Name,
-                Level = shipEntity.Level,
-                Experience = shipEntity.Experience,
-                RequiredExperienceForNextLevel = shipEntity.RequiredExperienceForNextLevel,
-
-                // Pozisyon ve Rotasyon
-                PositionX = shipEntity.PositionX,
-                PositionY = shipEntity.PositionY,
-                PositionZ = shipEntity.PositionZ,
-                RotationX = shipEntity.RotationX,
-                RotationY = shipEntity.RotationY,
-                RotationZ = shipEntity.RotationZ,
-                RotationW = shipEntity.RotationW,
-
-                // Can ve Vigor
-                CurrentHull = shipEntity.CurrentHull,
-                MaxHull = shipEntity.MaxHull,
-                CurrentVigor = shipEntity.CurrentVigor,
-                MaxVigor = shipEntity.MaxVigor,
-
-                // Temel Savaş Statları
-                AttackPower = shipEntity.AttackPower,
-                Armor = shipEntity.Armor,
-                Speed = shipEntity.Speed,
-                Maneuverability = shipEntity.Maneuverability,
-                Range = shipEntity.Range,
-                Cooldown = shipEntity.Cooldown,
-                CriticalHitChance = shipEntity.CriticalHitChance,
-                CriticalHitMultiplier = shipEntity.CriticalHitMultiplier,
-
-                // Gülle Envanteri
-                ActiveCannonballCode = shipEntity.ActiveCannonballCode,
-                CannonballInventory = shipEntity.ShipCannonballs.Select(inventory => new ShipCannonballInventoryDto
-                {
-                    CannonballCode = inventory.CannonballCode,
-                    Quantity = inventory.Quantity
-                }).ToList(),
-
-                // Ambar (Hold) İçeriği
-                Hold = shipEntity.Hold.Select(inventoryItem => new InventoryItemDto
-                {
-                    Id = inventoryItem.Id,
-                    ShipId = inventoryItem.ShipId,
-                    ItemCode = inventoryItem.ItemCode,
-                    Quantity = inventoryItem.Quantity,
-                    Item = new ItemDto // İç içe mapping
-                    {
-                        Code = inventoryItem.Item.Code,
-                        Name = inventoryItem.Item.Name,
-                        Description = inventoryItem.Item.Description,
-                        Icon = inventoryItem.Item.Icon,
-                        Weight = inventoryItem.Item.Weight,
-                        MaxStackSize = inventoryItem.Item.MaxStackSize,
-                        Rarity = inventoryItem.Item.Rarity,
-                        Type = inventoryItem.Item.Type
-                        // DTO için gerekli diğer Item özelliklerini de buraya ekleyin...
-                    }
-                }).ToList(),
-
-                // Ekipman (Equipment) Slotları
-                Equipment = shipEntity.Equipment.Select(slot => new EquipmentSlotDto
-                {
-                    Id = slot.Id,
-                    SlotType = slot.SlotType,
-                    Item = new ItemDto
-                    {
-                        Code = slot.Item.Code,
-                        Name = slot.Item.Name,
-                        Icon = slot.Item.Icon,
-                        Rarity = slot.Item.Rarity
-                        // DTO için gerekli diğer Item özelliklerini de buraya ekleyin...
-                    }
-                }).ToList(),
-
-                // Tayfa (Crew) Listesi
-                Crew = shipEntity.Crew.Select(crewMember => new ShipCrewDto
-                {
-                    Id = crewMember.Id,
-                    Name = crewMember.Name,
-                    Role = crewMember.Role,
-                    Level = crewMember.Level
-                    // DTO için gerekli diğer Crew özelliklerini de buraya ekleyin...
-                }).ToList()
-            };
-
-            return shipDetailDto;
+            // PERFORMANS: Bu metod da .Select() projeksiyonunu kullanır.
+            return await context.Ships
+                .AsNoTracking()
+                .Where(s => s.Id == shipId)
+                .Select(ship => MapShipToDetailDto(ship))
+                .FirstOrDefaultAsync();
         }
 
+        /// <summary>
+        /// Bir hesaba bağlı gemi sayısını döndürür. (YENİ METOD)
+        /// </summary>
+        public async Task<int> GetShipCountAsync(Guid accountId)
+        {
+            // PERFORMANS: Doğrudan Ships tablosunda, AccountId'si eşleşen gemileri sayar.
+            return await context.Ships.CountAsync(s => s.AccountId == accountId);
+        }
+
+        public async Task<ShipDetailDto?> CreateShipAsync(CreateShipDto createShipDto, Guid accountId)
+        {
+            try
+            {
+                var player = await context.Players
+                    .FirstOrDefaultAsync(p => p.AccountId == accountId);
+
+                if (player == null)
+                {
+                    logger.LogWarning("Player not found for AccountId: {AccountId} while trying to create a ship.",
+                        accountId);
+                    return null;
+                }
+
+                // DÜZELTME: Gemi oluşturmadan ÖNCE, bu oyuncunun zaten bu isimde bir gemisi var mı diye kontrol et.
+                var shipNameExists =
+                    await context.Ships.AnyAsync(s => s.PlayerId == player.Id && s.Name == createShipDto.ShipName);
+                if (shipNameExists)
+                {
+                    // Eğer varsa, iş kuralı hatası fırlat. Bu, Controller tarafından yakalanıp 400 Bad Request'e çevrilecek.
+                    throw new InvalidOperationException($"'{createShipDto.ShipName}' isminde bir geminiz zaten var.");
+                }
+
+                var newShip = player.AddShip(createShipDto.ShipName, createShipDto.ShipType);
+
+                await context.Ships.AddAsync(newShip);
+
+                await context.SaveChangesAsync();
+
+                logger.LogInformation("New ship created. ShipId: {ShipId}, AccountId: {AccountId}", newShip.Id,
+                    accountId);
+
+                var shipDetails = await GetShipDetailsByIdAsync(newShip.Id);
+                return shipDetails;
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogWarning("Could not create ship for AccountId {AccountId}: {Message}", accountId, ex.Message);
+                throw; // Controller'ın yakalaması için hatayı yeniden fırlat.
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error creating ship for AccountId: {AccountId}", accountId);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Ship entity'sini ShipDetailDto'ya dönüştüren merkezi bir yardımcı metod.
+        /// </summary>
+        private static ShipDetailDto MapShipToDetailDto(Ship ship)
+        {
+            return new ShipDetailDto
+            {
+                // Temel Bilgiler
+                ShipId = ship.Id,
+                ShipName = ship.Name,
+                Level = ship.Level,
+                Experience = ship.Experience,
+                RequiredExperienceForNextLevel = ship.RequiredExperienceForNextLevel,
+                ShipType = ship.Type,
+
+                // Anlık Durum
+                CurrentHull = ship.CurrentHull,
+                MaxHull = ship.MaxHull,
+                CurrentVigor = ship.CurrentVigor,
+                MaxVigor = ship.MaxVigor,
+
+                // Para
+                Gold = ship.Gold,
+                Silver = ship.Silver,
+
+                // Temel Savaş Statları
+                AttackPower = ship.AttackPower,
+                Armor = ship.Armor,
+                Speed = ship.Speed,
+                Maneuverability = ship.Maneuverability,
+                HitRate = ship.HitRate,
+                CriticalHitChance = ship.CriticalHitChance,
+                CriticalHitMultiplier = ship.CriticalHitMultiplier
+            };
+        }
     }
 }

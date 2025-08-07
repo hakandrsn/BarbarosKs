@@ -578,7 +578,6 @@ namespace BarbarosKs.Infrastructure.Services
                 BaseDamage = entity.BaseDamage,
                 RangeBonus = entity.RangeBonus,
                 CriticalChanceBonus = entity.CriticalChanceBonus,
-                SpeedMultiplier = entity.SpeedMultiplier,
                 PurchasePrice = entity.PurchasePrice,
                 SellPrice = entity.SellPrice,
                 RequiredLevel = entity.RequiredLevel,

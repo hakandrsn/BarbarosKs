@@ -1,90 +1,125 @@
 using BarbarosKs.Application.Interfaces;
-using BarbarosKs.Domain.Entities;
+using BarbarosKs.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.DTOs.player;
-using BarbarosKs.Shared.DTOs.server;
-using BarbarosKs.WebAPI.Managers;
+using Microsoft.Extensions.Options;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
     [ApiController]
     [Route("api/players")]
-    // [Authorize] // Bu Controller'daki tüm metotlar için geçerli bir token gerekir.
-    // [Authorize(Policy = "IsServer")]
+    [Authorize] // Bu Controller'daki tüm metotlar için geçerli bir token gerekir.
     public class PlayersController(
         ILogger<PlayersController> logger,
         IPlayerService playerService,
         IInventoryService inventoryService,
-        GameStateManager gameStateManager,
-        ShipStatsManager shipStatsManager,
-        ActiveCannonballManager activeCannonballManager) : ControllerBase
+        IOptions<GameSettings> gameSettings) : ControllerBase
     {
-        /// <summary>
-        /// Player datasını getirir sadece ilişki yok
-        /// </summary>
-        /// <param name="accountId"></param>
-        [HttpGet("me/{accountId:guid}")]
-        public async Task GetPlayer(Guid accountId)
-        {
-        }
+        private readonly GameSettings _gameSettings = gameSettings.Value;
 
         /// <summary>
-        /// Oyuncunun gemi listesini getirir ilişkisiz.
+        /// Token'ı doğrulanan oyuncunun sahip olduğu tüm gemileri listeler.
+        /// Gemi seçim ekranı için kullanılır.
         /// </summary>
-        /// <param name="playerId"></param>
-        [HttpGet("{playerId:guid}/ships")]
-        public async Task GetShips(Guid playerId)
-        {
-        }
-
-        /// <summary>
-        /// Playerın active ship ya da default olarak en son oluşturulan gemisini getirir. aynı zamanda hızlı başlamak için kullanılır
-        /// Bu gemi tüm ilişkileri ile gelir. özelliklerini etkileyecek. ekiqup itemler gelirken normal itemları gelmez.
-        /// </summary>
-        /// <param name="shipId"></param>
-        [HttpGet("ship/{shipId:guid}/get-active")]
-        public async Task GetActiveShip(Guid shipId)
-        {
-        }
-
-        /// <summary>
-        /// DEPRECATED: Ship validation only - Use /api/connection/request for full connection management
-        /// Legacy endpoint for ship selection validation
-        /// </summary>
-        /// <param name="accountId">Account ID</param>
-        /// <param name="shipId">Ship ID</param>
-        [HttpGet("ship/{accountId:guid}/{shipId:guid}/set-active")]
-        [Obsolete("Use /api/connection/request for proper connection management")]
-        public async Task<ActionResult<ApiResponse<object>>> SetActiveShip(Guid accountId, Guid shipId)
+        [HttpGet("me/ships")]
+        public async Task<ActionResult<ApiResponse<List<PlayerShipListDto>>>> GetMyShips()
         {
             try
             {
-                logger.LogWarning("⚠️ DEPRECATED ENDPOINT USED: SetActiveShip - Use /api/connection/request instead. AccountId: {AccountId}, ShipId: {ShipId}", accountId, shipId);
-
-                // Basic ship validation only
-                var ship = await playerService.SetActiveShipAsync(accountId, shipId);
-                if (ship == null)
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null)
                 {
-                    return NotFound(ApiResponse<object>.ErrorResult("Gemi bulunamadı veya oyuncuya ait değil"));
+                    // [Authorize] attribute'ü bunu zaten engeller, ancak ek bir güvenlik katmanıdır.
+                    return Unauthorized(ApiResponse<List<PlayerShipListDto>>.ErrorResult("Geçersiz token."));
                 }
 
-                logger.LogInformation("Ship validation passed for AccountId: {AccountId}, ShipId: {ShipId}", accountId, shipId);
-
-                return Ok(ApiResponse<object>.SuccessResult(
-                    new { ShipId = shipId, PlayerId = ship.PlayerId, Message = "Ship validation passed. Use /api/connection/request for full session." },
-                    "⚠️ DEPRECATED: Ship validated. Use /api/connection/request for proper connection."
-                ));
+                var ships = await playerService.GetShipsForAccountAsync(accountId.Value);
+                return Ok(ApiResponse<List<PlayerShipListDto>>.SuccessResult(ships, $"{ships.Count} gemi bulundu."));
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "SetActiveShip validation error. AccountId: {AccountId}, ShipId: {ShipId}", 
-                    accountId, shipId);
-
-                return StatusCode(500, ApiResponse<object>.ErrorResult("Ship validation failed"));
+                logger.LogError(ex, "Oyuncunun gemileri alınırken hata oluştu. AccountId: {AccountId}",
+                    GetAccountIdFromToken());
+                return StatusCode(500, ApiResponse<List<PlayerShipListDto>>.ErrorResult("Sunucu hatası."));
             }
         }
+
+        /// <summary>
+        /// Oyuncunun sahip olduğu belirli bir geminin detaylı bilgilerini getirir.
+        /// </summary>
+        [HttpGet("ships/{shipId:guid}/details")]
+        public async Task<ActionResult<ApiResponse<ShipDetailDto>>> GetShipDetails(Guid shipId)
+        {
+            try
+            {
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null)
+                {
+                    return Unauthorized(ApiResponse<ShipDetailDto>.ErrorResult("Geçersiz token."));
+                }
+
+                // Servis katmanı, geminin bu hesaba ait olup olmadığını kontrol etmelidir.
+                var shipDetails = await playerService.GetShipDetailsAsync(accountId.Value, shipId);
+
+                if (shipDetails == null)
+                {
+                    return NotFound(
+                        ApiResponse<ShipDetailDto>.ErrorResult("Gemi bulunamadı veya bu hesaba ait değil."));
+                }
+
+                return Ok(ApiResponse<ShipDetailDto>.SuccessResult(shipDetails,
+                    "Gemi detayları başarıyla getirildi."));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Gemi detayları alınırken hata oluştu. ShipId: {ShipId}", shipId);
+                return StatusCode(500, ApiResponse<ShipDetailDto>.ErrorResult("Sunucu hatası."));
+            }
+        }
+
+
+       [HttpPost("ships/create")]
+        public async Task<ActionResult<ApiResponse<ShipDetailDto>>> CreateShip([FromBody] CreateShipDto createShipDto)
+        {
+            try
+            {
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null)
+                {
+                    return Unauthorized(ApiResponse<ShipDetailDto>.ErrorResult("Geçersiz token."));
+                }
+
+                var shipCount = await playerService.GetShipCountAsync(accountId.Value);
+                if (shipCount >= _gameSettings.MaxShipCount)
+                {
+                    return BadRequest(ApiResponse<ShipDetailDto>.ErrorResult($"Maksimum gemi sayısına ulaştınız ({_gameSettings.MaxShipCount})."));
+                }
+
+                var newShipDetails = await playerService.CreateShipAsync(createShipDto, accountId.Value);
+
+                if (newShipDetails == null)
+                {
+                    return StatusCode(500, ApiResponse<ShipDetailDto>.ErrorResult("Gemi oluşturulurken sunucuda bir hata oluştu."));
+                }
+                
+                return CreatedAtAction(nameof(GetShipDetails), new { shipId = newShipDetails.ShipId }, 
+                    ApiResponse<ShipDetailDto>.SuccessResult(newShipDetails, "Gemi başarıyla oluşturuldu."));
+
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<ShipDetailDto>.ErrorResult(ex.Message));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "CreateShip endpoint'inde beklenmedik bir hata oluştu. AccountId: {AccountId}", GetAccountIdFromToken());
+                return StatusCode(500, ApiResponse<ShipDetailDto>.ErrorResult("Sunucu hatası."));
+            }
+        }
+        //@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
 
         /// <summary>
         /// sadece envanteri gelir
@@ -173,175 +208,6 @@ namespace BarbarosKs.WebAPI.Controllers
         {
         }
 
-        /// <summary>
-        /// Oyuncunun aktif güllesini değiştirir
-        /// </summary>
-        /// <param name="playerId">Player ID</param>
-        /// <param name="cannonballCode">Yeni aktif gülle kodu</param>
-        [HttpPost("cannonball/{playerId:guid}/set-active/{cannonballCode:int}")]
-        public async Task<ActionResult<ApiResponse<object>>> SetActiveCannonball(Guid playerId, int cannonballCode)
-        {
-            try
-            {
-                logger.LogInformation("SetActiveCannonball çağrıldı. PlayerId: {PlayerId}, CannonballCode: {CannonballCode}", 
-                    playerId, cannonballCode);
-
-                var result = await activeCannonballManager.SetActiveCannonballAsync(playerId, cannonballCode);
-
-                if (result)
-                {
-                    var newActiveCannonball = await activeCannonballManager.GetActiveCannonballAsync(playerId);
-                    
-                    logger.LogInformation("Active cannonball başarıyla değiştirildi. PlayerId: {PlayerId}, NewCannonball: {CannonballCode}", 
-                        playerId, cannonballCode);
-
-                    return Ok(ApiResponse<object>.SuccessResult(
-                        new 
-                        { 
-                            PlayerId = playerId,
-                            CannonballCode = cannonballCode,
-                            ActiveCannonball = newActiveCannonball,
-                            UpdatedAt = DateTime.UtcNow 
-                        },
-                        $"Aktif gülle başarıyla değiştirildi: {cannonballCode}"
-                    ));
-                }
-                else
-                {
-                    logger.LogWarning("Active cannonball değiştirilemedi. PlayerId: {PlayerId}, CannonballCode: {CannonballCode}", 
-                        playerId, cannonballCode);
-
-                    return BadRequest(ApiResponse<object>.ErrorResult(
-                        $"Aktif gülle değiştirilemedi. Gülle {cannonballCode} envanterinizde yok veya miktar yetersiz."
-                    ));
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "SetActiveCannonball sırasında hata oluştu. PlayerId: {PlayerId}, CannonballCode: {CannonballCode}", 
-                    playerId, cannonballCode);
-
-                return StatusCode(500, ApiResponse<object>.ErrorResult(
-                    "Aktif gülle değiştirilirken hata oluştu"
-                ));
-            }
-        }
-
-        /// <summary>
-        /// Oyuncunun gülle envanterini getirir
-        /// </summary>
-        /// <param name="playerId">Player ID</param>
-        [HttpGet("cannonball/{playerId:guid}/inventory")]
-        public async Task<ActionResult<ApiResponse<object>>> GetCannonballInventory(Guid playerId)
-        {
-            try
-            {
-                var activeCannonball = await activeCannonballManager.GetActiveCannonballAsync(playerId);
-                var inventory = await activeCannonballManager.GetPlayerCannonballInventoryAsync(playerId);
-
-                var result = new
-                {
-                    PlayerId = playerId,
-                    ActiveCannonball = activeCannonball,
-                    Inventory = inventory,
-                    TotalCannonballs = inventory.Count,
-                    TotalQuantity = inventory.Sum(i => i.Quantity),
-                    CheckedAt = DateTime.UtcNow
-                };
-
-                return Ok(ApiResponse<object>.SuccessResult(
-                    result,
-                    $"Gülle envanteri başarıyla alındı. Toplam {inventory.Count} farklı gülle tipi."
-                ));
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "GetCannonballInventory sırasında hata oluştu. PlayerId: {PlayerId}", playerId);
-
-                return StatusCode(500, ApiResponse<object>.ErrorResult(
-                    "Gülle envanteri alınırken hata oluştu"
-                ));
-            }
-        }
-
-        /// <summary>
-        /// Oyuncunun bağlantısını sonlandırır ve verileri DB'ye sync eder
-        /// </summary>
-        /// <param name="playerId">Player ID</param>
-        [HttpPost("disconnect/{playerId:guid}")]
-        public async Task<ActionResult<ApiResponse<object>>> PlayerDisconnect(Guid playerId)
-        {
-            try
-            {
-                logger.LogInformation("PlayerDisconnect çağrıldı. PlayerId: {PlayerId}", playerId);
-
-                // Active cannonball verilerini DB'ye sync et
-                await activeCannonballManager.OnPlayerDisconnectedAsync(playerId);
-
-                // Game state'i temizle
-                await gameStateManager.EndPlayerSessionAsync(playerId);
-
-                logger.LogInformation("Player başarıyla disconnect edildi. PlayerId: {PlayerId}", playerId);
-
-                return Ok(ApiResponse<object>.SuccessResult(
-                    new { PlayerId = playerId, DisconnectedAt = DateTime.UtcNow },
-                    "Oyuncu başarıyla çıkış yaptı, veriler kaydedildi"
-                ));
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "PlayerDisconnect sırasında hata oluştu. PlayerId: {PlayerId}", playerId);
-
-                return StatusCode(500, ApiResponse<object>.ErrorResult(
-                    "Oyuncu çıkışı sırasında hata oluştu"
-                ));
-            }
-        }
-
-        /// <summary>
-        /// oyuncunun bağlantısı koptuğunda, çıktığında ve ya sunucu kapanmadan önce tüm oyuncular için çalışacak method.
-        /// </summary>
-        /// <param name="lasLocationAndRotation"></param>
-        [HttpPost(
-            "ship/set-last-location-and-rotation")] // Route: POST /api/Players/ships/set-last-location-and-rotation
-        public async Task SetLastLocationAndRotation(SetLocationAndRotation lasLocationAndRotation)
-        {
-        }
-
-        /// <summary>
-        /// Oyuncunun sahip olduğu belirli bir geminin detaylı bilgilerini getirir.
-        /// </summary>
-        /// <param name="shipId">Detayları istenen geminin ID'si.</param>
-        [HttpGet("ships/{shipId:guid}/details")] // Route: GET /api/Players/ships/{guid}/details
-        public async Task<ActionResult<ApiResponse<ShipDetailDto>>> GetShipDetails(Guid shipId)
-        {
-            try
-            {
-                var accountId = GetAccountIdFromToken();
-                if (accountId == null)
-                {
-                    return Unauthorized(ApiResponse<ShipDetailDto>.ErrorResult("Kimlik doğrulama gerekli"));
-                }
-
-                var shipDetails = await playerService.GetShipDetailsAsync(accountId.Value, shipId);
-
-                if (shipDetails == null)
-                {
-                    return NotFound(ApiResponse<ShipDetailDto>.ErrorResult("Gemi bulunamadı veya size ait değil"));
-                }
-
-                return Ok(ApiResponse<Ship>.SuccessResult(
-                    shipDetails,
-                    "Gemi detayları başarıyla getirildi"
-                ));
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Gemi detayları alınırken hata oluştu. UserId: {UserId}, ShipId: {ShipId}",
-                    GetAccountIdFromToken(), shipId);
-                return StatusCode(500, ApiResponse<ShipDetailDto>.ErrorResult("Sunucu tarafında bir hata oluştu"));
-            }
-        }
 
         [HttpGet("server/ships/{shipId:guid}")] // Adres farklı
         // Sadece gizli anahtarı doğru olanlar girebilir!
@@ -368,43 +234,10 @@ namespace BarbarosKs.WebAPI.Controllers
             catch (Exception ex)
             {
                 logger.LogError(ex, "Server için gemi detayları alınırken hata oluştu. ShipId: {ShipId}", shipId);
-                return StatusCode(500, ApiResponse<ShipDetailDto>.ErrorResult("Sunucu tarafında bir hata oluştu"));
+                return StatusCode(500,
+                    ApiResponse<ShipDetailDto>.ErrorResult("Sunucu tarafında bir hata oluştu"));
             }
         }
-
-        /// <summary>
-        /// Oyuncunun oyuna gireceği gemiyi seçer ve aktif olarak işaretler.
-        /// </summary>
-        /// <param name="shipId">Aktif olarak ayarlanacak geminin ID'si.</param>
-        // [HttpPost("ships/{shipId:guid}/set-active")] // Route: POST /api/Players/ships/{guid}/set-active
-        // public async Task<IActionResult> SetActiveShip(Guid shipId)
-        // {
-        //     try
-        //     {
-        //         var accountId = GetAccountIdFromToken();
-        //         if (accountId == null) return Unauthorized();
-        //
-        //         var success = await playerService.SetActiveShipAsync(accountId.Value, shipId);
-        //
-        //         if (!success)
-        //         {
-        //             // Servis, gemi bulunamadığı veya oyuncuya ait olmadığı için false dönebilir.
-        //             return BadRequest(new
-        //             {
-        //                 Success = false,
-        //                 Message = "Gemi aktif olarak ayarlanamadı. Gemi bulunamadı veya size ait değil."
-        //             });
-        //         }
-        //
-        //         return Ok(new { Success = true, Message = "Aktif gemi başarıyla seçildi." });
-        //     }
-        //     catch (Exception ex)
-        //     {
-        //         logger.LogError(ex, "Aktif gemi ayarlanırken hata oluştu. UserId: {UserId}, ShipId: {ShipId}",
-        //             GetAccountIdFromToken(), shipId);
-        //         return StatusCode(500, new { Message = "Sunucu tarafında bir hata oluştu." });
-        //     }
-        // }
 
         /// <summary>
         /// Token içindeki 'uid' claim'ini okuyarak kullanıcının hesap ID'sini döndürür.

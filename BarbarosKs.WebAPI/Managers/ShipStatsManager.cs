@@ -1,16 +1,10 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
-using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.DTOs.stats;
-using BarbarosKs.Shared.Enums;
 using BarbarosKs.WebAPI.Redis;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using StackExchange.Redis;
 using StatsBonusDto = BarbarosKs.Shared.DTOs.stats.StatsBonusDto;
 
 namespace BarbarosKs.WebAPI.Managers
@@ -20,27 +14,24 @@ namespace BarbarosKs.WebAPI.Managers
     /// Redis caching ve performans optimizasyonu ile
     /// IServiceScopeFactory pattern kullanır (MMO architecture için)
     /// </summary>
-    public class ShipStatsManager
+    public class ShipStatsManager(
+        ILogger<ShipStatsManager> logger,
+        RedisManager redisManager,
+        IServiceScopeFactory scopeFactory)
     {
-        private readonly ILogger<ShipStatsManager> _logger;
-        private readonly RedisManager _redisManager;
-        private readonly IServiceScopeFactory _scopeFactory;
+        private readonly ILogger<ShipStatsManager> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+        private readonly RedisManager _redisManager =
+            redisManager ?? throw new ArgumentNullException(nameof(redisManager));
+
+        private readonly IServiceScopeFactory _scopeFactory =
+            scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
 
         // Memory cache for frequently accessed stats
         private readonly ConcurrentDictionary<Guid, CachedShipStats> _statsCache = new();
 
         // Performance monitoring
         private readonly ConcurrentDictionary<Guid, ShipStatsMetrics> _performanceMetrics = new();
-
-        public ShipStatsManager(
-            ILogger<ShipStatsManager> logger,
-            RedisManager redisManager,
-            IServiceScopeFactory scopeFactory)
-        {
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _redisManager = redisManager ?? throw new ArgumentNullException(nameof(redisManager));
-            _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
-        }
 
         /// <summary>
         /// Ship'in güncel statslarını hesaplar (crew, equipment, cannonball bonusları dahil)
@@ -56,40 +47,29 @@ namespace BarbarosKs.WebAPI.Managers
                     return cachedStats.Stats;
                 }
 
-                // Redis'ten kontrol et
                 var redisKey = RedisKeyManager.GetShipStatsKey(shipId);
                 var redisStats = await _redisManager.GetAsync<ShipStatsDto>(redisKey);
 
                 if (redisStats != null)
                 {
-                    // Memory cache'e al
-                    _statsCache.TryAdd(shipId, new CachedShipStats
-                    {
-                        Stats = redisStats,
-                        LastCalculated = DateTime.UtcNow
-                    });
+                    _statsCache[shipId] = new CachedShipStats { Stats = redisStats, LastCalculated = DateTime.UtcNow };
                     return redisStats;
                 }
 
                 // Fresh calculation
                 var stats = await CalculateFullStatsAsync(shipId);
 
-                // Cache'e kaydet
-                _statsCache.TryAdd(shipId, new CachedShipStats
-                {
-                    Stats = stats,
-                    LastCalculated = DateTime.UtcNow
-                });
+                _statsCache[shipId] = new CachedShipStats { Stats = stats, LastCalculated = DateTime.UtcNow };
 
                 // Redis'e kaydet (5 dakika TTL)
-                await _redisManager.SetAsync(redisKey, stats, TimeSpan.FromMinutes(5));
+                await _redisManager.SetAsync(redisKey, stats, TimeSpan.FromHours(24));
 
                 return stats;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error calculating real-time stats for ship {ShipId}", shipId);
-                throw;
+                return new ShipStatsDto { ShipId = shipId };
             }
         }
 
@@ -148,8 +128,9 @@ namespace BarbarosKs.WebAPI.Managers
                         cannonballBonuses.HitRate),
                     CriticalHitChance = CalculateFinalStat(ship.CriticalHitChance, crewBonuses.CriticalHitChance,
                         equipmentBonuses.CriticalHitChance, cannonballBonuses.CriticalHitChance),
-                                    CriticalHitMultiplier = CalculateFinalStat(ship.CriticalHitMultiplier, crewBonuses.CriticalHitMultiplier,
-                    equipmentBonuses.CriticalHitMultiplier, cannonballBonuses.CriticalHitMultiplier),
+                    CriticalHitMultiplier = CalculateFinalStat(ship.CriticalHitMultiplier,
+                        crewBonuses.CriticalHitMultiplier,
+                        equipmentBonuses.CriticalHitMultiplier, cannonballBonuses.CriticalHitMultiplier),
                     Cooldown = CalculateFinalStat(ship.Cooldown, crewBonuses.Cooldown, equipmentBonuses.Cooldown,
                         cannonballBonuses.Cooldown),
                     // Bonus breakdown
@@ -220,8 +201,8 @@ namespace BarbarosKs.WebAPI.Managers
                     AttackPower = cannonballBonuses.DamageBonus,
                     HitRate = cannonballBonuses.AccuracyBonus,
                     CriticalHitChance = cannonballBonuses.CriticalChanceBonus,
-                    CriticalHitMultiplier = cannonballBonuses.DamageBonus, // Cannonball critical multiplier bonusu
-                    Cooldown = cannonballBonuses.Cooldown
+                    CriticalHitMultiplier =
+                        cannonballBonuses.CriticalMultiplierBonus, // Cannonball critical multiplier bonusu
                 };
             }
             catch (Exception ex)
@@ -401,34 +382,36 @@ namespace BarbarosKs.WebAPI.Managers
             {
                 // Mevcut stats'ları al
                 var currentStats = await GetRealTimeStatsAsync(shipId);
-                
+
                 // Sadece equipment bonuslarını yeniden hesapla
                 using var scope = _scopeFactory.CreateScope();
                 var itemService = scope.ServiceProvider.GetRequiredService<IItemService>();
                 var newEquipmentBonuses = await CalculateEquipmentBonusesAsync(shipId, itemService);
-                
+
                 // Mevcut stats'ta sadece equipment kısmını güncelle
                 currentStats.EquipmentBonuses = newEquipmentBonuses;
                 currentStats.LastCalculated = DateTime.UtcNow;
-                
+
                 // Base stats'ları al (ship entity'den)
                 var ship = await GetShipEntityAsync(shipId);
                 if (ship == null) return;
-                
+
                 // Final stats'ları yeniden hesapla (incremental)
                 await RecalculateFinalStatsAsync(shipId, currentStats);
 
                 // Cache'leri güncelle (memory + Redis)
                 await UpdateStatsCache(shipId, currentStats);
 
-                _logger.LogInformation("⚡ Equipment bonuses updated incrementally: {ShipId}, Action: {Action}, Item: {ItemCode}", 
+                _logger.LogInformation(
+                    "⚡ Equipment bonuses updated incrementally: {ShipId}, Action: {Action}, Item: {ItemCode}",
                     shipId, equipmentAction, itemCode);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "❌ Error updating equipment bonuses incrementally: {ShipId}", shipId);
                 // Fallback: Full invalidation
-                await InvalidateShipStatsAsync(shipId, $"Incremental update failed, fallback - Equipment {equipmentAction}: {itemCode}");
+                await InvalidateShipStatsAsync(shipId,
+                    $"Incremental update failed, fallback - Equipment {equipmentAction}: {itemCode}");
             }
         }
 
@@ -440,25 +423,27 @@ namespace BarbarosKs.WebAPI.Managers
             try
             {
                 var currentStats = await GetRealTimeStatsAsync(shipId);
-                
+
                 using var scope = _scopeFactory.CreateScope();
                 var crewService = scope.ServiceProvider.GetRequiredService<ICrewService>();
                 var newCrewBonuses = await CalculateCrewBonusesAsync(shipId, crewService);
-                
+
                 currentStats.CrewBonuses = newCrewBonuses;
                 currentStats.LastCalculated = DateTime.UtcNow;
-                
+
                 // Final stats'ları recalculate et
                 await RecalculateFinalStatsAsync(shipId, currentStats);
                 await UpdateStatsCache(shipId, currentStats);
 
-                _logger.LogInformation("⚡ Crew bonuses updated incrementally: {ShipId}, Action: {Action}, CrewType: {CrewTypeId}", 
+                _logger.LogInformation(
+                    "⚡ Crew bonuses updated incrementally: {ShipId}, Action: {Action}, CrewType: {CrewTypeId}",
                     shipId, crewAction, crewTypeId);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "❌ Error updating crew bonuses incrementally: {ShipId}", shipId);
-                await InvalidateShipStatsAsync(shipId, $"Incremental update failed, fallback - Crew {crewAction}: {crewTypeId}");
+                await InvalidateShipStatsAsync(shipId,
+                    $"Incremental update failed, fallback - Crew {crewAction}: {crewTypeId}");
             }
         }
 
@@ -470,25 +455,27 @@ namespace BarbarosKs.WebAPI.Managers
             try
             {
                 var currentStats = await GetRealTimeStatsAsync(shipId);
-                
+
                 using var scope = _scopeFactory.CreateScope();
                 var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
                 var newCannonballBonuses = await CalculateCannonballBonusesAsync(shipId, cannonballService);
-                
+
                 currentStats.CannonballBonuses = newCannonballBonuses;
                 currentStats.LastCalculated = DateTime.UtcNow;
-                
+
                 // Final stats'ları recalculate et
                 await RecalculateFinalStatsAsync(shipId, currentStats);
                 await UpdateStatsCache(shipId, currentStats);
 
-                _logger.LogInformation("⚡ Cannonball bonuses updated incrementally: {ShipId}, NewCannonball: {CannonballCode}", 
+                _logger.LogInformation(
+                    "⚡ Cannonball bonuses updated incrementally: {ShipId}, NewCannonball: {CannonballCode}",
                     shipId, newCannonballCode);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "❌ Error updating cannonball bonuses incrementally: {ShipId}", shipId);
-                await InvalidateShipStatsAsync(shipId, $"Incremental update failed, fallback - Cannonball: {newCannonballCode}");
+                await InvalidateShipStatsAsync(shipId,
+                    $"Incremental update failed, fallback - Cannonball: {newCannonballCode}");
             }
         }
 
@@ -508,20 +495,23 @@ namespace BarbarosKs.WebAPI.Managers
             var ship = await GetShipEntityAsync(shipId);
             if (ship == null) return;
 
-            stats.AttackPower = CalculateFinalStat(ship.AttackPower, 
+            stats.AttackPower = CalculateFinalStat(ship.AttackPower,
                 stats.CrewBonuses.AttackPower, stats.EquipmentBonuses.AttackPower, stats.CannonballBonuses.AttackPower);
             stats.Armor = CalculateFinalStat(ship.Armor,
                 stats.CrewBonuses.Armor, stats.EquipmentBonuses.Armor, stats.CannonballBonuses.Armor);
             stats.Speed = CalculateFinalStat(ship.Speed,
                 stats.CrewBonuses.Speed, stats.EquipmentBonuses.Speed, stats.CannonballBonuses.Speed);
             stats.Maneuverability = CalculateFinalStat(ship.Maneuverability,
-                stats.CrewBonuses.Maneuverability, stats.EquipmentBonuses.Maneuverability, stats.CannonballBonuses.Maneuverability);
+                stats.CrewBonuses.Maneuverability, stats.EquipmentBonuses.Maneuverability,
+                stats.CannonballBonuses.Maneuverability);
             stats.HitRate = CalculateFinalStat(ship.HitRate,
                 stats.CrewBonuses.HitRate, stats.EquipmentBonuses.HitRate, stats.CannonballBonuses.HitRate);
             stats.CriticalHitChance = CalculateFinalStat(ship.CriticalHitChance,
-                stats.CrewBonuses.CriticalHitChance, stats.EquipmentBonuses.CriticalHitChance, stats.CannonballBonuses.CriticalHitChance);
+                stats.CrewBonuses.CriticalHitChance, stats.EquipmentBonuses.CriticalHitChance,
+                stats.CannonballBonuses.CriticalHitChance);
             stats.CriticalHitMultiplier = CalculateFinalStat(ship.CriticalHitMultiplier,
-                stats.CrewBonuses.CriticalHitMultiplier, stats.EquipmentBonuses.CriticalHitMultiplier, stats.CannonballBonuses.CriticalHitMultiplier);
+                stats.CrewBonuses.CriticalHitMultiplier, stats.EquipmentBonuses.CriticalHitMultiplier,
+                stats.CannonballBonuses.CriticalHitMultiplier);
             stats.Cooldown = CalculateFinalStat(ship.Cooldown,
                 stats.CrewBonuses.Cooldown, stats.EquipmentBonuses.Cooldown, stats.CannonballBonuses.Cooldown);
         }
@@ -529,7 +519,7 @@ namespace BarbarosKs.WebAPI.Managers
         private async Task UpdateStatsCache(Guid shipId, ShipStatsDto stats)
         {
             // Memory cache güncelle
-            _statsCache.AddOrUpdate(shipId, 
+            _statsCache.AddOrUpdate(shipId,
                 new CachedShipStats { Stats = stats, LastCalculated = DateTime.UtcNow },
                 (key, existing) => new CachedShipStats { Stats = stats, LastCalculated = DateTime.UtcNow });
 

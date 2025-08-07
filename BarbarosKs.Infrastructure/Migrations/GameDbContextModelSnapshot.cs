@@ -172,6 +172,9 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<float>("AccuracyBonus")
+                        .HasColumnType("real");
+
                     b.Property<int>("BaseDamage")
                         .HasColumnType("integer");
 
@@ -182,6 +185,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<float>("CriticalChanceBonus")
+                        .HasColumnType("real");
+
+                    b.Property<float>("CriticalHitMultiplierBonus")
                         .HasColumnType("real");
 
                     b.Property<string>("Description")
@@ -224,9 +230,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
-
-                    b.Property<float>("SpeedMultiplier")
-                        .HasColumnType("real");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

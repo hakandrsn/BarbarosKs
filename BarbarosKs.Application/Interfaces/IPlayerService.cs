@@ -1,34 +1,21 @@
 ﻿using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.player;
 
 namespace BarbarosKs.Application.Interfaces
 {
     /// <summary>
-    /// Oyuncu karakteri ve oyun dünyası ile ilgili veri operasyonlarını tanımlar.
-    /// Metotlar, kimliği doğrulanmış bir kullanıcı adına çalışır.
+    /// Oyuncu karakteri account'dan oyuna giriş yapana kadar ki tüm işlemler
+    /// Karakter eylemleri
     /// </summary>
     public interface IPlayerService
     {
-        /// <summary>
-        /// Bir oyuncunun sahip olduğu belirli bir geminin tüm detaylarını getirir.
-        /// (Envanter, mürettebat, detaylı istatistikler vb.)
-        /// İhtiyaç anında ("on-demand") çağrılmak üzere tasarlanmıştır.
-        /// </summary>
-        /// <param name="accountId">İsteği yapan kullanıcının hesap ID'si (güvenlik için).</param>
-        /// <param name="shipId">Detayları istenen geminin ID'si.</param>
-        /// <returns>Gemiye ait tüm detayları içeren tam bir ShipDto.</returns>
-        Task<Ship?> GetShipDetailsAsync(Guid accountId, Guid shipId);
-
-        /// <summary>
-        /// Oyuncunun oyuna giriş yapacağı aktif gemiyi ayarlar.
-        /// Gemi seçim ekranında bir gemiye tıklandığında çağrılır.
-        /// </summary>
-        /// <param name="accountId">İsteği yapan kullanıcının hesap ID'si.</param>
-        /// <param name="shipId">Aktif olarak ayarlanacak geminin ID'si.</param>
-        /// <returns>Aktif olarak ayarlanan gemi bilgileri.</returns>
+        Task<List<PlayerShipListDto>> GetShipsForAccountAsync(Guid accountId);
+        Task<ShipDetailDto?> GetShipDetailsAsync(Guid accountId, Guid shipId);
         Task<Ship?> SetActiveShipAsync(Guid accountId, Guid shipId);
+        Task<ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId);
+        Task<int> GetShipCountAsync(Guid accountId);
 
-        Task <ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId);
- 
+        Task<ShipDetailDto?> CreateShipAsync(CreateShipDto createShipDto, Guid accountId);
     }
 }

@@ -5,8 +5,9 @@ using BarbarosKs.Shared.DTOs.stats;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
-using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.DTOs.player;
 using Microsoft.Extensions.DependencyInjection;
+using ItemDto = BarbarosKs.Shared.DTOs.ItemDto;
 
 namespace BarbarosKs.Infrastructure.Services
 {
@@ -298,29 +299,17 @@ namespace BarbarosKs.Infrastructure.Services
 
             return new InventoryItemDto
             {
-                Id = inventoryItem.Id,
-                ShipId = inventoryItem.ShipId,
                 ItemCode = inventoryItem.ItemCode,
                 Quantity = inventoryItem.Quantity,
                 Item = inventoryItem.Item == null
                     ? null
-                    : new ItemDto
+                    : new Shared.DTOs.player.ItemDto
                     {
                         Code = inventoryItem.Item.Code,
                         Name = inventoryItem.Item.Name,
                         Description = inventoryItem.Item.Description,
                         Type = inventoryItem.Item.Type,
                         Rarity = inventoryItem.Item.Rarity,
-                        MaxStackSize = inventoryItem.Item.MaxStackSize,
-                        AttackPower = itemStats.AttackPower,
-                        Armor = itemStats.Armor,
-                        Speed = itemStats.Speed,
-                        Maneuverability = itemStats.Maneuverability,
-                        HitRate = itemStats.HitRate,
-                        CriticalHitChance = itemStats.CriticalHitChance,
-                        CriticalHitMultiplier = itemStats.CriticalHitMultiplier,
-                        Cooldown = itemStats.Cooldown,
-                        PropertiesJson = inventoryItem.Item.PropertiesJson
                     }
             };
         }

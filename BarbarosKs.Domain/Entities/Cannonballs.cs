@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices;
 using BarbarosKs.Domain.ValueObjects;
+using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.Entities
@@ -24,9 +25,11 @@ namespace BarbarosKs.Domain.Entities
         // Combat Stats
         public int BaseDamage { get; private set; } = 50;
         public float RangeBonus { get; private set; } = 0f;
+        
+        public float AccuracyBonus { get; private set; } 
+        
+        public float CriticalHitMultiplierBonus { get; private set; }
         public float CriticalChanceBonus { get; private set; } = 0f;
-        public float SpeedMultiplier { get; private set; } = 1f; // Gülle hızı çarpanı
-
         // Economics
         public int PurchasePrice { get; private set; } = 100;
         public int SellPrice { get; private set; } = 50;
@@ -446,10 +449,30 @@ namespace BarbarosKs.Domain.Entities
         {
             return ItemCategoryCode.GetCategoryName(Code);
         }
+        
+        public void UpdateStats(int baseDamage, float rangeBonus, float accuracyBonus, float criticalBonus, float criticalMultiplierBonus)
+        {
+            BaseDamage = baseDamage;
+            RangeBonus = rangeBonus;
+            AccuracyBonus = accuracyBonus;
+            CriticalChanceBonus = criticalBonus;
+            CriticalHitMultiplierBonus = criticalMultiplierBonus;
+            UpdatedAt = DateTime.UtcNow;
+        }
 
+        /// <summary>
+        /// Bu gülle tipinin savaş bonuslarını bir DTO olarak döndürür. (DOLDURULDU)
+        /// </summary>
         public CannonballBonuses GetBonuses()
         {
-            return CannonballBonuses.CreateEmpty(); // TO DO burada bonuslar olacak
+            return new CannonballBonuses
+            {
+                DamageBonus = this.BaseDamage,
+                RangeBonus = this.RangeBonus,
+                AccuracyBonus = this.AccuracyBonus,
+                CriticalChanceBonus = this.CriticalChanceBonus,
+                CriticalMultiplierBonus = this.CriticalHitMultiplierBonus
+            };
         }
 
         /// <summary>

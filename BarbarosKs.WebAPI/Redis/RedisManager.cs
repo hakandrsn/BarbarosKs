@@ -688,6 +688,51 @@ namespace BarbarosKs.WebAPI.Redis
         }
 
         #endregion
+        
+        #region Core String Operations (YENİ VE GÜNCELLENMİŞ)
+
+        /// <summary>
+        /// Redis'e ham string veri kaydeder (JSON serileştirme yapmaz).
+        /// </summary>
+        public async Task<bool> SetStringAsync(string key, string value, TimeSpan? expiry = null)
+        {
+            try
+            {
+                var result = await _database.StringSetAsync(key, value, expiry ?? _defaultExpiry);
+                if (result) _logger.LogDebug("✅ Redis SET STRING successful: {Key}", key);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis SET STRING error: {Key}", key);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Redis'ten ham string veri alır (JSON deserialize etmez).
+        /// </summary>
+        public async Task<string?> GetStringAsync(string key)
+        {
+            try
+            {
+                var value = await _database.StringGetAsync(key);
+                if (!value.HasValue)
+                {
+                    _logger.LogDebug("❌ Redis MISS (String): {Key}", key);
+                    return null;
+                }
+                _logger.LogDebug("✅ Redis HIT (String): {Key}", key);
+                return value.ToString();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis GET STRING error: {Key}", key);
+                return null;
+            }
+        }
+
+        #endregion
 
         #region Statistics and Monitoring
 
@@ -787,6 +832,124 @@ namespace BarbarosKs.WebAPI.Redis
         }
 
         #endregion
+        
+        /// <summary>
+        /// Creates a Redis batch/transaction to execute multiple commands atomically.
+        /// </summary>
+        public IBatch CreateBatch() => _database.CreateBatch();
+        
+        #region Hash Operations
+
+        /// <summary>
+        /// Bir Hash içerisindeki belirli bir alanı (field) ayarlar.
+        /// </summary>
+        public async Task<bool> HashSetAsync<T>(string key, string field, T value)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(value);
+                await _database.HashSetAsync(key, field, json);
+                _logger.LogDebug("✅ Redis HASH SET: Key={Key}, Field={Field}", key, field);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis HASH SET error: Key={Key}, Field={Field}", key, field);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Bir Hash içerisine birden çok alanı (field) toplu olarak ayarlar.
+        /// </summary>
+        public async Task<bool> HashSetAsync(string key, HashEntry[] hashEntries)
+        {
+            try
+            {
+                await _database.HashSetAsync(key, hashEntries);
+                _logger.LogDebug("✅ Redis HASH BATCH SET: Key={Key}, Count={Count}", key, hashEntries.Length);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis HASH BATCH SET error: Key={Key}", key);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Bir Hash içerisindeki belirli bir alanın değerini getirir.
+        /// </summary>
+        public async Task<T?> HashGetAsync<T>(string key, string field) where T : class
+        {
+            try
+            {
+                var value = await _database.HashGetAsync(key, field);
+                if (!value.HasValue) return null;
+                return JsonSerializer.Deserialize<T>(value);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis HASH GET error: Key={Key}, Field={Field}", key, field);
+                return null;
+            }
+        }
+        
+        /// <summary>
+        /// Bir Hash içerisindeki belirli bir alanın değerini long olarak getirir. (YENİ EKLENDİ)
+        /// </summary>
+        public async Task<long?> HashGetLongAsync(string key, string field)
+        {
+            try
+            {
+                var value = await _database.HashGetAsync(key, field);
+                if (value.TryParse(out long result))
+                {
+                    return result;
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis HASH GET (long) error: Key={Key}, Field={Field}", key, field);
+                return null;
+            }
+        }
+        
+        /// <summary>
+        /// Bir Hash içerisindeki tüm alanları ve değerlerini getirir.
+        /// </summary>
+        public async Task<HashEntry[]> HashGetAllAsync(string key)
+        {
+            try
+            {
+                return await _database.HashGetAllAsync(key);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis HASH GET ALL error: Key={Key}", key);
+                return Array.Empty<HashEntry>();
+            }
+        }
+
+        /// <summary>
+        /// Bir Hash alanındaki sayısal değeri atomik olarak artırır veya azaltır.
+        /// </summary>
+        public async Task<long> HashIncrementAsync(string key, string field, long value = 1)
+        {
+            try
+            {
+                return await _database.HashIncrementAsync(key, field, value);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "❌ Redis HASH INCR error: Key={Key}, Field={Field}", key, field);
+                return 0;
+            }
+        }
+
+        #endregion
+
 
         public void Dispose()
         {

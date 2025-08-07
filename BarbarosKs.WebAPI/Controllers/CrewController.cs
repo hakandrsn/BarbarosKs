@@ -11,16 +11,10 @@ namespace BarbarosKs.WebAPI.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
-    public class CrewController : ControllerBase
+    public class CrewController(ICrewService crewService, ILogger<CrewController> logger) : ControllerBase
     {
-        private readonly ICrewService _crewService;
-        private readonly ILogger<CrewController> _logger;
-
-        public CrewController(ICrewService crewService, ILogger<CrewController> logger)
-        {
-            _crewService = crewService ?? throw new ArgumentNullException(nameof(crewService));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
+        private readonly ICrewService _crewService = crewService ?? throw new ArgumentNullException(nameof(crewService));
+        private readonly ILogger<CrewController> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         #region CrewType Endpoints
 
@@ -306,7 +300,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// <param name="shipId">Ship ID'si</param>
         /// <returns>Aktif crew slot'ları</returns>
         [HttpGet("slots/{shipId}")]
-        public async Task<ActionResult<Dictionary<CrewRole, ShipCrewDto?>>> GetActiveCrewSlots(Guid shipId)
+        public async Task<ActionResult<Dictionary<CrewRole, CrewDto?>>> GetActiveCrewSlots(Guid shipId)
         {
             try
             {
@@ -581,7 +575,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// <param name="shipId">Ship ID'si</param>
         /// <returns>Savaşa hazır crew'lar</returns>
         [HttpGet("combat-ready/{shipId}")]
-        public async Task<ActionResult<IEnumerable<ShipCrewDto>>> GetCombatReadyCrew(Guid shipId)
+        public async Task<ActionResult<IEnumerable<CrewDto>>> GetCombatReadyCrew(Guid shipId)
         {
             try
             {

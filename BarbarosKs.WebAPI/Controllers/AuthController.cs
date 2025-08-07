@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.WebAPI.Metrics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BarbarosKs.WebAPI.Controllers;
@@ -69,6 +71,7 @@ public class AuthController(IAuthService authService, ILogger<AuthController> lo
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginRequestDto request)
     {
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -81,6 +84,8 @@ public class AuthController(IAuthService authService, ILogger<AuthController> lo
                 return Unauthorized(authResponse ?? new AuthResponseDto { Message = "E-posta veya şifre hatalı." });
             }
 
+            MmoMetrics.SuccessfulLogins.Add(1);
+
             // Servisten gelen başarılı paketi doğrudan istemciye dönüyoruz.
             return Ok(authResponse);
         }
@@ -88,6 +93,11 @@ public class AuthController(IAuthService authService, ILogger<AuthController> lo
         {
             logger.LogError(ex, "Login endpoint'inde beklenmedik hata.");
             return StatusCode(500, new AuthResponseDto { Success = false, Message = "Sunucuda bir hata oluştu." });
+        }
+        finally
+        {
+            MmoMetrics.LoginDuration.Record(stopwatch.Elapsed.TotalSeconds);
+
         }
     }
 }

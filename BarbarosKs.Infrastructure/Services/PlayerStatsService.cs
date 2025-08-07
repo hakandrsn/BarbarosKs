@@ -90,7 +90,6 @@ namespace BarbarosKs.Infrastructure.Services
                     CannonballRangeBonus = cannonballBonuses.RangeBonus,
                     CannonballAccuracyBonus = cannonballBonuses.AccuracyBonus,
                     CannonballCriticalBonus = cannonballBonuses.CriticalChanceBonus,
-                    RemainingCannonballs = cannonballBonuses.RemainingCount,
                     HasCannonballs = ship.CanFire(),
                     TotalDamageWithCannonball = ship.GetTotalAttackPower() + cannonballBonuses.DamageBonus,
 

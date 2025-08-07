@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BarbarosKs.Shared.DTOs.player;
+using BarbarosKs.Shared.DTOs.stats;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Shared.DTOs
@@ -8,7 +9,7 @@ namespace BarbarosKs.Shared.DTOs
     /// <summary>
     /// Common Request/Response DTOs
     /// </summary>
-    
+
     // Connection Requests
     public class ConnectionRequestDto
     {
@@ -126,8 +127,9 @@ namespace BarbarosKs.Shared.DTOs
         public string ServerHost { get; set; } = string.Empty;
         public int ServerPort { get; set; }
         public string SessionId { get; set; } = string.Empty;
-        public PlayerSessionDto? PlayerSession { get; set; }
         public long ConnectionTime { get; set; }
+        public PlayerSessionDto? PlayerSession { get; set; }
+        public ShipStatsDto? ShipStats { get; set; }
     }
 
     public class AttackResponseDto
@@ -136,6 +138,7 @@ namespace BarbarosKs.Shared.DTOs
         public string Message { get; set; } = string.Empty;
         public int Damage { get; set; }
         public bool IsCritical { get; set; }
+        public bool IsHit  { get; set; }
     }
 
     public class AuthResponseDto
@@ -162,4 +165,4 @@ namespace BarbarosKs.Shared.DTOs
         public List<InventoryItemDto> CreatedStacks { get; set; } = new List<InventoryItemDto>();
         public List<InventoryItemDto> UpdatedStacks { get; set; } = new List<InventoryItemDto>();
     }
-} 
+}

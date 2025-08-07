@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Numerics;
 using BarbarosKs.Domain.ValueObjects;
+using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Domain.Entities
@@ -1230,8 +1231,8 @@ namespace BarbarosKs.Domain.Entities
                 DamageBonus = activeCannonballs.BaseDamage,
                 RangeBonus = activeCannonballs.RangeBonus,
                 CriticalChanceBonus = activeCannonballs.CriticalChanceBonus,
-                CannonballType = activeCannonballs.Name,
-                RemainingCount = activeCannonball.Quantity
+                AccuracyBonus = activeCannonballs.AccuracyBonus,
+                CriticalMultiplierBonus = activeCannonballs.CriticalHitMultiplierBonus
             };
         }
 

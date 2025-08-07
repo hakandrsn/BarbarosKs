@@ -32,10 +32,10 @@ namespace BarbarosKs.Shared.DTOs.player
         /// Server ID
         /// </summary>
         public string ServerId { get; set; } = string.Empty;
-
+        
         /// <summary>
-        /// Hesaplanmış gemi stats'ları
+        /// Client ip adress
         /// </summary>
-        public ShipStatsDto ShipStats { get; set; } = null!;
+        public string ClientIpAddress  { get; set; } = string.Empty; 
     }
 } 

@@ -1,4 +1,3 @@
-using System.Linq;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.Enums;
 
@@ -29,7 +28,7 @@ namespace BarbarosKs.Application.Features
         {
             public bool Success { get; set; }
             public string Message { get; set; } = string.Empty;
-            public Dictionary<CrewRole, ShipCrewDto?> UpdatedSlots { get; set; } = new();
+            public Dictionary<CrewRole, CrewDto?> UpdatedSlots { get; set; } = new();
         }
 
         /// <summary>
@@ -50,8 +49,8 @@ namespace BarbarosKs.Application.Features
         {
             public bool Success { get; set; }
             public IEnumerable<ShipCrewInventoryDto> CrewInventory { get; set; } = new List<ShipCrewInventoryDto>();
-            public Dictionary<CrewRole, ShipCrewDto?> ActiveSlots { get; set; } = new();
-            public CrewDto TotalBonuses { get; set; } = new();
+            public Dictionary<CrewRole, CrewDto?> ActiveSlots { get; set; } = new();
+            public Shared.DTOs.CrewDto TotalBonuses { get; set; } = new();
             public string Message { get; set; } = string.Empty;
         }
 
@@ -94,7 +93,7 @@ namespace BarbarosKs.Application.Features
         public class EvaluateCrewForCombatResponse
         {
             public bool Success { get; set; }
-            public CrewDto CurrentBonuses { get; set; } = new();
+            public Shared.DTOs.CrewDto CurrentBonuses { get; set; } = new();
             public Dictionary<CrewRole, List<CrewTypeDto>> AvailableUpgrades { get; set; } = new();
             public int CombatReadiness { get; set; } = 0; // 0-100 arası
             public string[] Recommendations { get; set; } = Array.Empty<string>();
@@ -110,7 +109,7 @@ namespace BarbarosKs.Application.Features
         public static (bool IsValid, string ErrorMessage) ValidateCrewAssignment(
             CrewRole targetRole, 
             CrewTypeDto crewType,
-            Dictionary<CrewRole, ShipCrewDto?> currentSlots)
+            Dictionary<CrewRole, CrewDto?> currentSlots)
         {
             // Role uyumu kontrolü
             if (crewType.Role != targetRole)
@@ -165,7 +164,7 @@ namespace BarbarosKs.Application.Features
         /// <summary>
         /// Crew'ların toplam combat effectiveness'ini hesaplar
         /// </summary>
-        public static int CalculateCombatReadiness(CrewDto crewBonuses)
+        public static int CalculateCombatReadiness(Shared.DTOs.CrewDto crewBonuses)
         {
             var score = 0;
 
@@ -190,7 +189,7 @@ namespace BarbarosKs.Application.Features
         /// Crew gelişim önerileri oluşturur
         /// </summary>
         public static string[] GenerateCrewRecommendations(
-            Dictionary<CrewRole, ShipCrewDto?> currentSlots,
+            Dictionary<CrewRole, CrewDto?> currentSlots,
             Dictionary<CrewRole, List<CrewTypeDto>> availableUpgrades)
         {
             var recommendations = new List<string>();
