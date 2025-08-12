@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace BarbarosKs.Shared.DTOs.stats
+namespace BarbarosKs.Shared.DTOs
 {
     public class ShipStatsMetrics
     {

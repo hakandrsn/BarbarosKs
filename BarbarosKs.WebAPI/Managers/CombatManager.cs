@@ -1,5 +1,3 @@
-using BarbarosKs.Domain.Entities;
-using BarbarosKs.Shared.DTOs.stats;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.WebAPI.Redis;

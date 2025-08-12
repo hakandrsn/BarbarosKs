@@ -3,7 +3,6 @@ using BarbarosKs.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.DTOs.player;
 using Microsoft.Extensions.Options;
 
 namespace BarbarosKs.WebAPI.Controllers
@@ -81,7 +80,7 @@ namespace BarbarosKs.WebAPI.Controllers
 
 
        [HttpPost("ships/create")]
-        public async Task<ActionResult<ApiResponse<ShipDetailDto>>> CreateShip([FromBody] CreateShipDto createShipDto)
+        public async Task<ActionResult<ApiResponse<ShipDetailDto>>> CreateShip([FromBody] CreateShipRequestDto createShipRequestDto)
         {
             try
             {
@@ -97,7 +96,7 @@ namespace BarbarosKs.WebAPI.Controllers
                     return BadRequest(ApiResponse<ShipDetailDto>.ErrorResult($"Maksimum gemi sayısına ulaştınız ({_gameSettings.MaxShipCount})."));
                 }
 
-                var newShipDetails = await playerService.CreateShipAsync(createShipDto, accountId.Value);
+                var newShipDetails = await playerService.CreateShipAsync(createShipRequestDto, accountId.Value);
 
                 if (newShipDetails == null)
                 {

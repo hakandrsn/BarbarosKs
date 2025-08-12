@@ -1,5 +1,5 @@
 ﻿using System.Text.Json;
-using BarbarosKs.Shared.DTOs.player;
+using BarbarosKs.Shared.DTOs;
 using BarbarosKs.WebAPI.Redis;
 
 namespace BarbarosKs.WebAPI.Managers;

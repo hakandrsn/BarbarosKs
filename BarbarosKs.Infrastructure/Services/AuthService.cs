@@ -18,7 +18,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Account, Player ve varsayılan Ship'i tek ve basit bir SaveChanges çağrısıyla oluşturur.
         /// </summary>
-        public async Task<AccountDto?> RegisterAsync(RegisterRequestDto request)
+        public async Task<RegisterResponseDto?> RegisterAsync(RegisterRequestDto request)
         {
             logger.LogInformation("RegisterAsync çağrıldı: Email={Email}, Username={Username}", request.Email,
                 request.Username);
@@ -54,7 +54,7 @@ namespace BarbarosKs.Infrastructure.Services
                 newAccount.Id);
 
             // Başarılı kayıttan sonra basit bilgiyi dön.
-            return new AccountDto
+            return new RegisterResponseDto
             {
                 Id = newAccount.Id,
                 Email = newAccount.Email,
@@ -95,7 +95,7 @@ namespace BarbarosKs.Infrastructure.Services
             };
         }
 
-        public Task<AuthResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request)
+        public Task<RefreshTokenResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request)
         {
             throw new NotImplementedException();
         }

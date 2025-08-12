@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Shared.DTOs
@@ -11,8 +11,8 @@ namespace BarbarosKs.Shared.DTOs
         public EquipmentSlotType SlotType { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
-        
+
         // İlgili eşya bilgisi
         public ItemDto? Item { get; set; }
     }
-} 
+}

@@ -4,7 +4,6 @@ using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using BarbarosKs.Shared.DTOs.player;
 
 namespace BarbarosKs.Infrastructure.Services
 {
@@ -107,7 +106,7 @@ namespace BarbarosKs.Infrastructure.Services
             return await context.Ships.CountAsync(s => s.AccountId == accountId);
         }
 
-        public async Task<ShipDetailDto?> CreateShipAsync(CreateShipDto createShipDto, Guid accountId)
+        public async Task<ShipDetailDto?> CreateShipAsync(CreateShipRequestDto createShipRequestDto, Guid accountId)
         {
             try
             {
@@ -123,14 +122,14 @@ namespace BarbarosKs.Infrastructure.Services
 
                 // DÜZELTME: Gemi oluşturmadan ÖNCE, bu oyuncunun zaten bu isimde bir gemisi var mı diye kontrol et.
                 var shipNameExists =
-                    await context.Ships.AnyAsync(s => s.PlayerId == player.Id && s.Name == createShipDto.ShipName);
+                    await context.Ships.AnyAsync(s => s.PlayerId == player.Id && s.Name == createShipRequestDto.ShipName);
                 if (shipNameExists)
                 {
                     // Eğer varsa, iş kuralı hatası fırlat. Bu, Controller tarafından yakalanıp 400 Bad Request'e çevrilecek.
-                    throw new InvalidOperationException($"'{createShipDto.ShipName}' isminde bir geminiz zaten var.");
+                    throw new InvalidOperationException($"'{createShipRequestDto.ShipName}' isminde bir geminiz zaten var.");
                 }
 
-                var newShip = player.AddShip(createShipDto.ShipName, createShipDto.ShipType);
+                var newShip = player.AddShip(createShipRequestDto.ShipName, createShipRequestDto.ShipType);
 
                 await context.Ships.AddAsync(newShip);
 

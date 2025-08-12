@@ -2,10 +2,9 @@ using System.Collections.Concurrent;
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
-using BarbarosKs.Shared.DTOs.stats;
+using BarbarosKs.Shared.DTOs;
 using BarbarosKs.WebAPI.Redis;
 using Microsoft.EntityFrameworkCore;
-using StatsBonusDto = BarbarosKs.Shared.DTOs.stats.StatsBonusDto;
 
 namespace BarbarosKs.WebAPI.Managers
 {

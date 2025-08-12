@@ -1,7 +1,6 @@
 using System;
-using BarbarosKs.Shared.DTOs.stats;
 
-namespace BarbarosKs.Shared.DTOs.player
+namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
     /// Player session response DTO'su

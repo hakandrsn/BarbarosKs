@@ -2,7 +2,6 @@
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.DTOs.player;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

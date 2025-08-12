@@ -1,13 +1,11 @@
 using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
-using BarbarosKs.Shared.DTOs.stats;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
-using BarbarosKs.Shared.DTOs.player;
+using BarbarosKs.Shared.DTOs;
 using Microsoft.Extensions.DependencyInjection;
-using ItemDto = BarbarosKs.Shared.DTOs.ItemDto;
 
 namespace BarbarosKs.Infrastructure.Services
 {
@@ -303,7 +301,7 @@ namespace BarbarosKs.Infrastructure.Services
                 Quantity = inventoryItem.Quantity,
                 Item = inventoryItem.Item == null
                     ? null
-                    : new Shared.DTOs.player.ItemDto
+                    : new ItemDto
                     {
                         Code = inventoryItem.Item.Code,
                         Name = inventoryItem.Item.Name,

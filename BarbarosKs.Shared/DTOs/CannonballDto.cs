@@ -63,4 +63,35 @@ namespace BarbarosKs.Shared.DTOs
         public Guid ShipId { get; set; }
         public int NewCannonballCode { get; set; }
     }
+    public class PurchaseCannonballRequestDto
+    {
+        public Guid PlayerId { get; set; }
+        public int CannonballCode { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    public class SetActiveCannonballRequestDto
+    {
+        public Guid PlayerId { get; set; }
+        public int CannonballCode { get; set; }
+    }
+
+    public class CreateCannonballTypeRequestDto
+    {
+        public int Code { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public int BaseDamage { get; set; } = 50;
+        public float RangeBonus { get; set; } = 0f;
+        public float AccuracyBonus { get; set; } = 0f;
+        public float CriticalChanceBonus { get; set; } = 0f;
+        public float SpeedMultiplier { get; set; } = 1f;
+        public int PurchasePrice { get; set; } = 100;
+        public int SellPrice { get; set; } = 50;
+        public int RequiredLevel { get; set; } = 1;
+        public ItemRarity Rarity { get; set; } = ItemRarity.Common;
+        public int MaxStackSize { get; set; } = 100;
+        public int Weight { get; set; } = 2;
+        public string SpecialEffectsJson { get; set; } = "{}";
+    }
 }

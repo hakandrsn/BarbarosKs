@@ -6,8 +6,8 @@ using BarbarosKs.WebAPI.Managers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
-using BarbarosKs.Shared.DTOs.player;
 using BarbarosKs.WebAPI.Metrics;
+using Microsoft.AspNetCore.Authorization;
 
 
 namespace BarbarosKs.WebAPI.Controllers
@@ -26,20 +26,30 @@ namespace BarbarosKs.WebAPI.Controllers
         ShipStatsManager shipStatsManager) : ControllerBase
     {
         [HttpPost("request")]
-        public async Task<ActionResult<ApiResponse<ConnectionResponseDto>>> RequestConnection([FromBody] ConnectionRequestDto request)
+        [Authorize]
+        public async Task<ActionResult<ApiResponse<ConnectionResponseDto>>> RequestConnection(
+            [FromBody] ConnectionRequestDto request)
         {
             var totalStopwatch = Stopwatch.StartNew();
-            
+            var accountId = GetAccountIdFromToken();
+            if (accountId == null)
+            {
+                // [Authorize] attribute'ü bunu zaten engeller, ancak ek bir güvenlik katmanıdır.
+                return Unauthorized(
+                    ApiResponse<List<PlayerShipListDto>>.ErrorResult("Bağlantı şeklinizden hoşnut değiliz."));
+            }
+
             try
             {
                 var ship = await context.Ships
                     .AsNoTracking()
                     .Include(s => s.Player)
-                    .FirstOrDefaultAsync(s => s.Id == request.ShipId && s.Player.AccountId == request.AccountId);
+                    .FirstOrDefaultAsync(s => s.Id == request.ShipId && s.Player.AccountId == accountId.Value);
 
                 if (ship == null)
                 {
-                    return BadRequest(ApiResponse<ConnectionResponseDto>.ErrorResult("Ship not found or not owned by account"));
+                    return BadRequest(
+                        ApiResponse<ConnectionResponseDto>.ErrorResult("Ship not found or not owned by account"));
                 }
 
                 var availableServer = await FindBestServerAsync(request.PreferredRegion);
@@ -50,10 +60,13 @@ namespace BarbarosKs.WebAPI.Controllers
                 }
 
                 // ⚡ ADIM 1: ÖNCE ESKİ OTURUMU VE VERİLERİ TEMİZLE (varsa)
-                var oldSession = await redisManager.GetAsync<PlayerSessionDto>(RedisKeyManager.GetPlayerSessionKey(ship.PlayerId));
+                var oldSession =
+                    await redisManager.GetAsync<PlayerSessionDto>(RedisKeyManager.GetPlayerSessionKey(ship.PlayerId));
                 if (oldSession != null)
                 {
-                    logger.LogInformation("Player {PlayerId} is switching ships or re-connecting. Cleaning up old session data for Ship {OldShipId}.", ship.PlayerId, oldSession.ShipId);
+                    logger.LogInformation(
+                        "Player {PlayerId} is switching ships or re-connecting. Cleaning up old session data for Ship {OldShipId}.",
+                        ship.PlayerId, oldSession.ShipId);
                     await sessionManager.EndSessionAsync(ship.PlayerId);
                 }
 
@@ -63,13 +76,14 @@ namespace BarbarosKs.WebAPI.Controllers
 
                 // ⚡ ADIM 3: YENİ OTURUMU OLUŞTUR
                 var sessionData = await sessionManager.CreateSessionAsync(
-                    request.AccountId, ship.PlayerId, ship.Id, availableServer.Name, HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+                    accountId.Value, ship.PlayerId, ship.Id, availableServer.Name,
+                    HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
                 // ⚡ ADIM 4: VERİTABANINI GÜNCELLE
                 await context.Servers
                     .Where(s => s.Id == availableServer.Id)
                     .ExecuteUpdateAsync(s => s.SetProperty(b => b.CurrentPlayers, b => b.CurrentPlayers + 1));
-                
+
                 var response = new ConnectionResponseDto
                 {
                     Success = true,
@@ -83,13 +97,15 @@ namespace BarbarosKs.WebAPI.Controllers
                 };
 
                 ConnectionMetrics.ActiveConnections.Add(1);
-                return Ok(ApiResponse<ConnectionResponseDto>.SuccessResult(response, $"Connected to {availableServer.Name}"));
+                return Ok(ApiResponse<ConnectionResponseDto>.SuccessResult(response,
+                    $"Connected to {availableServer.Name}"));
             }
             catch (Exception ex)
             {
                 ConnectionMetrics.ConnectionErrors.Add(1);
-                logger.LogError(ex, "❌ CONNECTION ERROR for Account: {AccountId}", request.AccountId);
-                return StatusCode(500, ApiResponse<ConnectionResponseDto>.ErrorResult("Connection failed due to an internal error."));
+                logger.LogError(ex, "❌ CONNECTION ERROR for Account: {AccountId}", accountId.Value);
+                return StatusCode(500,
+                    ApiResponse<ConnectionResponseDto>.ErrorResult("Connection failed due to an internal error."));
             }
             finally
             {
@@ -230,6 +246,12 @@ namespace BarbarosKs.WebAPI.Controllers
                 .OrderBy(s => s.LoadPercentage)
                 .ThenBy(s => s.CurrentPlayers)
                 .FirstOrDefault();
+        }
+
+        private Guid? GetAccountIdFromToken()
+        {
+            var accountIdClaim = User.FindFirst("uid")?.Value;
+            return Guid.TryParse(accountIdClaim, out var accountId) ? accountId : null;
         }
 
         #endregion

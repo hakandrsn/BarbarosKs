@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BarbarosKs.WebAPI.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/auth")]
 public class AuthController(IAuthService authService, ILogger<AuthController> logger) : ControllerBase
 {
     // Sadece IAuthService ve ILogger'ı enjekte etmemiz yeterli.

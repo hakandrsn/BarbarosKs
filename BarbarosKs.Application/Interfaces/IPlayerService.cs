@@ -1,6 +1,5 @@
 ﻿using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs;
-using BarbarosKs.Shared.DTOs.player;
 
 namespace BarbarosKs.Application.Interfaces
 {
@@ -16,6 +15,6 @@ namespace BarbarosKs.Application.Interfaces
         Task<ShipDetailDto?> GetShipDetailsByIdAsync(Guid shipId);
         Task<int> GetShipCountAsync(Guid accountId);
 
-        Task<ShipDetailDto?> CreateShipAsync(CreateShipDto createShipDto, Guid accountId);
+        Task<ShipDetailDto?> CreateShipAsync(CreateShipRequestDto createShipRequestDto, Guid accountId);
     }
 }

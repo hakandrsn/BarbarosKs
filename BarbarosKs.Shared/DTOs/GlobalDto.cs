@@ -1,11 +1,8 @@
+﻿using System;
 using System.Collections.Generic;
 
 namespace BarbarosKs.Shared.DTOs
 {
-    /// <summary>
-    /// Tüm API response'ları için generic DTO
-    /// </summary>
-    /// <typeparam name="T">Response data tipi</typeparam>
     public class ApiResponse<T>
     {
         public bool Success { get; set; }
@@ -26,13 +23,13 @@ namespace BarbarosKs.Shared.DTOs
         }
 
         // Hata response için static factory method
-        public static ApiResponse<T> ErrorResult(string message, List<string> errors = null)
+        public static ApiResponse<T> ErrorResult(string message, List<string>? errors = null)
         {
             return new ApiResponse<T>
             {
                 Success = false,
                 Message = message,
-                Data = default(T),
+                Data = default!,
                 Errors = errors ?? new List<string>()
             };
         }
@@ -61,18 +58,18 @@ namespace BarbarosKs.Shared.DTOs
             {
                 Success = true,
                 Message = message,
-                Data = null,
+                Data = null!,
                 Errors = new List<string>()
             };
         }
 
-        public static ApiResponse ErrorResult(string message, List<string> errors = null)
+        public new static ApiResponse ErrorResult(string message, List<string>? errors = null)
         {
             return new ApiResponse
             {
                 Success = false,
                 Message = message,
-                Data = null,
+                Data = null!,
                 Errors = errors ?? new List<string>()
             };
         }
@@ -83,9 +80,13 @@ namespace BarbarosKs.Shared.DTOs
             {
                 Success = true,
                 Message = message,
-                Data = null,
+                Data = null!,
                 Errors = new List<string>()
             };
         }
     }
-} 
+    
+
+    
+    
+}
