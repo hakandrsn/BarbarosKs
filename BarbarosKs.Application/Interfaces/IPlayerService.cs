@@ -16,5 +16,7 @@ namespace BarbarosKs.Application.Interfaces
         Task<int> GetShipCountAsync(Guid accountId);
 
         Task<ShipDetailDto?> CreateShipAsync(CreateShipRequestDto createShipRequestDto, Guid accountId);
+
+        // Respawn işlemi Manager'a taşındı
     }
 }

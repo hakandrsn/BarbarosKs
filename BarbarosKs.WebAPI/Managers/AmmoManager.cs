@@ -184,7 +184,7 @@ namespace BarbarosKs.WebAPI.Managers
                 var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
                 var cannonballTypes = await cannonballService.GetAllCannonballTypesAsync();
 
-                var cannonballTypeDtos = cannonballTypes as CannonballTypeDto[] ?? cannonballTypes.ToArray();
+                var cannonballTypeDtos = cannonballTypes as CannonballDto[] ?? cannonballTypes.ToArray();
                 foreach (var cannonballType in cannonballTypeDtos)
                 {
                     var statsKey = RedisKeyManager.GetCannonballStatsKey(cannonballType.Code);

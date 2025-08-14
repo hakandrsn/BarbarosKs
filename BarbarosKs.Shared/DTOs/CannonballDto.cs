@@ -3,7 +3,7 @@ using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Shared.DTOs
 {
-    public class CannonballTypeDto
+    public class CannonballDto
     {
         public int Code { get; set; }
         public string Name { get; set; }

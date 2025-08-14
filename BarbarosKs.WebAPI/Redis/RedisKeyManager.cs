@@ -43,6 +43,11 @@ namespace BarbarosKs.WebAPI.Redis
         public static string GetShipStatsKey(Guid shipId) => $"ship:stats:{shipId}";
         
         /// <summary>
+        /// Ship general state for spawn/init (position, rotation, basic state): ship:state:{shipId}
+        /// </summary>
+        public static string GetShipStateKey(Guid shipId) => $"ship:state:{shipId}";
+        
+        /// <summary>
         /// Ship current data (position, combat state): ship:data:{shipId}
         /// </summary>
         public static string GetShipCombatStateKey(Guid shipId) => $"ship:combat-state:{shipId}";
@@ -246,6 +251,7 @@ namespace BarbarosKs.WebAPI.Redis
             return
             [
                 GetShipStatsKey(shipId),
+                GetShipStateKey(shipId),
                 GetShipCombatStateKey(shipId),
                 GetShipAmmoKey(shipId),
                 GetShipAbilitiesKey(shipId)

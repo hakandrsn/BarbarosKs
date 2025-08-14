@@ -18,7 +18,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// Tüm cannonball tiplerini getirir
         /// </summary>
         [HttpGet("all")]
-        public async Task<ActionResult<IEnumerable<CannonballTypeDto>>> GetAllCannonballTypes()
+        public async Task<ActionResult<IEnumerable<CannonballDto>>> GetAllCannonballTypes()
         {
             try
             {
@@ -36,7 +36,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// Aktif cannonball tiplerini getirir
         /// </summary>
         [HttpGet("types/active")]
-        public async Task<ActionResult<IEnumerable<CannonballTypeDto>>> GetActiveCannonballTypes()
+        public async Task<ActionResult<IEnumerable<CannonballDto>>> GetActiveCannonballTypes()
         {
             try
             {
@@ -54,7 +54,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// ID'ye göre cannonball tipi getirir
         /// </summary>
         [HttpGet("types/{id:int}")]
-        public async Task<ActionResult<CannonballTypeDto>> GetCannonballTypeById(int id)
+        public async Task<ActionResult<CannonballDto>> GetCannonballTypeById(int id)
         {
             try
             {
@@ -78,7 +78,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// Yeni cannonball tipi oluşturur (Admin)
         /// </summary>
         [HttpPost("types")]
-        public async Task<ActionResult<CannonballTypeDto>> CreateCannonballType([FromBody] CreateCannonballTypeRequestDto request)
+        public async Task<ActionResult<CannonballDto>> CreateCannonballType([FromBody] CreateCannonballTypeRequestDto request)
         {
             try
             {
@@ -108,7 +108,7 @@ namespace BarbarosKs.WebAPI.Controllers
         /// Cannonball tipini günceller (Admin)
         /// </summary>
         [HttpPut("types/{id:int}")]
-        public async Task<ActionResult<CannonballTypeDto>> UpdateCannonballType(int id, [FromBody] CreateCannonballTypeRequestDto request)
+        public async Task<ActionResult<CannonballDto>> UpdateCannonballType(int id, [FromBody] CreateCannonballTypeRequestDto request)
         {
             try
             {

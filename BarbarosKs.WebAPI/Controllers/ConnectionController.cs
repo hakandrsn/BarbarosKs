@@ -44,6 +44,7 @@ namespace BarbarosKs.WebAPI.Controllers
                 var ship = await context.Ships
                     .AsNoTracking()
                     .Include(s => s.Player)
+                    .Include(c => c.ShipCannonballs)
                     .FirstOrDefaultAsync(s => s.Id == request.ShipId && s.Player.AccountId == accountId.Value);
 
                 if (ship == null)
@@ -72,6 +73,39 @@ namespace BarbarosKs.WebAPI.Controllers
 
                 // ⚡ ADIM 2: YENİ GEMİ İÇİN VERİLERİ OLUŞTUR
                 var shipStats = await shipStatsManager.GetRealTimeStatsAsync(ship.Id);
+                // ShipData (position/rotation/state) - Redis-first, fallback DB
+                var shipStateKey = RedisKeyManager.GetShipStateKey(ship.Id);
+                var shipData = await redisManager.GetAsync<ShipData>(shipStateKey);
+                if (shipData == null)
+                {
+                    shipData = new ShipData
+                    {
+                        ShipName = ship.Name,
+                        Level = ship.Level,
+                        Experience = ship.Experience,
+                        Gold = ship.Gold,
+                        Silver = ship.Silver,
+                        ShipType = ship.Type,
+                        IsDocked = ship.IsDocked,
+                        IsSinking = ship.IsSinking,
+                        LastActivity = DateTime.UtcNow,
+                        PositionX = ship.PositionX,
+                        PositionY = ship.PositionY,
+                        PositionZ = ship.PositionZ,
+                        RotationX = ship.RotationX,
+                        RotationY = ship.RotationY,
+                        RotationZ = ship.RotationZ,
+                        RotationW = ship.RotationW,
+                        ActiveCannonballCode = ship.ActiveCannonballCode,
+                        Cannonballs = ship.ShipCannonballs.Select(c => new ShipCannonballInventoryDto
+                        {
+                            CannonballCode = c.CannonballCode,
+                            Quantity = c.Quantity
+                        }).ToList()
+                    };
+                    await redisManager.SetAsync(shipStateKey, shipData, TimeSpan.FromHours(24));
+                }
+
                 await ammoManager.InitializeShipAmmoAsync(ship.Id);
 
                 // ⚡ ADIM 3: YENİ OTURUMU OLUŞTUR
@@ -92,6 +126,7 @@ namespace BarbarosKs.WebAPI.Controllers
                     ServerPort = availableServer.Port,
                     SessionId = sessionData.PlayerId.ToString(),
                     PlayerSession = sessionData,
+                    ShipData = shipData,
                     ShipStats = shipStats,
                     ConnectionTime = totalStopwatch.ElapsedMilliseconds
                 };

@@ -21,6 +21,25 @@ namespace BarbarosKs.Shared.DTOs
         public float CriticalHitChance { get; set; }
         public float CriticalHitMultiplier { get; set; }
         public float Cooldown { get; set; }
+        public float Range { get; set; }
+
+        // Skill & defense
+        public float SkillPower { get; set; }
+        public float SkillCooldownReduction { get; set; }
+        public float DodgeChance { get; set; }
+
+        // Healing bonuses
+        public float HealingPower { get; set; }
+        public float HealingHitRate { get; set; }
+        public float HealingCriticalChance { get; set; }
+        public float HealingCriticalMultiplier { get; set; }
+        public float HealingRange { get; set; }
+
+        // Resource & economy
+        public float MaxHull { get; set; }
+        public float MaxVigor { get; set; }
+        public float TradeCapacity { get; set; }
+        public float ExplorationRange { get; set; }
     }
 
     public class ShipStatsDto
@@ -38,6 +57,20 @@ namespace BarbarosKs.Shared.DTOs
         public float CriticalHitMultiplier { get; set; }
 
         public float Cooldown { get; set; }
+        public float Range { get; set; }
+
+        // Resources & economy
+        public int MaxHull { get; set; }
+        public int MaxVigor { get; set; }
+        public int CurrentHull { get; set; }
+        public int CurrentVigor { get; set; }
+        public int TradeCapacity { get; set; }
+        public float ExplorationRange { get; set; }
+
+        // Skill & defense
+        public float SkillPower { get; set; }
+        public float SkillCooldownReduction { get; set; }
+        public float DodgeChance { get; set; }
 
         // Healing stats
         public float HealingPower { get; set; }
@@ -49,6 +82,5 @@ namespace BarbarosKs.Shared.DTOs
         // Bonus breakdown
         public StatsBonusDto CrewBonuses { get; set; } = new StatsBonusDto();
         public StatsBonusDto EquipmentBonuses { get; set; } = new StatsBonusDto();
-        public StatsBonusDto CannonballBonuses { get; set; } = new StatsBonusDto();
     }
 }

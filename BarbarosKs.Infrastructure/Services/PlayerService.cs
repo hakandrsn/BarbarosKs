@@ -4,6 +4,7 @@ using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Numerics;
 
 namespace BarbarosKs.Infrastructure.Services
 {
@@ -152,6 +153,9 @@ namespace BarbarosKs.Infrastructure.Services
                 return null;
             }
         }
+
+        // Respawn lojigi manager'a taşındı. Interface gereği imza korunuyor.
+        public Task<ShipRespawnResultDto?> RespawnShipAsync(Guid accountId, Guid shipId) => Task.FromResult<ShipRespawnResultDto?>(null);
 
         /// <summary>
         /// Ship entity'sini ShipDetailDto'ya dönüştüren merkezi bir yardımcı metod.

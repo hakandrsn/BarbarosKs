@@ -138,7 +138,24 @@ namespace BarbarosKs.Infrastructure.Services
                     HitRate = GetFloatValue(properties, "hitRate"),
                     CriticalHitChance = GetFloatValue(properties, "criticalHitChance"),
                     CriticalHitMultiplier = GetFloatValue(properties, "CriticalHitMultiplier"),
-                    Cooldown = GetFloatValue(properties, "cooldown")
+                    Cooldown = GetFloatValue(properties, "cooldown"),
+
+                    Range = GetFloatValue(properties, "range"),
+
+                    SkillPower = GetFloatValue(properties, "skillPower"),
+                    SkillCooldownReduction = GetFloatValue(properties, "skillCooldownReduction"),
+                    DodgeChance = GetFloatValue(properties, "dodgeChance"),
+
+                    HealingPower = GetFloatValue(properties, "healingPower"),
+                    HealingHitRate = GetFloatValue(properties, "healingHitRate"),
+                    HealingCriticalChance = GetFloatValue(properties, "healingCriticalChance"),
+                    HealingCriticalMultiplier = GetFloatValue(properties, "healingCriticalMultiplier"),
+                    HealingRange = GetFloatValue(properties, "healingRange"),
+
+                    MaxHull = GetFloatValue(properties, "maxHull"),
+                    MaxVigor = GetFloatValue(properties, "maxVigor"),
+                    TradeCapacity = GetFloatValue(properties, "tradeCapacity"),
+                    ExplorationRange = GetFloatValue(properties, "explorationRange")
                 };
             }
             catch (Exception ex)

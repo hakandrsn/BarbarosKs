@@ -378,7 +378,8 @@ namespace BarbarosKs.WebAPI.Controllers
             {
                 var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                 
-                await shipStatsManager.UpdateCannonballBonusesAsync(request.ShipId, request.CannonballCode);
+                // Artık ShipStatsDto cannonball bonuslarını içermez; combat sırasında hesaplanır.
+                await shipStatsManager.InvalidateShipStatsAsync(request.ShipId, $"Cannonball changed: {request.CannonballCode}");
                 
                 stopwatch.Stop();
 

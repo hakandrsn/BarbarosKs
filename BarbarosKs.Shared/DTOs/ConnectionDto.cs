@@ -29,5 +29,6 @@ namespace BarbarosKs.Shared.DTOs
         public long ConnectionTime { get; set; }
         public PlayerSessionDto? PlayerSession { get; set; }
         public ShipStatsDto? ShipStats { get; set; }
+        public ShipData? ShipData { get; set; }
     }
 }

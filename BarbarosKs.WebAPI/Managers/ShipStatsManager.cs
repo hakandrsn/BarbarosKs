@@ -33,7 +33,7 @@ namespace BarbarosKs.WebAPI.Managers
         private readonly ConcurrentDictionary<Guid, ShipStatsMetrics> _performanceMetrics = new();
 
         /// <summary>
-        /// Ship'in güncel statslarını hesaplar (crew, equipment, cannonball bonusları dahil)
+        /// Ship'in güncel statslarını hesaplar (crew + equipment)
         /// </summary>
         public async Task<ShipStatsDto> GetRealTimeStatsAsync(Guid shipId)
         {
@@ -60,7 +60,7 @@ namespace BarbarosKs.WebAPI.Managers
 
                 _statsCache[shipId] = new CachedShipStats { Stats = stats, LastCalculated = DateTime.UtcNow };
 
-                // Redis'e kaydet (5 dakika TTL)
+                // Redis'e kaydet (TTL tekilleştirildi)
                 await _redisManager.SetAsync(redisKey, stats, TimeSpan.FromHours(24));
 
                 return stats;
@@ -86,7 +86,6 @@ namespace BarbarosKs.WebAPI.Managers
                 using var scope = _scopeFactory.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
                 var crewService = scope.ServiceProvider.GetRequiredService<ICrewService>();
-                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
                 var itemService = scope.ServiceProvider.GetRequiredService<IItemService>();
 
                 // Ship'i veritabanından çek (base stats için)
@@ -99,13 +98,12 @@ namespace BarbarosKs.WebAPI.Managers
                 // Paralel olarak tüm bonusları hesapla
                 var crewTask = CalculateCrewBonusesAsync(shipId, crewService);
                 var equipmentTask = CalculateEquipmentBonusesAsync(shipId, itemService);
-                var cannonballTask = CalculateCannonballBonusesAsync(shipId, cannonballService);
+                // Cannonball bonusları artık ShipStatsDto'ya dahil edilmeyecek
 
-                await Task.WhenAll(crewTask, equipmentTask, cannonballTask);
+                await Task.WhenAll(crewTask, equipmentTask);
 
                 var crewBonuses = await crewTask;
                 var equipmentBonuses = await equipmentTask;
-                var cannonballBonuses = await cannonballTask;
 
                 // Base stats + all bonuses
                 var finalStats = new ShipStatsDto
@@ -113,29 +111,54 @@ namespace BarbarosKs.WebAPI.Managers
                     ShipId = shipId,
                     LastCalculated = DateTime.UtcNow,
 
-                    // Final stats (base + bonuses)
+                    // Final stats (base + crew + equipment) — cannonball ETKILERI DAHIL DEĞIL
                     AttackPower = CalculateFinalStat(ship.AttackPower, crewBonuses.AttackPower,
-                        equipmentBonuses.AttackPower,
-                        cannonballBonuses.AttackPower),
-                    Armor = CalculateFinalStat(ship.Armor, crewBonuses.Armor, equipmentBonuses.Armor,
-                        cannonballBonuses.Armor),
-                    Speed = CalculateFinalStat(ship.Speed, crewBonuses.Speed, equipmentBonuses.Speed,
-                        cannonballBonuses.Speed),
-                    Maneuverability = CalculateFinalStat(ship.Maneuverability, crewBonuses.Maneuverability,
-                        equipmentBonuses.Maneuverability, cannonballBonuses.Maneuverability),
-                    HitRate = CalculateFinalStat(ship.HitRate, crewBonuses.HitRate, equipmentBonuses.HitRate,
-                        cannonballBonuses.HitRate),
-                    CriticalHitChance = CalculateFinalStat(ship.CriticalHitChance, crewBonuses.CriticalHitChance,
-                        equipmentBonuses.CriticalHitChance, cannonballBonuses.CriticalHitChance),
+                        equipmentBonuses.AttackPower),
+                    Armor = CalculateFinalStat(ship.Armor, crewBonuses.Armor, equipmentBonuses.Armor),
+                    Speed = CalculateFinalStat(ship.Speed, crewBonuses.Speed, equipmentBonuses.Speed),
+                    Maneuverability = CalculateFinalStat(ship.Maneuverability,
+                        crewBonuses.Maneuverability,
+                        equipmentBonuses.Maneuverability),
+                    HitRate = CalculateFinalStat(ship.HitRate, crewBonuses.HitRate, equipmentBonuses.HitRate),
+                    CriticalHitChance = CalculateFinalStat(ship.CriticalHitChance,
+                        crewBonuses.CriticalHitChance,
+                        equipmentBonuses.CriticalHitChance),
                     CriticalHitMultiplier = CalculateFinalStat(ship.CriticalHitMultiplier,
                         crewBonuses.CriticalHitMultiplier,
-                        equipmentBonuses.CriticalHitMultiplier, cannonballBonuses.CriticalHitMultiplier),
-                    Cooldown = CalculateFinalStat(ship.Cooldown, crewBonuses.Cooldown, equipmentBonuses.Cooldown,
-                        cannonballBonuses.Cooldown),
+                        equipmentBonuses.CriticalHitMultiplier),
+                    Cooldown = CalculateFinalStat(ship.Cooldown, crewBonuses.Cooldown, equipmentBonuses.Cooldown),
+
+                    // Yeni alanlar (base + crew + equipment)
+                    Range = CalculateFinalStat(ship.Range, crewBonuses.Range, equipmentBonuses.Range),
+                    MaxHull = (int)CalculateFinalStat(ship.MaxHull, crewBonuses.MaxHull, equipmentBonuses.MaxHull),
+                    CurrentHull = ship.CurrentHull,
+                    MaxVigor = (int)CalculateFinalStat(ship.MaxVigor, crewBonuses.MaxVigor, equipmentBonuses.MaxVigor),
+                    TradeCapacity = (int)CalculateFinalStat(ship.TradeCapacity, crewBonuses.TradeCapacity,
+                        equipmentBonuses.TradeCapacity),
+                    ExplorationRange = CalculateFinalStat(ship.ExplorationRange, crewBonuses.ExplorationRange,
+                        equipmentBonuses.ExplorationRange),
+                    SkillPower = CalculateFinalStat(ship.SkillPower, crewBonuses.SkillPower,
+                        equipmentBonuses.SkillPower),
+                    SkillCooldownReduction = CalculateFinalStat(ship.SkillCooldownReduction,
+                        crewBonuses.SkillCooldownReduction, equipmentBonuses.SkillCooldownReduction),
+                    DodgeChance = CalculateFinalStat(ship.DodgeChance, crewBonuses.DodgeChance,
+                        equipmentBonuses.DodgeChance),
+
+                    // Healing alanları (base + crew + equipment)
+                    HealingPower = CalculateFinalStat(ship.HealingPower, crewBonuses.HealingPower,
+                        equipmentBonuses.HealingPower),
+                    HealingHitRate = CalculateFinalStat(ship.HealingHitRate, crewBonuses.HealingHitRate,
+                        equipmentBonuses.HealingHitRate),
+                    HealingCriticalChance = CalculateFinalStat(ship.HealingCriticalChance,
+                        crewBonuses.HealingCriticalChance, equipmentBonuses.HealingCriticalChance),
+                    HealingCriticalMultiplier = CalculateFinalStat(ship.HealingCriticalMultiplier,
+                        crewBonuses.HealingCriticalMultiplier, equipmentBonuses.HealingCriticalMultiplier),
+                    HealingRange = CalculateFinalStat(ship.HealingRange, crewBonuses.HealingRange,
+                        equipmentBonuses.HealingRange),
+
                     // Bonus breakdown
                     CrewBonuses = crewBonuses,
-                    EquipmentBonuses = equipmentBonuses,
-                    CannonballBonuses = cannonballBonuses
+                    EquipmentBonuses = equipmentBonuses
                 };
 
                 // Performance metrics
@@ -164,7 +187,23 @@ namespace BarbarosKs.WebAPI.Managers
                     HitRate = crewBonuses.TotalHitRate,
                     CriticalHitChance = crewBonuses.TotalCriticalHitChance,
                     CriticalHitMultiplier = crewBonuses.TotalCriticalHitMultiplier,
-                    Cooldown = crewBonuses.TotalCooldown
+                    Cooldown = crewBonuses.TotalCooldown,
+
+                    // Extended crew bonuses mapping
+                    SkillPower = crewBonuses.TotalSkillPower,
+                    SkillCooldownReduction = crewBonuses.TotalSkillCooldownReduction,
+                    DodgeChance = crewBonuses.TotalDodgeChance,
+
+                    HealingPower = crewBonuses.TotalHealingPower,
+                    HealingHitRate = crewBonuses.TotalHealingHitRate,
+                    HealingCriticalChance = crewBonuses.TotalHealingCriticalChance,
+                    HealingCriticalMultiplier = crewBonuses.TotalHealingCriticalMultiplier,
+                    HealingRange = crewBonuses.TotalHealingRange,
+
+                    MaxHull = crewBonuses.TotalMaxHull,
+                    MaxVigor = crewBonuses.TotalMaxVigor,
+                    TradeCapacity = crewBonuses.TotalTradeCapacity,
+                    ExplorationRange = crewBonuses.TotalExplorationRange
                 };
             }
             catch (Exception ex)
@@ -188,28 +227,7 @@ namespace BarbarosKs.WebAPI.Managers
             }
         }
 
-        private async Task<StatsBonusDto> CalculateCannonballBonusesAsync(Guid shipId,
-            ICannonballService cannonballService)
-        {
-            try
-            {
-                var cannonballBonuses = await cannonballService.GetShipCannonballBonusesAsync(shipId);
-
-                return new StatsBonusDto // TO DO burası yanlış düzelt
-                {
-                    AttackPower = cannonballBonuses.DamageBonus,
-                    HitRate = cannonballBonuses.AccuracyBonus,
-                    CriticalHitChance = cannonballBonuses.CriticalChanceBonus,
-                    CriticalHitMultiplier =
-                        cannonballBonuses.CriticalMultiplierBonus, // Cannonball critical multiplier bonusu
-                };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating cannonball bonuses for ship {ShipId}", shipId);
-                return new StatsBonusDto();
-            }
-        }
+        // Cannonball bonus hesaplaması ShipStatsDto kapsamından çıkarıldı
 
         private void RecordPerformanceMetrics(Guid shipId, long calculationTimeMs)
         {
@@ -446,38 +464,6 @@ namespace BarbarosKs.WebAPI.Managers
             }
         }
 
-        /// <summary>
-        /// Cannonball değişikliğinde sadece cannonball bonuslarını günceller
-        /// </summary>
-        public async Task UpdateCannonballBonusesAsync(Guid shipId, int newCannonballCode)
-        {
-            try
-            {
-                var currentStats = await GetRealTimeStatsAsync(shipId);
-
-                using var scope = _scopeFactory.CreateScope();
-                var cannonballService = scope.ServiceProvider.GetRequiredService<ICannonballService>();
-                var newCannonballBonuses = await CalculateCannonballBonusesAsync(shipId, cannonballService);
-
-                currentStats.CannonballBonuses = newCannonballBonuses;
-                currentStats.LastCalculated = DateTime.UtcNow;
-
-                // Final stats'ları recalculate et
-                await RecalculateFinalStatsAsync(shipId, currentStats);
-                await UpdateStatsCache(shipId, currentStats);
-
-                _logger.LogInformation(
-                    "⚡ Cannonball bonuses updated incrementally: {ShipId}, NewCannonball: {CannonballCode}",
-                    shipId, newCannonballCode);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "❌ Error updating cannonball bonuses incrementally: {ShipId}", shipId);
-                await InvalidateShipStatsAsync(shipId,
-                    $"Incremental update failed, fallback - Cannonball: {newCannonballCode}");
-            }
-        }
-
         #endregion
 
         #region Helper Methods for Incremental Updates
@@ -495,24 +481,37 @@ namespace BarbarosKs.WebAPI.Managers
             if (ship == null) return;
 
             stats.AttackPower = CalculateFinalStat(ship.AttackPower,
-                stats.CrewBonuses.AttackPower, stats.EquipmentBonuses.AttackPower, stats.CannonballBonuses.AttackPower);
+                stats.CrewBonuses.AttackPower, stats.EquipmentBonuses.AttackPower);
             stats.Armor = CalculateFinalStat(ship.Armor,
-                stats.CrewBonuses.Armor, stats.EquipmentBonuses.Armor, stats.CannonballBonuses.Armor);
+                stats.CrewBonuses.Armor, stats.EquipmentBonuses.Armor);
             stats.Speed = CalculateFinalStat(ship.Speed,
-                stats.CrewBonuses.Speed, stats.EquipmentBonuses.Speed, stats.CannonballBonuses.Speed);
+                stats.CrewBonuses.Speed, stats.EquipmentBonuses.Speed);
             stats.Maneuverability = CalculateFinalStat(ship.Maneuverability,
-                stats.CrewBonuses.Maneuverability, stats.EquipmentBonuses.Maneuverability,
-                stats.CannonballBonuses.Maneuverability);
+                stats.CrewBonuses.Maneuverability, stats.EquipmentBonuses.Maneuverability);
             stats.HitRate = CalculateFinalStat(ship.HitRate,
-                stats.CrewBonuses.HitRate, stats.EquipmentBonuses.HitRate, stats.CannonballBonuses.HitRate);
+                stats.CrewBonuses.HitRate, stats.EquipmentBonuses.HitRate);
             stats.CriticalHitChance = CalculateFinalStat(ship.CriticalHitChance,
-                stats.CrewBonuses.CriticalHitChance, stats.EquipmentBonuses.CriticalHitChance,
-                stats.CannonballBonuses.CriticalHitChance);
+                stats.CrewBonuses.CriticalHitChance, stats.EquipmentBonuses.CriticalHitChance);
             stats.CriticalHitMultiplier = CalculateFinalStat(ship.CriticalHitMultiplier,
-                stats.CrewBonuses.CriticalHitMultiplier, stats.EquipmentBonuses.CriticalHitMultiplier,
-                stats.CannonballBonuses.CriticalHitMultiplier);
+                stats.CrewBonuses.CriticalHitMultiplier, stats.EquipmentBonuses.CriticalHitMultiplier);
             stats.Cooldown = CalculateFinalStat(ship.Cooldown,
-                stats.CrewBonuses.Cooldown, stats.EquipmentBonuses.Cooldown, stats.CannonballBonuses.Cooldown);
+                stats.CrewBonuses.Cooldown, stats.EquipmentBonuses.Cooldown);
+
+            stats.Range = CalculateFinalStat(ship.Range, stats.CrewBonuses.Range, stats.EquipmentBonuses.Range);
+            stats.MaxHull =
+                (int)CalculateFinalStat(ship.MaxHull, stats.CrewBonuses.MaxHull, stats.EquipmentBonuses.MaxHull);
+            stats.MaxVigor = (int)CalculateFinalStat(ship.MaxVigor, stats.CrewBonuses.MaxVigor,
+                stats.EquipmentBonuses.MaxVigor);
+            stats.TradeCapacity = (int)CalculateFinalStat(ship.TradeCapacity, stats.CrewBonuses.TradeCapacity,
+                stats.EquipmentBonuses.TradeCapacity);
+            stats.ExplorationRange = CalculateFinalStat(ship.ExplorationRange, stats.CrewBonuses.ExplorationRange,
+                stats.EquipmentBonuses.ExplorationRange);
+            stats.SkillPower = CalculateFinalStat(ship.SkillPower, stats.CrewBonuses.SkillPower,
+                stats.EquipmentBonuses.SkillPower);
+            stats.SkillCooldownReduction = CalculateFinalStat(ship.SkillCooldownReduction,
+                stats.CrewBonuses.SkillCooldownReduction, stats.EquipmentBonuses.SkillCooldownReduction);
+            stats.DodgeChance = CalculateFinalStat(ship.DodgeChance, stats.CrewBonuses.DodgeChance,
+                stats.EquipmentBonuses.DodgeChance);
         }
 
         private async Task UpdateStatsCache(Guid shipId, ShipStatsDto stats)
@@ -524,7 +523,7 @@ namespace BarbarosKs.WebAPI.Managers
 
             // Redis cache güncelle
             var redisKey = RedisKeyManager.GetShipStatsKey(shipId);
-            await _redisManager.SetAsync(redisKey, stats, TimeSpan.FromMinutes(5));
+            await _redisManager.SetAsync(redisKey, stats, TimeSpan.FromHours(24));
         }
 
         #endregion

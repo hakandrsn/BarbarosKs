@@ -171,6 +171,7 @@ builder.Services.AddSingleton<WorldStateManager>();
 builder.Services.AddSingleton<AbilityManager>();
 builder.Services.AddSingleton<ActiveCannonballManager>();
 builder.Services.AddSingleton<SessionManager>();
+builder.Services.AddSingleton<SpawnManager>();
 
 // App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
 var app = builder.Build();

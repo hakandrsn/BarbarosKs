@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BarbarosKs.Shared.DTOs;
 using Microsoft.Extensions.Options;
+using BarbarosKs.WebAPI.Managers;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -14,9 +15,11 @@ namespace BarbarosKs.WebAPI.Controllers
         ILogger<PlayersController> logger,
         IPlayerService playerService,
         IInventoryService inventoryService,
-        IOptions<GameSettings> gameSettings) : ControllerBase
+        IOptions<GameSettings> gameSettings,
+        SpawnManager spawnManager) : ControllerBase
     {
         private readonly GameSettings _gameSettings = gameSettings.Value;
+        private readonly SpawnManager _spawnManager = spawnManager;
 
         /// <summary>
         /// Token'ı doğrulanan oyuncunun sahip olduğu tüm gemileri listeler.
@@ -118,6 +121,36 @@ namespace BarbarosKs.WebAPI.Controllers
             }
         }
         //@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+        /// <summary>
+        /// Gemi battıktan sonra respawn: pozisyon/rotasyon sıfırla, CurrentHull = MaxHull yap, DB ve Redis güncelle
+        /// </summary>
+        [HttpPost("ships/{shipId:guid}/respawn")]
+        public async Task<ActionResult<ApiResponse<ShipRespawnResultDto>>> RespawnShip(Guid shipId)
+        {
+            try
+            {
+                var accountId = GetAccountIdFromToken();
+                if (accountId == null)
+                {
+                    return Unauthorized(ApiResponse<ShipRespawnResultDto>.ErrorResult("Geçersiz token."));
+                }
+
+                var result = await _spawnManager.RespawnShipAsync(accountId.Value, shipId);
+                if (result == null)
+                {
+                    return NotFound(ApiResponse<ShipRespawnResultDto>.ErrorResult("Gemi bulunamadı veya bu hesaba ait değil."));
+                }
+
+                return Ok(ApiResponse<ShipRespawnResultDto>.SuccessResult(result,
+                    "Gemi respawn edildi. Pozisyon/rotasyon sıfırlandı ve can dolduruldu."));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Respawn işlemi sırasında hata oluştu. ShipId: {ShipId}", shipId);
+                return StatusCode(500, ApiResponse<ShipRespawnResultDto>.ErrorResult("Respawn işlemi başarısız."));
+            }
+        }
 
 
         /// <summary>

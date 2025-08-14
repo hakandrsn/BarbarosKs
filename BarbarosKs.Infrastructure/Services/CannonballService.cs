@@ -30,7 +30,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Tüm cannonball tiplerini getirir
         /// </summary>
-        public async Task<IEnumerable<CannonballTypeDto>> GetAllCannonballTypesAsync()
+        public async Task<IEnumerable<CannonballDto>> GetAllCannonballTypesAsync()
         {
             try
             {
@@ -48,14 +48,14 @@ namespace BarbarosKs.Infrastructure.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "❌ Tüm cannonball tiplerini getirme hatası");
-                return Enumerable.Empty<CannonballTypeDto>();
+                return Enumerable.Empty<CannonballDto>();
             }
         }
 
         /// <summary>
         /// Aktif cannonball tiplerini getirir
         /// </summary>
-        public async Task<IEnumerable<CannonballTypeDto>> GetActiveCannonballTypesAsync()
+        public async Task<IEnumerable<CannonballDto>> GetActiveCannonballTypesAsync()
         {
             try
             {
@@ -73,14 +73,14 @@ namespace BarbarosKs.Infrastructure.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "❌ Aktif cannonball tiplerini getirme hatası");
-                return Enumerable.Empty<CannonballTypeDto>();
+                return Enumerable.Empty<CannonballDto>();
             }
         }
 
         /// <summary>
         /// ID'ye göre cannonball tipi getirir
         /// </summary>
-        public async Task<CannonballTypeDto?> GetCannonballTypeByIdAsync(int id)
+        public async Task<CannonballDto?> GetCannonballTypeByIdAsync(int id)
         {
             try
             {
@@ -102,7 +102,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Yeni cannonball tipi oluşturur (Admin)
         /// </summary>
-        public async Task<CannonballTypeDto?> CreateCannonballTypeAsync(CreateCannonballTypeRequestDto request)
+        public async Task<CannonballDto?> CreateCannonballTypeAsync(CreateCannonballTypeRequestDto request)
         {
             try
             {
@@ -143,7 +143,7 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// Cannonball tipini günceller (Admin)
         /// </summary>
-        public async Task<CannonballTypeDto?> UpdateCannonballTypeAsync(int code, CreateCannonballTypeRequestDto request)
+        public async Task<CannonballDto?> UpdateCannonballTypeAsync(int code, CreateCannonballTypeRequestDto request)
         {
             try
             {
@@ -567,9 +567,9 @@ namespace BarbarosKs.Infrastructure.Services
         /// <summary>
         /// CannonballType entity'sini DTO'ya çevirir
         /// </summary>
-        private static CannonballTypeDto MapToDto(Cannonballs entity)
+        private static CannonballDto MapToDto(Cannonballs entity)
         {
-            return new CannonballTypeDto
+            return new CannonballDto
             {
                 Code = entity.Code,
                 Name = entity.Name,

@@ -81,11 +81,11 @@ namespace BarbarosKs.WebAPI.Managers
         }
 
 
-        private async Task<ShipData?> GetShipCombatStateAsync(Guid shipId)
+        private async Task<ShipCombatStateDto?> GetShipCombatStateAsync(Guid shipId)
         {
-            // DÜZELTİLDİ: Artık daha anlamlı olan combat-state key'ini kullanıyoruz.
+            // Sadece combat state (HP/Vigor/Ids) tutulur
             var shipStateKey = RedisKeyManager.GetShipCombatStateKey(shipId);
-            var shipData = await redisManager.GetAsync<ShipData>(shipStateKey);
+            var shipData = await redisManager.GetAsync<ShipCombatStateDto>(shipStateKey);
 
             if (shipData != null) return shipData;
 
@@ -96,17 +96,23 @@ namespace BarbarosKs.WebAPI.Managers
 
             if (shipFromDb == null) return null;
 
-            shipData = new ShipData
+            shipData = new ShipCombatStateDto
             {
-                /* ... mapping ... */
+                ShipId = shipFromDb.Id,
+                PlayerId = shipFromDb.PlayerId,
+                CurrentHull = shipFromDb.CurrentHull,
+                MaxHull = shipFromDb.MaxHull,
+                CurrentVigor = shipFromDb.CurrentVigor,
+                MaxVigor = shipFromDb.MaxVigor,
+                IsInCombat = shipFromDb.IsInCombat,
+                LastActivity = DateTime.UtcNow
             };
             await redisManager.SetAsync(shipStateKey, shipData, TimeSpan.FromMinutes(30));
             return shipData;
         }
 
-        private async Task UpdateShipCombatStateAsync(Guid shipId, ShipData shipData)
+        private async Task UpdateShipCombatStateAsync(Guid shipId, ShipCombatStateDto shipData)
         {
-            // DÜZELTİLDİ: Artık daha anlamlı olan combat-state key'ini kullanıyoruz.
             var shipStateKey = RedisKeyManager.GetShipCombatStateKey(shipId);
             await redisManager.SetAsync(shipStateKey, shipData, TimeSpan.FromMinutes(30));
         }
@@ -114,37 +120,37 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Special ability attack
         /// </summary>
-        public async Task<CombatResult> ProcessSpecialAbilityAsync(Guid shipId, string abilityType,
-            Guid? targetShipId = null)
-        {
-            try
-            {
-                var ship = await GetShipFromSessionAsync(shipId);
-
-                if (ship == null)
-                {
-                    return CombatResult.Failed("Ship not found");
-                }
-
-                var stats = await statsManager.GetRealTimeStatsAsync(shipId);
-
-                return abilityType.ToLower() switch
-                {
-                    "heal" => await ProcessHealAbilityAsync(ship, stats),
-                    "rage" => await ProcessRageAbilityAsync(ship, stats),
-                    "shield" => await ProcessShieldAbilityAsync(ship, stats),
-                    // "aoe" => targetShipId.HasValue
-                    //     ? await ProcessAOEAttackAsync(ship, targetShipId.Value, stats)
-                    //     : CombatResult.Failed("Target required for AOE"),
-                    // _ => CombatResult.Failed("Unknown ability type")
-                };
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Error processing special ability");
-                return CombatResult.Failed("Internal error");
-            }
-        }
+        // public async Task<CombatResult> ProcessSpecialAbilityAsync(Guid shipId, string abilityType,
+        //     Guid? targetShipId = null)
+        // {
+        //     try
+        //     {
+        //         var ship = await GetShipFromSessionAsync(shipId);
+        //
+        //         if (ship == null)
+        //         {
+        //             return CombatResult.Failed("Ship not found");
+        //         }
+        //
+        //         var stats = await statsManager.GetRealTimeStatsAsync(shipId);
+        //
+        //         return abilityType.ToLower() switch
+        //         {
+        //             "heal" => await ProcessHealAbilityAsync(ship, stats),
+        //             "rage" => await ProcessRageAbilityAsync(ship, stats),
+        //             "shield" => await ProcessShieldAbilityAsync(ship, stats),
+        //             // "aoe" => targetShipId.HasValue
+        //             //     ? await ProcessAOEAttackAsync(ship, targetShipId.Value, stats)
+        //             //     : CombatResult.Failed("Target required for AOE"),
+        //             // _ => CombatResult.Failed("Unknown ability type")
+        //         };
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         logger.LogError(ex, "Error processing special ability");
+        //         return CombatResult.Failed("Internal error");
+        //     }
+        // }
 
         #endregion
 
@@ -194,10 +200,10 @@ namespace BarbarosKs.WebAPI.Managers
             };
         }
 
-        private async Task<ShipData?> GetShipFromSessionAsync(Guid shipId)
+        private async Task<ShipCombatStateDto?> GetShipFromSessionAsync(Guid shipId)
         {
             var shipDataKey = RedisKeyManager.GetShipCombatStateKey(shipId);
-            var shipData = await redisManager.GetAsync<ShipData>(shipDataKey);
+            var shipData = await redisManager.GetAsync<ShipCombatStateDto>(shipDataKey);
 
             if (shipData != null) return shipData;
 
@@ -208,31 +214,22 @@ namespace BarbarosKs.WebAPI.Managers
 
             if (shipFromDb == null) return null;
 
-            shipData = new ShipData
+            shipData = new ShipCombatStateDto
             {
                 ShipId = shipFromDb.Id,
                 PlayerId = shipFromDb.PlayerId,
-                Position = shipFromDb.Position,
-                Rotation = shipFromDb.Rotation,
                 CurrentHull = shipFromDb.CurrentHull,
                 MaxHull = shipFromDb.MaxHull,
                 CurrentVigor = shipFromDb.CurrentVigor,
                 MaxVigor = shipFromDb.MaxVigor,
-                Level = shipFromDb.Level,
-                Experience = shipFromDb.Experience,
-                Gold = shipFromDb.Gold,
-                Silver = shipFromDb.Silver,
-                ShipType = shipFromDb.Type,
                 IsInCombat = shipFromDb.IsInCombat,
-                IsDocked = shipFromDb.IsDocked,
-                IsSinking = shipFromDb.IsSinking,
                 LastActivity = DateTime.UtcNow
             };
             await redisManager.SetAsync(shipDataKey, shipData, TimeSpan.FromMinutes(30));
             return shipData;
         }
 
-        private async Task UpdateShipInSessionAsync(Guid shipId, ShipData shipData)
+        private async Task UpdateShipInSessionAsync(Guid shipId, ShipCombatStateDto shipData)
         {
             var shipDataKey = RedisKeyManager.GetShipCombatStateKey(shipId);
             await redisManager.SetAsync(shipDataKey, shipData, TimeSpan.FromMinutes(30));
@@ -261,66 +258,66 @@ namespace BarbarosKs.WebAPI.Managers
         /// <summary>
         /// Heal ability
         /// </summary>
-        private async Task<CombatResult> ProcessHealAbilityAsync(ShipData ship, ShipStatsDto stats)
-        {
-            var healAmount = (int)(stats.HealingPower * 1.5f);
-
-            // Update ship in Redis
-            await UpdateShipInSessionAsync(ship.ShipId, ship);
-
-            // await BroadcastCombatEventAsync(new CombatEvent
-            // {
-            //     EventType = "Heal",
-            //     AttackerShipId = ship.ShipId,
-            //     TargetShipId = ship.ShipId,
-            //     Damage = -healAmount, // Negative for healing
-            //     Timestamp = DateTime.UtcNow
-            // });
-
-            return CombatResult.Success(new DamageCalculation { FinalDamage = healAmount });
-        }
+        // private async Task<CombatResult> ProcessHealAbilityAsync(ShipData ship, ShipStatsDto stats)
+        // {
+        //     var healAmount = (int)(stats.HealingPower * 1.5f);
+        //
+        //     // Update ship in Redis
+        //     await UpdateShipInSessionAsync(ship.ShipId, ship);
+        //
+        //     // await BroadcastCombatEventAsync(new CombatEvent
+        //     // {
+        //     //     EventType = "Heal",
+        //     //     AttackerShipId = ship.ShipId,
+        //     //     TargetShipId = ship.ShipId,
+        //     //     Damage = -healAmount, // Negative for healing
+        //     //     Timestamp = DateTime.UtcNow
+        //     // });
+        //
+        //     return CombatResult.Success(new DamageCalculation { FinalDamage = healAmount });
+        // }
 
         /// <summary>
         /// Rage ability - damage boost
         /// </summary>
-        private async Task<CombatResult> ProcessRageAbilityAsync(ShipData ship, ShipStatsDto stats)
-        {
-            // Apply temporary buff (would need buff system)
-
-            // Update ship in Redis
-            await UpdateShipInSessionAsync(ship.ShipId, ship);
-
-            // await BroadcastCombatEventAsync(new CombatEvent
-            // {
-            //     EventType = "Rage",
-            //     AttackerShipId = ship.ShipId,
-            //     TargetShipId = ship.ShipId,
-            //     Timestamp = DateTime.UtcNow
-            // });
-
-            return CombatResult.Success();
-        }
-
-        /// <summary>
-        /// Shield ability - damage reduction
-        /// </summary>
-        private async Task<CombatResult> ProcessShieldAbilityAsync(ShipData ship, ShipStatsDto stats)
-        {
-            // Apply temporary shield (would need buff system)
-
-            // Update ship in Redis
-            await UpdateShipInSessionAsync(ship.ShipId, ship);
-
-            // await BroadcastCombatEventAsync(new CombatEvent
-            // {
-            //     EventType = "Shield",
-            //     AttackerShipId = ship.ShipId,
-            //     TargetShipId = ship.ShipId,
-            //     Timestamp = DateTime.UtcNow
-            // });
-
-            return CombatResult.Success();
-        }
+        // private async Task<CombatResult> ProcessRageAbilityAsync(ShipData ship, ShipStatsDto stats)
+        // {
+        //     // Apply temporary buff (would need buff system)
+        //
+        //     // Update ship in Redis
+        //     await UpdateShipInSessionAsync(ship.ShipId, ship);
+        //
+        //     // await BroadcastCombatEventAsync(new CombatEvent
+        //     // {
+        //     //     EventType = "Rage",
+        //     //     AttackerShipId = ship.ShipId,
+        //     //     TargetShipId = ship.ShipId,
+        //     //     Timestamp = DateTime.UtcNow
+        //     // });
+        //
+        //     return CombatResult.Success();
+        // }
+        //
+        // /// <summary>
+        // /// Shield ability - damage reduction
+        // /// </summary>
+        // private async Task<CombatResult> ProcessShieldAbilityAsync(ShipData ship, ShipStatsDto stats)
+        // {
+        //     // Apply temporary shield (would need buff system)
+        //
+        //     // Update ship in Redis
+        //     await UpdateShipInSessionAsync(ship.ShipId, ship);
+        //
+        //     // await BroadcastCombatEventAsync(new CombatEvent
+        //     // {
+        //     //     EventType = "Shield",
+        //     //     AttackerShipId = ship.ShipId,
+        //     //     TargetShipId = ship.ShipId,
+        //     //     Timestamp = DateTime.UtcNow
+        //     // });
+        //
+        //     return CombatResult.Success();
+        // }
 
         #endregion
     }
