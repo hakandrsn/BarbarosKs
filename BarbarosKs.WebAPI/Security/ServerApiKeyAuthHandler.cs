@@ -2,23 +2,24 @@
 
 namespace BarbarosKs.WebAPI.Security;
 
-public class ServerSecretRequirement : IAuthorizationRequirement { }
+public class ServerApiKeyRequirement : IAuthorizationRequirement { }
 
-public class ServerSecretAuthHandler(IConfiguration configuration) : AuthorizationHandler<ServerSecretRequirement>
+public class ServerApiKeyAuthHandler(IConfiguration configuration) : AuthorizationHandler<ServerApiKeyRequirement>
 {
     private readonly IConfiguration _configuration = configuration;
 
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ServerSecretRequirement requirement)
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ServerApiKeyRequirement requirement)
     {
         // Gelen isteğin Header'larını kontrol et
         var httpContext = (context.Resource as HttpContext)!;
-        if (!httpContext.Request.Headers.TryGetValue("X-Server-Secret", out var secretFromRequest))
+        if (!httpContext.Request.Headers.TryGetValue("X-Server-Api-Key", out var apiKeyFromRequest))
             return Task.CompletedTask;
+            
         // appsettings'deki anahtarı al
-        var correctSecret = _configuration["ServerToServerSecret"];
+        var correctApiKey = _configuration["ServerApiKey"];
 
         // Eğer istekteki anahtar ile bizim anahtarımız eşleşiyorsa, yetki ver.
-        if (secretFromRequest.ToString() == correctSecret)
+        if (!string.IsNullOrEmpty(correctApiKey) && apiKeyFromRequest.ToString() == correctApiKey)
         {
             context.Succeed(requirement);
         }

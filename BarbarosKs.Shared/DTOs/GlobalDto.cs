@@ -7,7 +7,7 @@ namespace BarbarosKs.Shared.DTOs
     {
         public bool Success { get; set; }
         public string Message { get; set; } = string.Empty;
-        public T Data { get; set; }
+        public T Data { get; set; } = default!;
         public List<string> Errors { get; set; } = new List<string>();
 
         // Başarılı response için static factory method

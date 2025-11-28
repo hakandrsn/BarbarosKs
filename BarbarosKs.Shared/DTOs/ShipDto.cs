@@ -8,7 +8,7 @@ namespace BarbarosKs.Shared.DTOs
     
     public class CreateShipRequestDto
     {
-        public string ShipName { get; set; }
+        public string ShipName { get; set; } = string.Empty;
         public ShipType ShipType { get; set; }
     }
     /// <summary>

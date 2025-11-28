@@ -6,19 +6,19 @@ namespace BarbarosKs.Shared.DTOs
     public class CannonballDto
     {
         public int Code { get; set; }
-        public string Name { get; set; }
-        public string Description { get; set; }
-        public string IconName { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string IconName { get; set; } = string.Empty;
         public int BaseDamage { get; set; }
         public float RangeBonus { get; set; }
         public float CriticalChanceBonus { get; set; }
         public int PurchasePrice { get; set; }
         public int SellPrice { get; set; }
         public int RequiredLevel { get; set; }
-        public string Rarity { get; set; } // Enum'ı string olarak göndermek en kolayıdır
+        public string Rarity { get; set; } = string.Empty; // Enum'ı string olarak göndermek en kolayıdır
         public int MaxStackSize { get; set; }
         public int Weight { get; set; }
-        public string SpecialEffectsJson { get; set; }
+        public string SpecialEffectsJson { get; set; } = "{}";
     }
 
     /// <summary>

@@ -126,12 +126,10 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddSingleton<IAuthorizationHandler, ServerSecretAuthHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, ServerApiKeyAuthHandler>();
 builder.Services.AddAuthorization(options =>
 {
-    // "IsServer" adında yeni bir politika oluşturuyoruz.
-    // Bu politika, ServerSecretRequirement'ı ve dolayısıyla ServerSecretAuthHandler'ı kullanır.
-    options.AddPolicy("IsServer", policy => policy.Requirements.Add(new ServerSecretRequirement()));
+    options.AddPolicy("IsServer", policy => policy.Requirements.Add(new ServerApiKeyRequirement()));
 });
 
 // CORS yapılandırması
@@ -159,6 +157,7 @@ builder.Services.AddScoped<ICannonballService, CannonballService>();
 builder.Services.AddScoped<ICrewService, CrewService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemService, ItemService>();
+builder.Services.AddScoped<ISyncService, SyncService>();
 
 // Redis Infrastructure
 builder.Services.AddSingleton<BarbarosKs.WebAPI.Redis.RedisManager>();
