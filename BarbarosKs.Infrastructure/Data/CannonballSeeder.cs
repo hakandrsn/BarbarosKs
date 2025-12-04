@@ -82,7 +82,8 @@ namespace BarbarosKs.Infrastructure.Data
                 logger.LogInformation("🔄 Test cannonball'ları ship'e ekleniyor: {ShipId}", shipId);
 
                 var ship = await context.Ships
-                    .Include(s => s.ShipCannonballs)
+                    .Include(s => s.Inventory)
+                    .ThenInclude(i => i.Item)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -110,7 +111,7 @@ namespace BarbarosKs.Infrastructure.Data
 
                     if (cannonballType != null)
                     {
-                        ship.AddCannonballs(cannonballType.Id, quantity);
+                        ship.AddCannonballs(cannonballType.Code, quantity);
                         logger.LogDebug("📦 Test cannonball eklendi: {Name} x{Quantity}", cannonballType.Name, quantity);
                     }
                 }
@@ -119,8 +120,8 @@ namespace BarbarosKs.Infrastructure.Data
                 var firstCannonball = ship.GetAvailableCannonballs().FirstOrDefault();
                 if (firstCannonball != null)
                 {
-                    ship.SetActiveCannonball(firstCannonball.CannonballCode);
-                    logger.LogInformation("🎯 Aktif cannonball ayarlandı: {CannonballName}", firstCannonball.Cannonballs?.Name);
+                    ship.SetActiveCannonball(firstCannonball.ItemCode);
+                    logger.LogInformation("🎯 Aktif cannonball ayarlandı: {CannonballName}", firstCannonball.Item?.Name);
                 }
 
                 await context.SaveChangesAsync();
@@ -133,4 +134,4 @@ namespace BarbarosKs.Infrastructure.Data
             }
         }
     }
-} 
+}

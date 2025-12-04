@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using System.Linq;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -15,11 +17,13 @@ namespace BarbarosKs.WebAPI.Controllers
     {
         private readonly ILogger<SystemController> _logger;
         private readonly IConnectionMultiplexer _redis;
+        private readonly BarbarosKs.Infrastructure.Data.GameDbContext _context;
 
-        public SystemController(ILogger<SystemController> logger, IConnectionMultiplexer redis)
+        public SystemController(ILogger<SystemController> logger, IConnectionMultiplexer redis, BarbarosKs.Infrastructure.Data.GameDbContext context)
         {
             _logger = logger;
             _redis = redis;
+            _context = context;
         }
 
         /// <summary>
@@ -424,6 +428,38 @@ namespace BarbarosKs.WebAPI.Controllers
                 _logger.LogError(ex, "Player sessions cache alınırken hata oluştu");
                 return StatusCode(500,
                     ApiResponse<RedisPlayerSessionsDto>.ErrorResult("Player sessions cache alınamadı"));
+            }
+        }
+
+        [HttpPost("cleanup-inventory")]
+        public async Task<ActionResult<ApiResponse<object>>> CleanupInventory()
+        {
+            try
+            {
+                var duplicates = await _context.ShipItems
+                    .GroupBy(x => new { x.ShipId, x.Location, x.SlotIndex })
+                    .Where(g => g.Count() > 1)
+                    .Select(g => new { Key = g.Key, Items = g.ToList() })
+                    .ToListAsync();
+
+                int deletedCount = 0;
+                foreach (var group in duplicates)
+                {
+                    // Keep the one with the highest quantity, or the first one created (if we had creation date, but we don't, so just pick one)
+                    var keep = group.Items.OrderByDescending(x => x.Quantity).First();
+                    var remove = group.Items.Where(x => x.Id != keep.Id).ToList();
+
+                    _context.ShipItems.RemoveRange(remove);
+                    deletedCount += remove.Count;
+                }
+
+                await _context.SaveChangesAsync();
+                return Ok(ApiResponse<object>.SuccessResult(new { DeletedCount = deletedCount }, $"Cleaned up {deletedCount} duplicate items."));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error cleaning up inventory");
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Error cleaning up inventory"));
             }
         }
     }

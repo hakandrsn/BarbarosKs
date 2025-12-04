@@ -225,14 +225,13 @@ namespace BarbarosKs.Infrastructure.Services
         /// </summary>
         public async Task<IEnumerable<ShipCannonballInventoryDto>> GetShipCannonballInventoryAsync(Guid shipId)
         {
-            var inventory = await context.Ships
-                .Where(s => s.Id == shipId)
-                .SelectMany(s => s.ShipCannonballs)
-                .Where(scb => scb.Quantity > 0)
-                .Select(scb => new ShipCannonballInventoryDto
+            // Unified Inventory: Query ShipItems with Location == AmmoSlot
+            var inventory = await context.ShipItems
+                .Where(si => si.ShipId == shipId && si.Location == ItemLocation.AmmoSlot && si.Quantity > 0)
+                .Select(si => new ShipCannonballInventoryDto
                 {
-                    Quantity = scb.Quantity,
-                    CannonballCode = scb.CannonballCode,
+                    Quantity = si.Quantity,
+                    CannonballCode = si.ItemCode,
                 })
                 .ToListAsync();
 
@@ -247,7 +246,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await context.Ships
-                    .Include(s => s.ShipCannonballs)
+                    .Include(s => s.Inventory)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -265,6 +264,7 @@ namespace BarbarosKs.Infrastructure.Services
                     return false;
                 }
 
+                // Use Ship's method which now uses Inventory
                 var success = ship.AddCannonballs(cannonballCode, quantity);
                 if (success)
                 {
@@ -297,7 +297,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await context.Ships
-                    .Include(s => s.ShipCannonballs)
+                    .Include(s => s.Inventory)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -331,7 +331,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await context.Ships
-                    .Include(s => s.ShipCannonballs)
+                    .Include(s => s.Inventory)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -363,8 +363,7 @@ namespace BarbarosKs.Infrastructure.Services
             try
             {
                 var ship = await context.Ships
-                    .Include(s => s.ShipCannonballs)
-                    .ThenInclude(ci => ci.CannonballCode)
+                    .Include(s => s.Inventory)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -454,8 +453,8 @@ namespace BarbarosKs.Infrastructure.Services
                 using var scope = _scopeFactory.CreateScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-                var inventory = await dbContext.ShipCannonballs
-                    .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.CannonballCode == cannonballCode);
+                var inventory = await dbContext.ShipItems
+                    .FirstOrDefaultAsync(sci => sci.ShipId == shipId && sci.ItemCode == cannonballCode && sci.Location == ItemLocation.AmmoSlot);
 
                 if (inventory == null)
                 {
@@ -464,7 +463,7 @@ namespace BarbarosKs.Infrastructure.Services
                     return false;
                 }
 
-                inventory.UpdateQuantity(quantity);
+                inventory.SetQuantity(quantity);
                 await dbContext.SaveChangesAsync();
 
                 _logger.LogDebug(
@@ -520,7 +519,8 @@ namespace BarbarosKs.Infrastructure.Services
                 var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
                 var ship = await context.Ships
-                    .Include(s => s.Equipment)
+                    .Include(s => s.Inventory)
+                    .ThenInclude(i => i.Item)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -529,29 +529,7 @@ namespace BarbarosKs.Infrastructure.Services
                     return new CannonballBonuses();
                 }
 
-                // Aktif cannonball slot'unu bul
-                var activeCannonballSlot = ship.Equipment
-                    .FirstOrDefault(e => e.SlotType == EquipmentSlotType.ActiveCannonball);
-
-                if (activeCannonballSlot?.ItemCode == null)
-                {
-                    return new CannonballBonuses();
-                }
-
-                // Item'dan cannonball type'ını bul
-                var item = await context.Items
-                    .FirstOrDefaultAsync(i => i.Code == activeCannonballSlot.ItemCode);
-
-                if (item == null)
-                {
-                    return new CannonballBonuses();
-                }
-
-                // Cannonball type'ını bul ve bonusları getir
-                var cannonballType = await context.Cannonballs
-                    .FirstOrDefaultAsync(ct => ct.Code == item.Code);
-
-                return cannonballType?.GetBonuses() ?? new CannonballBonuses();
+                return ship.GetCannonballBonuses();
             }
             catch (Exception ex)
             {

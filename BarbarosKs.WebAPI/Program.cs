@@ -218,6 +218,9 @@ using (var scope = app.Services.CreateScope())
     // Seed servers for connection management
     await ServerSeeder.SeedAsync(context, logger);
     
+    // Seed cannonballs to Items table (Unified Inventory)
+    await ItemSeeder.SeedCannonballs(context);
+    
     // Seed cannonball types
     // await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
     // await RoleSeeder.SeedRolesAsync(context, logger);

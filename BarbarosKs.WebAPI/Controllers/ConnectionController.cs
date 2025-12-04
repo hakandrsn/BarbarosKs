@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using BarbarosKs.WebAPI.Metrics;
 using Microsoft.AspNetCore.Authorization;
-
+using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -44,7 +44,7 @@ namespace BarbarosKs.WebAPI.Controllers
                 var ship = await context.Ships
                     .AsNoTracking()
                     .Include(s => s.Player)
-                    .Include(c => c.ShipCannonballs)
+                    .Include(c => c.Inventory) // Unified Inventory
                     .FirstOrDefaultAsync(s => s.Id == request.ShipId && s.Player.AccountId == accountId.Value);
 
                 if (ship == null)
@@ -97,11 +97,13 @@ namespace BarbarosKs.WebAPI.Controllers
                         RotationZ = ship.RotationZ,
                         RotationW = ship.RotationW,
                         ActiveCannonballCode = ship.ActiveCannonballCode,
-                        Cannonballs = ship.ShipCannonballs.Select(c => new ShipCannonballInventoryDto
-                        {
-                            CannonballCode = c.CannonballCode,
-                            Quantity = c.Quantity
-                        }).ToList()
+                        Cannonballs = ship.Inventory
+                            .Where(i => i.Location == ItemLocation.AmmoSlot && i.Quantity > 0)
+                            .Select(c => new ShipCannonballInventoryDto
+                            {
+                                CannonballCode = c.ItemCode,
+                                Quantity = c.Quantity
+                            }).ToList()
                     };
                     await redisManager.SetAsync(shipStateKey, shipData, TimeSpan.FromHours(24));
                 }

@@ -6,12 +6,15 @@ namespace BarbarosKs.Infrastructure.Data
     public class GameDbContext(DbContextOptions<GameDbContext> options) : DbContext(options)
     {
         // --- Veritabanı Tablolarımızı Temsil Eden DbSet'ler ---
+        public DbSet<ItemLog> ItemLogs { get; set; }
         public DbSet<Account> Accounts { get; set; }
         public DbSet<Player> Players { get; set; }
         public DbSet<Ship> Ships { get; set; }
         public DbSet<Item> Items { get; set; }
-        public DbSet<InventoryItem> InventoryItems { get; set; }
-        public DbSet<EquipmentSlot> EquipmentSlots { get; set; }
+        
+        // Unified Inventory
+        public DbSet<ShipItem> ShipItems { get; set; }
+
         public DbSet<Recipe> Recipes { get; set; }
         public DbSet<RecipeIngredient> RecipeIngredients { get; set; } // Eklendi
         public DbSet<Role> Roles { get; set; }
@@ -24,7 +27,6 @@ namespace BarbarosKs.Infrastructure.Data
 
         // Cannonball System
         public DbSet<Cannonballs> Cannonballs { get; set; }
-        public DbSet<ShipCannonballs> ShipCannonballs { get; set; }
 
         // Crew System
         public DbSet<CrewType> CrewTypes { get; set; }
@@ -59,9 +61,6 @@ namespace BarbarosKs.Infrastructure.Data
             modelBuilder.Entity<Server>(e => e.HasIndex(s => s.IsHealthy));
             modelBuilder.Entity<Server>(e => e.HasIndex(s => s.Region));
 
-            // InventoryItem için unique constraint kaldırıldı - stack-based sistem için
-            // modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());
-
             // ===================================================================
             // === İLİŞKİ TANIMLAMALARI (RELATIONSHIPS) ===
             // ===================================================================
@@ -88,12 +87,17 @@ namespace BarbarosKs.Infrastructure.Data
                 .IsRequired(false) // <-- YENİ EKLENEN SATIR: Bu alanın boş olabileceğini belirtiyoruz.
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // Ship <=> Hold/Inventory (Bire Çok)
+            // Ship <=> Inventory (Bire Çok) - Unified Inventory
             modelBuilder.Entity<Ship>()
-                .HasMany(s => s.Hold)
+                .HasMany(s => s.Inventory)
                 .WithOne(i => i.Ship)
                 .HasForeignKey(i => i.ShipId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Constraint: Same slot in same location cannot have multiple items
+            modelBuilder.Entity<ShipItem>()
+                .HasIndex(x => new { x.ShipId, x.Location, x.SlotIndex })
+                .IsUnique();
 
             // Player <=> Friends (Çoka Çok - Ara Tablo ile)
             modelBuilder.Entity<PlayerFriend>(e =>
@@ -157,29 +161,6 @@ namespace BarbarosKs.Infrastructure.Data
 
                 // Name field için unique index (aynı isimde cannonball olmasın)
                 entity.HasIndex(ct => ct.Name).IsUnique();
-            });
-
-            // ShipCannonballInventory configurations
-            modelBuilder.Entity<ShipCannonballs>(entity =>
-            {
-                entity.HasKey(sc => new { sc.ShipId, sc.CannonballCode }); // Composite Key
-                entity.Property(sci => sci.Quantity).IsRequired();
-
-                // Foreign key relationships
-                entity.HasOne(sci => sci.Ship)
-                    .WithMany(s => s.ShipCannonballs)
-                    .HasForeignKey(sci => sci.ShipId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(sci => sci.Cannonballs) // ShipCannonballs, bir Cannonballs'a sahiptir.
-                    .WithMany() // Cannonballs'ın ters bir koleksiyonu yoktur.
-                    .HasForeignKey(sci =>
-                        sci.CannonballCode) // Yabancı anahtar olarak 'CannonballCode' kolonunu kullan.
-                    .HasPrincipalKey(c => c.Code) // Bu anahtarı, Cannonballs tablosundaki 'Code' kolonuna bağla.
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                // Composite unique index - Bir ship'te aynı cannonball tipinden sadece bir kayıt olsun
-                entity.HasIndex(sci => new { sci.ShipId, sci.CannonballCode }).IsUnique();
             });
 
             // CrewType configurations

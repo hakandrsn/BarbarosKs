@@ -40,12 +40,11 @@ namespace BarbarosKs.Infrastructure.Services
 
                 _logger.LogInformation("📊 Player stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}", playerId, shipId);
                 
-                // Gemi ve equipment'lerini DB'den al
+                // Gemi ve inventory'sini DB'den al (Unified Inventory)
                 var ship = await context.Ships
-                    .Include(s => s.Equipment)
-                        .ThenInclude(e => e.Item)
+                    .Include(s => s.Inventory)
+                        .ThenInclude(i => i.Item)
                     .Include(s => s.Crew)
-                    .Include(s => s.ShipCannonballs)
                     .FirstOrDefaultAsync(s => s.Id == shipId && s.PlayerId == playerId);
 
                 if (ship == null)
@@ -56,7 +55,7 @@ namespace BarbarosKs.Infrastructure.Services
                 // Cannonball bonusları hesapla
                 var cannonballBonuses = ship.GetCannonballBonuses();
                 var activeCannonball = ship.GetActiveCannonball();
-                var activeCannonballType = activeCannonball?.Cannonballs;
+                var activeCannonballType = activeCannonball?.Item; // Item property'si artık Item entity'sini tutuyor
 
                 // Tüm stat'ları hesapla
                 var calculatedStats = new PlayerCalculatedStatsDto
@@ -202,4 +201,4 @@ namespace BarbarosKs.Infrastructure.Services
 
         #endregion
     }
-} 
+}

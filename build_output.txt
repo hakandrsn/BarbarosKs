@@ -1,0 +1,15 @@
+  Geri yüklenecek projeler belirleniyor...
+  C:\dev\Barbaros\GameServer\BarbarosKs.Domain\BarbarosKs.Domain.csproj geri yüklendi (157 ms içinde).
+  C:\dev\Barbaros\GameServer\BarbarosKs.Shared\BarbarosKs.Shared.csproj geri yüklendi (157 ms içinde).
+C:\dev\Barbaros\GameServer\BarbarosKs.Shared\DTOs\GlobalDto.cs(38,74): warning CS8601: Olası null başvuru ataması. [C:\dev\Barbaros\GameServer\BarbarosKs.Shared\BarbarosKs.Shared.csproj]
+  BarbarosKs.Shared -> C:\dev\Barbaros\GameServer\BarbarosKs.Shared\bin\Debug\netstandard2.1\BarbarosKs.Shared.dll
+C:\dev\Barbaros\GameServer\BarbarosKs.Domain\Entities\Ship.cs(1364,2): error CS1038: #endregion yönergesi bekleniyor [C:\dev\Barbaros\GameServer\BarbarosKs.Domain\BarbarosKs.Domain.csproj]
+
+Oluşturma BAŞARISIZ OLDU.
+
+C:\dev\Barbaros\GameServer\BarbarosKs.Shared\DTOs\GlobalDto.cs(38,74): warning CS8601: Olası null başvuru ataması. [C:\dev\Barbaros\GameServer\BarbarosKs.Shared\BarbarosKs.Shared.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.Domain\Entities\Ship.cs(1364,2): error CS1038: #endregion yönergesi bekleniyor [C:\dev\Barbaros\GameServer\BarbarosKs.Domain\BarbarosKs.Domain.csproj]
+    1 Uyarı
+    1 Hata
+
+Geçen Süre 00:00:01.26

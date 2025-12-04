@@ -5,6 +5,8 @@ using BarbarosKs.WebAPI.Managers;
 using BarbarosKs.WebAPI.Redis;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using BarbarosKs.Domain.Entities;
+using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -403,7 +405,7 @@ namespace BarbarosKs.WebAPI.Controllers
             var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
             var ship = await context.Ships
-                .Include(s => s.ShipCannonballs)
+                .Include(s => s.Inventory)
                 .FirstOrDefaultAsync(s => s.PlayerId == playerId);
 
             if (ship == null)
@@ -423,12 +425,23 @@ namespace BarbarosKs.WebAPI.Controllers
             var inventory = await activeCannonballManager.GetPlayerCannonballInventoryAsync(playerId);
             foreach (var item in inventory)
             {
-                var dbItem = ship.ShipCannonballs
-                    .FirstOrDefault(sc => sc.CannonballCode == item.CannonballCode);
+                var dbItem = ship.Inventory
+                    .FirstOrDefault(sc => sc.ItemCode == item.CannonballCode && sc.Location == ItemLocation.AmmoSlot);
 
                 if (dbItem != null)
                 {
-                    dbItem.SetQuantity(item.Quantity, int.MaxValue);
+                    dbItem.SetQuantity(item.Quantity);
+                }
+                else if (item.Quantity > 0)
+                {
+                    // Add new item if not exists
+                    ship.Inventory.Add(new ShipItem
+                    {
+                        ShipId = ship.Id,
+                        ItemCode = item.CannonballCode,
+                        Quantity = item.Quantity,
+                        Location = ItemLocation.AmmoSlot
+                    });
                 }
             }
 
@@ -449,4 +462,4 @@ namespace BarbarosKs.WebAPI.Controllers
     }
 
     #endregion
-} 
+}

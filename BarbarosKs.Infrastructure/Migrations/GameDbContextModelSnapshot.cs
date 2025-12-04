@@ -319,64 +319,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("CrewTypes");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("ItemCode")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ShipId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("SlotType")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ItemCode");
-
-                    b.HasIndex("ShipId");
-
-                    b.ToTable("EquipmentSlots");
-                });
-
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("ItemCode")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("PropertiesJson")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ShipId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ItemCode");
-
-                    b.HasIndex("ShipId");
-
-                    b.ToTable("InventoryItems");
-                });
-
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Item", b =>
                 {
                     b.Property<int>("Code")
@@ -473,6 +415,42 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("ItemLogs");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Player", b =>
@@ -949,33 +927,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("Ships");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballs", b =>
-                {
-                    b.Property<Guid>("ShipId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("CannonballCode")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("ShipId", "CannonballCode");
-
-                    b.HasIndex("CannonballCode");
-
-                    b.HasIndex("ShipId", "CannonballCode")
-                        .IsUnique();
-
-                    b.ToTable("ShipCannonballs");
-                });
-
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1074,6 +1025,43 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("ShipCrewInventories");
                 });
 
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DynamicData")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int?>("EquippedSlot")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Location")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SlotIndex")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId", "Location", "SlotIndex")
+                        .IsUnique();
+
+                    b.ToTable("ShipItems");
+                });
+
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1124,7 +1112,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Account");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
@@ -1133,26 +1121,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("Equipment")
-                        .HasForeignKey("ShipId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Item");
-
-                    b.Navigation("Ship");
-                });
-
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
-                {
-                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemCode")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("Hold")
                         .HasForeignKey("ShipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1278,26 +1247,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Player");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballs", b =>
-                {
-                    b.HasOne("BarbarosKs.Domain.Entities.Cannonballs", "Cannonballs")
-                        .WithMany()
-                        .HasForeignKey("CannonballCode")
-                        .HasPrincipalKey("Code")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("ShipCannonballs")
-                        .HasForeignKey("ShipId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Cannonballs");
-
-                    b.Navigation("Ship");
-                });
-
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
@@ -1324,6 +1273,25 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("CrewType");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipItem", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("Inventory")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
 
                     b.Navigation("Ship");
                 });
@@ -1373,11 +1341,7 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.Navigation("CrewInventory");
 
-                    b.Navigation("Equipment");
-
-                    b.Navigation("Hold");
-
-                    b.Navigation("ShipCannonballs");
+                    b.Navigation("Inventory");
                 });
 #pragma warning restore 612, 618
         }

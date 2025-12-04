@@ -23,6 +23,8 @@ namespace BarbarosKs.Shared.DTOs
         public Guid ShipId { get; set; }
         public int ItemCode { get; set; }
         public int Quantity { get; set; }
+        public string Source { get; set; } = string.Empty;
+        public string? Reason { get; set; }
     }
 
     public class MoveItemProcess

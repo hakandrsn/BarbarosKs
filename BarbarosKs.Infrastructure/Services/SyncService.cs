@@ -2,6 +2,7 @@ using BarbarosKs.Application.Interfaces;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
@@ -52,15 +53,14 @@ public class SyncService(
                             var cannonballCode = ammo.Key;
                             var quantityUsed = ammo.Value;
 
-                            // Stoktan düş
-                            var shipAmmo = await context.ShipCannonballs
-                                .FirstOrDefaultAsync(sc => sc.ShipId == update.ShipId && sc.CannonballCode == cannonballCode);
+                            // Stoktan düş (Unified Inventory)
+                            var shipAmmo = await context.ShipItems
+                                .FirstOrDefaultAsync(sc => sc.ShipId == update.ShipId && sc.ItemCode == cannonballCode && sc.Location == ItemLocation.AmmoSlot);
 
                             if (shipAmmo != null)
                             {
                                 var newQuantity = Math.Max(0, shipAmmo.Quantity - quantityUsed);
-                                // Setter private olduğu için UpdateQuantity metodunu kullanıyoruz
-                                shipAmmo.UpdateQuantity(newQuantity);
+                                shipAmmo.SetQuantity(newQuantity);
                             }
                         }
                     }

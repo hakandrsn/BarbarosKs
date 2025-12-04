@@ -63,6 +63,7 @@ BarbarosKs.Domain/Entities/CrewType.cs
 BarbarosKs.Domain/Entities/EquipmentSlot.cs
 BarbarosKs.Domain/Entities/InventoryItem.cs
 BarbarosKs.Domain/Entities/Item.cs
+BarbarosKs.Domain/Entities/ItemLog.cs
 BarbarosKs.Domain/Entities/Player.cs
 BarbarosKs.Domain/Entities/PlayerAchievement.cs
 BarbarosKs.Domain/Entities/PlayerFriend.cs
@@ -116,6 +117,8 @@ BarbarosKs.Infrastructure/Migrations/20250805055316_BksMig3.cs
 BarbarosKs.Infrastructure/Migrations/20250805055316_BksMig3.Designer.cs
 BarbarosKs.Infrastructure/Migrations/20250806110152_BksMig4.cs
 BarbarosKs.Infrastructure/Migrations/20250806110152_BksMig4.Designer.cs
+BarbarosKs.Infrastructure/Migrations/20251203185435_aralık3-21-54.cs
+BarbarosKs.Infrastructure/Migrations/20251203185435_aralık3-21-54.Designer.cs
 BarbarosKs.Infrastructure/Migrations/GameDbContextModelSnapshot.cs
 BarbarosKs.Infrastructure/Services/AuthService.cs
 BarbarosKs.Infrastructure/Services/CannonballService.cs
@@ -128,6 +131,7 @@ BarbarosKs.Infrastructure/Services/SyncService.cs
 BarbarosKs.Infrastructure/Services/TokenService.cs
 BarbarosKs.Shared/BarbarosKs.Shared.csproj
 BarbarosKs.Shared/DTOs/AchievementDto.cs
+BarbarosKs.Shared/DTOs/AddItemRequestDto.cs
 BarbarosKs.Shared/DTOs/AttackDto.cs
 BarbarosKs.Shared/DTOs/AuthDto.cs
 BarbarosKs.Shared/DTOs/CannonballDto.cs
@@ -216,6 +220,7 @@ Docs/Db.json
 global.json
 prometheus.yml
 README.md
+test_add_item.ps1
 Tests/Tests.csproj
 Tests/UnitTest1.cs
 </directory_structure>
@@ -223,349 +228,1617 @@ Tests/UnitTest1.cs
 <files>
 This section contains the contents of the repository's files.
 
-<file path="BarbarosKs.Application/Interfaces/ISyncService.cs">
-using System.Threading.Tasks;
-using BarbarosKs.Shared.DTOs;
+<file path="BarbarosKs.Domain/Entities/ItemLog.cs">
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
-namespace BarbarosKs.Application.Interfaces;
+namespace BarbarosKs.Domain.Entities;
 
-public interface ISyncService
+public class ItemLog
 {
-    Task<int> ProcessBatchSyncAsync(BatchSyncRequestDto request);
+    [Key]
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required]
+    public Guid ShipId { get; set; }
+    
+    [ForeignKey(nameof(ShipId))]
+    public Ship Ship { get; set; } = null!;
+
+    [Required]
+    public int ItemCode { get; set; }
+    
+    [ForeignKey(nameof(ItemCode))]
+    public Item Item { get; set; } = null!;
+
+    [Required]
+    public int Quantity { get; set; }
+
+    [Required]
+    [MaxLength(100)]
+    public string Source { get; set; } = string.Empty; // e.g., "BattleReward", "Pickup", "Admin"
+
+    [MaxLength(500)]
+    public string? Reason { get; set; } // e.g., "Battle ID: 123", "Found in chest"
+
+    [Required]
+    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 }
 </file>
 
-<file path="BarbarosKs.Infrastructure/Services/SyncService.cs">
-using BarbarosKs.Application.Interfaces;
-using BarbarosKs.Domain.Entities;
-using BarbarosKs.Infrastructure.Data;
-using BarbarosKs.Shared.DTOs;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
+<file path="BarbarosKs.Infrastructure/Migrations/20251203185435_aralık3-21-54.cs">
 using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore.Migrations;
 
-namespace BarbarosKs.Infrastructure.Services;
+#nullable disable
 
-public class SyncService(
-    GameDbContext context,
-    ILogger<SyncService> logger) : ISyncService
+namespace BarbarosKs.Infrastructure.Migrations
 {
-    public async Task<int> ProcessBatchSyncAsync(BatchSyncRequestDto request)
+    /// <inheritdoc />
+    public partial class aralık32154 : Migration
     {
-        if (request.Updates == null || request.Updates.Count == 0)
-            return 0;
-
-        int processedCount = 0;
-
-        // Transaction başlatıyoruz ki tüm batch güvenli bir şekilde işlensin
-        using var transaction = await context.Database.BeginTransactionAsync();
-
-        try
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
         {
-            foreach (var update in request.Updates)
-            {
-                try
+            migrationBuilder.CreateTable(
+                name: "ItemLogs",
+                columns: table => new
                 {
-                    // 1. Ship Stats Update (Hull, Vigor, Exp, Level)
-                    // Player entity'sinde Exp/Level yok, Ship entity'sinde var.
-                    var ship = await context.Ships.FindAsync(update.ShipId);
-                    if (ship != null && ship.PlayerId == update.PlayerId)
-                    {
-                        // Yeni eklediğimiz metodu kullanıyoruz
-                        // Reflection ile private set property'leri güncelle (Ship.cs'ye dokunmamak için)
-                        typeof(Ship).GetProperty("CurrentHull")?.SetValue(ship, update.CurrentHull);
-                        typeof(Ship).GetProperty("CurrentVigor")?.SetValue(ship, update.CurrentVigor);
-                        typeof(Ship).GetProperty("Experience")?.SetValue(ship, update.CurrentExp);
-                        typeof(Ship).GetProperty("Level")?.SetValue(ship, update.CurrentLevel);
-                        typeof(Ship).GetProperty("UpdatedAt")?.SetValue(ship, DateTime.UtcNow);
-                    }
-
-                    // 2. Ammo Usage Update
-                    if (update.AmmoUsage != null && update.AmmoUsage.Count > 0)
-                    {
-                        foreach (var ammo in update.AmmoUsage)
-                        {
-                            var cannonballCode = ammo.Key;
-                            var quantityUsed = ammo.Value;
-
-                            // Stoktan düş
-                            var shipAmmo = await context.ShipCannonballs
-                                .FirstOrDefaultAsync(sc => sc.ShipId == update.ShipId && sc.CannonballCode == cannonballCode);
-
-                            if (shipAmmo != null)
-                            {
-                                var newQuantity = Math.Max(0, shipAmmo.Quantity - quantityUsed);
-                                // Setter private olduğu için UpdateQuantity metodunu kullanıyoruz
-                                shipAmmo.UpdateQuantity(newQuantity);
-                            }
-                        }
-                    }
-
-                    processedCount++;
-                }
-                catch (Exception ex)
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ShipId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ItemCode = table.Column<int>(type: "integer", nullable: false),
+                    Quantity = table.Column<int>(type: "integer", nullable: false),
+                    Source = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    Timestamp = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
                 {
-                    logger.LogError(ex, "Error processing sync for Player {PlayerId}", update.PlayerId);
-                    // Tek bir oyuncudaki hata tüm batch'i patlatmasın diye burada yutabiliriz
-                    // veya transaction olduğu için throw edip hepsini geri alabiliriz.
-                    // Lazy sync mantığında genelde "best effort" çalışılır, o yüzden loglayıp devam ediyoruz.
-                }
-            }
+                    table.PrimaryKey("PK_ItemLogs", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ItemLogs_Items_ItemCode",
+                        column: x => x.ItemCode,
+                        principalTable: "Items",
+                        principalColumn: "Code",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ItemLogs_Ships_ShipId",
+                        column: x => x.ShipId,
+                        principalTable: "Ships",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
 
-            await context.SaveChangesAsync();
-            await transaction.CommitAsync();
-            
-            logger.LogInformation("Batch sync completed. Processed {Count} updates.", processedCount);
-            return processedCount;
+            migrationBuilder.CreateIndex(
+                name: "IX_ItemLogs_ItemCode",
+                table: "ItemLogs",
+                column: "ItemCode");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ItemLogs_ShipId",
+                table: "ItemLogs",
+                column: "ShipId");
         }
-        catch (Exception ex)
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
         {
-            await transaction.RollbackAsync();
-            logger.LogError(ex, "Fatal error in batch sync transaction");
-            throw;
+            migrationBuilder.DropTable(
+                name: "ItemLogs");
         }
     }
 }
 </file>
 
-<file path="BarbarosKs.Shared/DTOs/PlayerStatsSyncDto.cs">
+<file path="BarbarosKs.Infrastructure/Migrations/20251203185435_aralık3-21-54.Designer.cs">
+// <auto-generated />
 using System;
-using System.Collections.Generic;
+using BarbarosKs.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+
+#nullable disable
+
+namespace BarbarosKs.Infrastructure.Migrations
+{
+    [DbContext(typeof(GameDbContext))]
+    [Migration("20251203185435_aralık3-21-54")]
+    partial class aralık32154
+    {
+        /// <inheritdoc />
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
+        {
+#pragma warning disable 612, 618
+            modelBuilder
+                .HasAnnotation("ProductVersion", "9.0.6")
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("AccountRole", b =>
+                {
+                    b.Property<Guid>("AccountsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RolesId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AccountsId", "RolesId");
+
+                    b.HasIndex("RolesId");
+
+                    b.ToTable("AccountRole");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Account", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("FailedLoginAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsEmailVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsLocked")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastLoginDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LockoutEndDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResetPasswordToken")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ResetPasswordTokenExpiry")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("VerificationToken")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("VerificationTokenExpiry")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Accounts");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.AccountLoginHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IpAddress")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsSuccessful")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LoginTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("AccountLoginHistories");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Achievement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArtifactsReward")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("ExperienceReward")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("IconUrl")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("PearlsReward")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Achievements");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Cannonballs", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<float>("AccuracyBonus")
+                        .HasColumnType("real");
+
+                    b.Property<int>("BaseDamage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<float>("CriticalChanceBonus")
+                        .HasColumnType("real");
+
+                    b.Property<float>("CriticalHitMultiplierBonus")
+                        .HasColumnType("real");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("IconName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxStackSize")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("PurchasePrice")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("RangeBonus")
+                        .HasColumnType("real");
+
+                    b.Property<int>("Rarity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SellPrice")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SpecialEffectsJson")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Cannonballs");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.CrewType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("HireCost")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InventoryStackSize")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxSlots")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MonthlySalary")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Rarity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tier")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Role", "Tier");
+
+                    b.ToTable("CrewTypes");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SlotType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("EquipmentSlots");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("InventoryItems");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Item", b =>
+                {
+                    b.Property<int>("Code")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Code"));
+
+                    b.Property<int>("CooldownSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Durability")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("EquipmentSlot")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ExpirationDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsConsumable")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsQuestItem")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTradable")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsUnique")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxDurability")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxStackSize")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Rarity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sprite")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UsageLimit")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VendorBuyPrice")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VendorSellPrice")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("ItemLogs");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Player", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActiveShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Artifacts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AvatarUrl")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastActivity")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Pearls")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StatusMessage")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique();
+
+                    b.HasIndex("ActiveShipId")
+                        .IsUnique();
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("Players");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.PlayerAchievement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AchievementKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("AchievementId");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AchievementKey");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("PlayerAchievements");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.PlayerFriend", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FriendId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PlayerId", "FriendId");
+
+                    b.HasIndex("FriendId");
+
+                    b.ToTable("PlayerFriends");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.PlayerMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId");
+
+                    b.HasIndex("SenderId");
+
+                    b.ToTable("PlayerMessages");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Recipe", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CraftingTime")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("RequiredLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResultItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResultItemQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SkillRequirement")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResultItemId");
+
+                    b.ToTable("Recipes");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.RecipeIngredient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredQuantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("RecipeIngredients");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Role", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Roles");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Server", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<int>("CurrentPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("CurrentPlayers");
+
+                    b.Property<string>("HostName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("HostName");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsHealthy")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IsHealthy");
+
+                    b.Property<DateTime?>("LastHeartbeat")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("LastHeartbeat");
+
+                    b.Property<int>("MaxPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("MaxPlayers");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Name");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("Port");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("Region");
+
+                    b.Property<string>("ServerType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("ServerType");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UpdatedAt");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("IsHealthy");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Region");
+
+                    b.HasIndex("HostName", "Port")
+                        .IsUnique();
+
+                    b.ToTable("Servers");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Ship", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ActiveCannonballCode")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("Armor")
+                        .HasColumnType("real");
+
+                    b.Property<float>("AttackPower")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Cooldown")
+                        .HasColumnType("real");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<float>("CriticalHitChance")
+                        .HasColumnType("real");
+
+                    b.Property<float>("CriticalHitMultiplier")
+                        .HasColumnType("real");
+
+                    b.Property<int>("CurrentHull")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CurrentVigor")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Defeats")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("DodgeChance")
+                        .HasColumnType("real");
+
+                    b.Property<int>("Experience")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("ExplorationRange")
+                        .HasColumnType("real");
+
+                    b.Property<int>("Gold")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("HealingCriticalChance")
+                        .HasColumnType("real");
+
+                    b.Property<float>("HealingCriticalMultiplier")
+                        .HasColumnType("real");
+
+                    b.Property<float>("HealingHitRate")
+                        .HasColumnType("real");
+
+                    b.Property<float>("HealingPower")
+                        .HasColumnType("real");
+
+                    b.Property<float>("HealingRange")
+                        .HasColumnType("real");
+
+                    b.Property<float>("HitRate")
+                        .HasColumnType("real");
+
+                    b.Property<int>("InventoryLength")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDocked")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsInCombat")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("Maneuverability")
+                        .HasColumnType("real");
+
+                    b.Property<float>("MaxHoldWeight")
+                        .HasColumnType("real");
+
+                    b.Property<int>("MaxHull")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxVigor")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<float>("PositionX")
+                        .HasColumnType("real");
+
+                    b.Property<float>("PositionY")
+                        .HasColumnType("real");
+
+                    b.Property<float>("PositionZ")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Range")
+                        .HasColumnType("real");
+
+                    b.Property<float>("RotationW")
+                        .HasColumnType("real");
+
+                    b.Property<float>("RotationX")
+                        .HasColumnType("real");
+
+                    b.Property<float>("RotationY")
+                        .HasColumnType("real");
+
+                    b.Property<float>("RotationZ")
+                        .HasColumnType("real");
+
+                    b.Property<int>("Silver")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("SkillCooldownReduction")
+                        .HasColumnType("real");
+
+                    b.Property<float>("SkillPower")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Speed")
+                        .HasColumnType("real");
+
+                    b.Property<int>("TotalDamageDealt")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TotalDamageTaken")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TradeCapacity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Victories")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("Ships");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballs", b =>
+                {
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CannonballCode")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ShipId", "CannonballCode");
+
+                    b.HasIndex("CannonballCode");
+
+                    b.HasIndex("ShipId", "CannonballCode")
+                        .IsUnique();
+
+                    b.ToTable("ShipCannonballs");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Experience")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Fatigue")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("HiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsInjured")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOnDuty")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastWorkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Loyalty")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Morale")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Salary")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("ShipCrew");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrewInventory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CrewTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CrewTypeId");
+
+                    b.HasIndex("ShipId", "CrewTypeId")
+                        .IsUnique();
+
+                    b.ToTable("ShipCrewInventories");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("ShipLogs");
+                });
+
+            modelBuilder.Entity("AccountRole", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RolesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.AccountLoginHistory", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Account", "Account")
+                        .WithMany("LoginHistory")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("Equipment")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("Hold")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany()
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Player", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Account", "Account")
+                        .WithOne("Player")
+                        .HasForeignKey("BarbarosKs.Domain.Entities.Player", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "ActiveShip")
+                        .WithOne()
+                        .HasForeignKey("BarbarosKs.Domain.Entities.Player", "ActiveShipId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Account");
+
+                    b.Navigation("ActiveShip");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.PlayerAchievement", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Achievement", "Achievement")
+                        .WithMany("Players")
+                        .HasForeignKey("AchievementKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Player", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Achievement");
+
+                    b.Navigation("Player");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.PlayerFriend", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Player", "Friend")
+                        .WithMany()
+                        .HasForeignKey("FriendId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Player", "Player")
+                        .WithMany("Friends")
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Friend");
+
+                    b.Navigation("Player");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.PlayerMessage", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Player", "Recipient")
+                        .WithMany("ReceivedMessages")
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Player", "Sender")
+                        .WithMany("SentMessages")
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Recipe", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "ResultItem")
+                        .WithMany()
+                        .HasForeignKey("ResultItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ResultItem");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.RecipeIngredient", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Recipe", "Recipe")
+                        .WithMany("Ingredients")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Recipe");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Ship", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Player", "Player")
+                        .WithMany("Ships")
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Player");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballs", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Cannonballs", "Cannonballs")
+                        .WithMany()
+                        .HasForeignKey("CannonballCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("ShipCannonballs")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cannonballs");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("Crew")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrewInventory", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.CrewType", "CrewType")
+                        .WithMany()
+                        .HasForeignKey("CrewTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany("CrewInventory")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CrewType");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipLog", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany()
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Account", b =>
+                {
+                    b.Navigation("LoginHistory");
+
+                    b.Navigation("Player");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Achievement", b =>
+                {
+                    b.Navigation("Players");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Player", b =>
+                {
+                    b.Navigation("Friends");
+
+                    b.Navigation("ReceivedMessages");
+
+                    b.Navigation("SentMessages");
+
+                    b.Navigation("Ships");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Recipe", b =>
+                {
+                    b.Navigation("Ingredients");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Ship", b =>
+                {
+                    b.Navigation("Crew");
+
+                    b.Navigation("CrewInventory");
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("Hold");
+
+                    b.Navigation("ShipCannonballs");
+                });
+#pragma warning restore 612, 618
+        }
+    }
+}
+</file>
+
+<file path="BarbarosKs.Shared/DTOs/AddItemRequestDto.cs">
+using System;
+using System.ComponentModel.DataAnnotations;
 
 namespace BarbarosKs.Shared.DTOs
 {
-    public class PlayerStatsSyncDto
+    public class AddItemRequestDto
     {
-        public Guid PlayerId { get; set; }
+        [Required]
         public Guid ShipId { get; set; }
-        
-        // Stats to sync
-        public int CurrentHull { get; set; }
-        public int CurrentVigor { get; set; }
-        public int CurrentExp { get; set; }
-        public int CurrentLevel { get; set; }
-        
-        // Ammo usage (Dictionary<CannonballCode, Quantity>)
-        public Dictionary<int, int> AmmoUsage { get; set; } = new Dictionary<int, int>();
-        
-        // Fuel/Resources usage can be added here
-    }
 
-    public class BatchSyncRequestDto
-    {
-        public List<PlayerStatsSyncDto> Updates { get; set; } = new List<PlayerStatsSyncDto>();
+        [Required]
+        public int ItemCode { get; set; }
+
+        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be greater than 0")]
+        public int Quantity { get; set; }
+
+        [Required]
+        [MaxLength(100)]
+        public string Source { get; set; } = string.Empty;
+
+        [MaxLength(500)]
+        public string? Reason { get; set; }
     }
 }
 </file>
 
-<file path="BarbarosKs.WebAPI/build_log_ascii_13.txt">
-Geri y??klenecek projeler belirleniyor...
-  Geri y??kleme i??in t??m projeler g??ncel.
-  BarbarosKs.Shared -> C:\dev\Barbaros\GameServer\BarbarosKs.Shared\bin\Debug\netstandard2.1\BarbarosKs.Shared.dll
-  BarbarosKs.Domain -> C:\dev\Barbaros\GameServer\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.dll
-  BarbarosKs.Application -> C:\dev\Barbaros\GameServer\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Application.dll
-  BarbarosKs.Infrastructure -> C:\dev\Barbaros\GameServer\BarbarosKs.Infrastructure\bin\Debug\net8.0\BarbarosKs.Infrastructure.dll
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(58,44): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(98,60): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(37,33): warning CS8619: 'string?[]' t??r??ndeki de??erdeki ba??vuru t??rlerinin bo?? de??er atanabilirli??i 'string[]' hedef t??r?? ile e??le??miyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(54,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(59,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SpawnManager.cs(31,65): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(161,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(202,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(212,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(221,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(230,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(239,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(290,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(48,73): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,90): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,98): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(166,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(393,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(194,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(416,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(226,30): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(485,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(261,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(272,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(514,61): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(533,50): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(539,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(586,48): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(327,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(328,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(338,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(339,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\AmmoManager.cs(122,43): warning CS8604: 'int int.Parse(string s)' i??indeki 's' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(617,65): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(35,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(38,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(41,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(18,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(393,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(394,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(404,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(405,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(68,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(70,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(72,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(786,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(889,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-  BarbarosKs.WebAPI -> C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.WebAPI.dll
+<file path="test_add_item.ps1">
+param (
+    [string]$ShipId = "YOUR_SHIP_ID_HERE",
+    [int]$ItemCode = 101,
+    [int]$Quantity = 10,
+    [string]$Source = "TestScript",
+    [string]$Reason = "Manual Verification"
+)
 
-Olu??turma ba??ar??l?? oldu.
+$baseUrl = "http://localhost:5252"
+$endpoint = "$baseUrl/api/inventory/add"
 
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(58,44): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(98,60): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(37,33): warning CS8619: 'string?[]' t??r??ndeki de??erdeki ba??vuru t??rlerinin bo?? de??er atanabilirli??i 'string[]' hedef t??r?? ile e??le??miyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(54,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(59,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SpawnManager.cs(31,65): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(161,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(202,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(212,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(221,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(230,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(239,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(290,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(48,73): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,90): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,98): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(166,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(393,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(194,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(416,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(226,30): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(485,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(261,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(272,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(514,61): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(533,50): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(539,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(586,48): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(327,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(328,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(338,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(339,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\AmmoManager.cs(122,43): warning CS8604: 'int int.Parse(string s)' i??indeki 's' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(617,65): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(35,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(38,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(41,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(18,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(393,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(394,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(404,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(405,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(68,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(70,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(72,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(786,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(889,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
-    63 Uyar??
-    0 Hata
+$body = @{
+    ShipId = $ShipId
+    ItemCode = $ItemCode
+    Quantity = $Quantity
+    Source = $Source
+    Reason = $Reason
+} | ConvertTo-Json
 
-Ge??en S??re 00:00:01.98
-</file>
+Write-Host "Sending request to $endpoint"
+Write-Host "Body: $body"
 
-<file path="BarbarosKs.WebAPI/Controllers/SyncController.cs">
-using BarbarosKs.Application.Interfaces;
-using BarbarosKs.Shared.DTOs;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using System;
-using System.Threading.Tasks;
-
-namespace BarbarosKs.WebAPI.Controllers;
-
-[ApiController]
-[Route("api/sync")]
-[Authorize(Policy = "IsServer")] // Sadece S2S Auth ile erişilebilir
-public class SyncController(
-    ISyncService syncService,
-    ILogger<SyncController> logger) : ControllerBase
-{
-    [HttpPost("batch")]
-    public async Task<IActionResult> BatchSync([FromBody] BatchSyncRequestDto request)
-    {
-        try
-        {
-            var count = await syncService.ProcessBatchSyncAsync(request);
-            return Ok(new { processed = count, message = "Batch sync completed successfully" });
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error executing batch sync");
-            return StatusCode(500, "Internal server error during sync");
-        }
-    }
+try {
+    $response = Invoke-RestMethod -Uri $endpoint -Method Post -Body $body -ContentType "application/json" -ErrorAction Stop
+    Write-Host "Success!" -ForegroundColor Green
+    Write-Host ($response | ConvertTo-Json -Depth 5)
 }
-</file>
-
-<file path="BarbarosKs.WebAPI/Security/ServerApiKeyAuthHandler.cs">
-using Microsoft.AspNetCore.Authorization;
-
-namespace BarbarosKs.WebAPI.Security;
-
-public class ServerApiKeyRequirement : IAuthorizationRequirement { }
-
-public class ServerApiKeyAuthHandler(IConfiguration configuration) : AuthorizationHandler<ServerApiKeyRequirement>
-{
-    private readonly IConfiguration _configuration = configuration;
-
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ServerApiKeyRequirement requirement)
-    {
-        // Gelen isteğin Header'larını kontrol et
-        var httpContext = (context.Resource as HttpContext)!;
-        if (!httpContext.Request.Headers.TryGetValue("X-Server-Api-Key", out var apiKeyFromRequest))
-            return Task.CompletedTask;
-            
-        // appsettings'deki anahtarı al
-        var correctApiKey = _configuration["ServerApiKey"];
-
-        // Eğer istekteki anahtar ile bizim anahtarımız eşleşiyorsa, yetki ver.
-        if (!string.IsNullOrEmpty(correctApiKey) && apiKeyFromRequest.ToString() == correctApiKey)
-        {
-            context.Succeed(requirement);
-        }
-
-        // Eğer eşleşmiyorsa veya Header yoksa, yetki verme (metot bir şey yapmadan biter).
-        return Task.CompletedTask;
+catch {
+    Write-Host "Error!" -ForegroundColor Red
+    Write-Host $_.Exception.Message
+    if ($_.Exception.Response) {
+        $reader = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+        $responseBody = $reader.ReadToEnd()
+        Write-Host "Response Body: $responseBody"
     }
 }
 </file>
@@ -616,6 +1889,18 @@ namespace BarbarosKs.Application.Interfaces
         /// </summary>
         Task InvalidateAndRecalculateStats(Guid playerId, Guid shipId);
     }
+}
+</file>
+
+<file path="BarbarosKs.Application/Interfaces/ISyncService.cs">
+using System.Threading.Tasks;
+using BarbarosKs.Shared.DTOs;
+
+namespace BarbarosKs.Application.Interfaces;
+
+public interface ISyncService
+{
+    Task<int> ProcessBatchSyncAsync(BatchSyncRequestDto request);
 }
 </file>
 
@@ -10848,19 +12133,97 @@ namespace BarbarosKs.Infrastructure.Migrations
 }
 </file>
 
-<file path="BarbarosKs.Shared/DTOs/AchievementDto.cs">
+<file path="BarbarosKs.Infrastructure/Services/SyncService.cs">
+using BarbarosKs.Application.Interfaces;
+using BarbarosKs.Domain.Entities;
+using BarbarosKs.Infrastructure.Data;
+using BarbarosKs.Shared.DTOs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using System;
-using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
-namespace BarbarosKs.Shared.DTOs
+namespace BarbarosKs.Infrastructure.Services;
+
+public class SyncService(
+    GameDbContext context,
+    ILogger<SyncService> logger) : ISyncService
 {
-    public class AchievementDto
+    public async Task<int> ProcessBatchSyncAsync(BatchSyncRequestDto request)
     {
-        public int Id { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public string? IconUrl { get; set; }
-        public DateTime UnlockedAt { get; set; }
+        if (request.Updates == null || request.Updates.Count == 0)
+            return 0;
+
+        int processedCount = 0;
+
+        // Transaction başlatıyoruz ki tüm batch güvenli bir şekilde işlensin
+        using var transaction = await context.Database.BeginTransactionAsync();
+
+        try
+        {
+            foreach (var update in request.Updates)
+            {
+                try
+                {
+                    // 1. Ship Stats Update (Hull, Vigor, Exp, Level)
+                    // Player entity'sinde Exp/Level yok, Ship entity'sinde var.
+                    var ship = await context.Ships.FindAsync(update.ShipId);
+                    if (ship != null && ship.PlayerId == update.PlayerId)
+                    {
+                        // Yeni eklediğimiz metodu kullanıyoruz
+                        // Reflection ile private set property'leri güncelle (Ship.cs'ye dokunmamak için)
+                        typeof(Ship).GetProperty("CurrentHull")?.SetValue(ship, update.CurrentHull);
+                        typeof(Ship).GetProperty("CurrentVigor")?.SetValue(ship, update.CurrentVigor);
+                        typeof(Ship).GetProperty("Experience")?.SetValue(ship, update.CurrentExp);
+                        typeof(Ship).GetProperty("Level")?.SetValue(ship, update.CurrentLevel);
+                        typeof(Ship).GetProperty("UpdatedAt")?.SetValue(ship, DateTime.UtcNow);
+                    }
+
+                    // 2. Ammo Usage Update
+                    if (update.AmmoUsage != null && update.AmmoUsage.Count > 0)
+                    {
+                        foreach (var ammo in update.AmmoUsage)
+                        {
+                            var cannonballCode = ammo.Key;
+                            var quantityUsed = ammo.Value;
+
+                            // Stoktan düş
+                            var shipAmmo = await context.ShipCannonballs
+                                .FirstOrDefaultAsync(sc => sc.ShipId == update.ShipId && sc.CannonballCode == cannonballCode);
+
+                            if (shipAmmo != null)
+                            {
+                                var newQuantity = Math.Max(0, shipAmmo.Quantity - quantityUsed);
+                                // Setter private olduğu için UpdateQuantity metodunu kullanıyoruz
+                                shipAmmo.UpdateQuantity(newQuantity);
+                            }
+                        }
+                    }
+
+                    processedCount++;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Error processing sync for Player {PlayerId}", update.PlayerId);
+                    // Tek bir oyuncudaki hata tüm batch'i patlatmasın diye burada yutabiliriz
+                    // veya transaction olduğu için throw edip hepsini geri alabiliriz.
+                    // Lazy sync mantığında genelde "best effort" çalışılır, o yüzden loglayıp devam ediyoruz.
+                }
+            }
+
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            
+            logger.LogInformation("Batch sync completed. Processed {Count} updates.", processedCount);
+            return processedCount;
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            logger.LogError(ex, "Fatal error in batch sync transaction");
+            throw;
+        }
     }
 }
 </file>
@@ -10908,101 +12271,6 @@ namespace BarbarosKs.Shared.DTOs
 }
 </file>
 
-<file path="BarbarosKs.Shared/DTOs/GlobalDto.cs">
-using System;
-using System.Collections.Generic;
-
-namespace BarbarosKs.Shared.DTOs
-{
-    public class ApiResponse<T>
-    {
-        public bool Success { get; set; }
-        public string Message { get; set; } = string.Empty;
-        public T Data { get; set; } = default!;
-        public List<string> Errors { get; set; } = new List<string>();
-
-        // Başarılı response için static factory method
-        public static ApiResponse<T> SuccessResult(T data, string message = "İşlem başarılı")
-        {
-            return new ApiResponse<T>
-            {
-                Success = true,
-                Message = message,
-                Data = data,
-                Errors = new List<string>()
-            };
-        }
-
-        // Hata response için static factory method
-        public static ApiResponse<T> ErrorResult(string message, List<string>? errors = null)
-        {
-            return new ApiResponse<T>
-            {
-                Success = false,
-                Message = message,
-                Data = default!,
-                Errors = errors ?? new List<string>()
-            };
-        }
-
-        // Info response için static factory method
-        public static ApiResponse<T> InfoResult(string message, T data = default(T))
-        {
-            return new ApiResponse<T>
-            {
-                Success = true,
-                Message = message,
-                Data = data,
-                Errors = new List<string>()
-            };
-        }
-    }
-
-    /// <summary>
-    /// Data olmayan response'lar için
-    /// </summary>
-    public class ApiResponse : ApiResponse<object>
-    {
-        public static ApiResponse SuccessResult(string message = "İşlem başarılı")
-        {
-            return new ApiResponse
-            {
-                Success = true,
-                Message = message,
-                Data = null!,
-                Errors = new List<string>()
-            };
-        }
-
-        public new static ApiResponse ErrorResult(string message, List<string>? errors = null)
-        {
-            return new ApiResponse
-            {
-                Success = false,
-                Message = message,
-                Data = null!,
-                Errors = errors ?? new List<string>()
-            };
-        }
-
-        public static ApiResponse InfoResult(string message)
-        {
-            return new ApiResponse
-            {
-                Success = true,
-                Message = message,
-                Data = null!,
-                Errors = new List<string>()
-            };
-        }
-    }
-    
-
-    
-    
-}
-</file>
-
 <file path="BarbarosKs.Shared/DTOs/InventoryDto.cs">
 using System;
 using System.Collections.Generic;
@@ -11029,6 +12297,8 @@ namespace BarbarosKs.Shared.DTOs
         public Guid ShipId { get; set; }
         public int ItemCode { get; set; }
         public int Quantity { get; set; }
+        public string Source { get; set; } = string.Empty;
+        public string? Reason { get; set; }
     }
 
     public class MoveItemProcess
@@ -11067,20 +12337,6 @@ namespace BarbarosKs.Shared.DTOs
         public int StacksUpdated { get; set; }
         public List<InventoryItemDto> CreatedStacks { get; set; } = new List<InventoryItemDto>();
         public List<InventoryItemDto> UpdatedStacks { get; set; } = new List<InventoryItemDto>();
-    }
-}
-</file>
-
-<file path="BarbarosKs.Shared/DTOs/LogDto.cs">
-using System;
-
-namespace BarbarosKs.Shared.DTOs
-{
-    public class ShipLogDto
-    {
-        public Guid Id { get; set; }
-        public string Message { get; set; } = string.Empty;
-        public DateTime Timestamp { get; set; }
     }
 }
 </file>
@@ -11124,6 +12380,36 @@ namespace BarbarosKs.Shared.DTOs
         /// Client ip adress
         /// </summary>
         public string ClientIpAddress  { get; set; } = string.Empty; 
+    }
+}
+</file>
+
+<file path="BarbarosKs.Shared/DTOs/PlayerStatsSyncDto.cs">
+using System;
+using System.Collections.Generic;
+
+namespace BarbarosKs.Shared.DTOs
+{
+    public class PlayerStatsSyncDto
+    {
+        public Guid PlayerId { get; set; }
+        public Guid ShipId { get; set; }
+        
+        // Stats to sync
+        public int CurrentHull { get; set; }
+        public int CurrentVigor { get; set; }
+        public int CurrentExp { get; set; }
+        public int CurrentLevel { get; set; }
+        
+        // Ammo usage (Dictionary<CannonballCode, Quantity>)
+        public Dictionary<int, int> AmmoUsage { get; set; } = new Dictionary<int, int>();
+        
+        // Fuel/Resources usage can be added here
+    }
+
+    public class BatchSyncRequestDto
+    {
+        public List<PlayerStatsSyncDto> Updates { get; set; } = new List<PlayerStatsSyncDto>();
     }
 }
 </file>
@@ -11401,6 +12687,149 @@ namespace BarbarosKs.Shared
         public int MaxShipCount { get; set; }
     }
 }
+</file>
+
+<file path="BarbarosKs.WebAPI/build_log_ascii_13.txt">
+Geri y??klenecek projeler belirleniyor...
+  Geri y??kleme i??in t??m projeler g??ncel.
+  BarbarosKs.Shared -> C:\dev\Barbaros\GameServer\BarbarosKs.Shared\bin\Debug\netstandard2.1\BarbarosKs.Shared.dll
+  BarbarosKs.Domain -> C:\dev\Barbaros\GameServer\BarbarosKs.Domain\bin\Debug\net8.0\BarbarosKs.Domain.dll
+  BarbarosKs.Application -> C:\dev\Barbaros\GameServer\BarbarosKs.Application\bin\Debug\net8.0\BarbarosKs.Application.dll
+  BarbarosKs.Infrastructure -> C:\dev\Barbaros\GameServer\BarbarosKs.Infrastructure\bin\Debug\net8.0\BarbarosKs.Infrastructure.dll
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(58,44): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(98,60): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(37,33): warning CS8619: 'string?[]' t??r??ndeki de??erdeki ba??vuru t??rlerinin bo?? de??er atanabilirli??i 'string[]' hedef t??r?? ile e??le??miyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(54,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(59,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SpawnManager.cs(31,65): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(161,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(202,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(212,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(221,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(230,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(239,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(290,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(48,73): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,90): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,98): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(166,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(393,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(194,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(416,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(226,30): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(485,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(261,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(272,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(514,61): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(533,50): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(539,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(586,48): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(327,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(328,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(338,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(339,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\AmmoManager.cs(122,43): warning CS8604: 'int int.Parse(string s)' i??indeki 's' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(617,65): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(35,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(38,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(41,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(18,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(393,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(394,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(404,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(405,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(68,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(70,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(72,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(786,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(889,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+  BarbarosKs.WebAPI -> C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\bin\Debug\net8.0\BarbarosKs.WebAPI.dll
+
+Olu??turma ba??ar??l?? oldu.
+
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(58,44): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(98,60): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(37,33): warning CS8619: 'string?[]' t??r??ndeki de??erdeki ba??vuru t??rlerinin bo?? de??er atanabilirli??i 'string[]' hedef t??r?? ile e??le??miyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(54,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(59,47): warning CS8604: 'string Dictionary<string, string>.this[string key]' i??indeki 'key' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SpawnManager.cs(31,65): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(161,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(202,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(212,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(221,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(230,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\PlayersController.cs(239,27): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(290,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(48,73): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(140,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,42): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(153,90): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,46): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(166,98): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(166,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(393,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(194,61): warning CS8625: Null sabit de??er, bo?? de??er atanamayan ba??vuru t??r??ne d??n????t??r??lemiyor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(416,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\ConnectionController.cs(226,30): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(485,66): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(247,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(261,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(272,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(514,61): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(533,50): warning CS0618: 'RedisChannel.implicit operator RedisChannel(string)' art??k kullan??lm??yor: 'It is preferable to explicitly specify a PatternMode, or use the Literal/Pattern methods' [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(539,70): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(586,48): warning CS8604: 'void RedisManager.UpdateMemoryCache(string key, object value)' i??indeki 'value' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(315,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(327,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(328,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(338,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(339,42): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\AmmoManager.cs(122,43): warning CS8604: 'int int.Parse(string s)' i??indeki 's' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(617,65): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(35,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(38,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(41,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(18,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,33): warning CS8604: 'IEnumerable<string?> Enumerable.Select<RedisResult, string?>(IEnumerable<RedisResult> source, Func<RedisResult, string?> selector)' i??indeki 'source' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(381,72): warning CS8600: Null sabit de??eri veya olas?? null de??eri, bo?? de??er atanamaz t??re d??n????t??r??l??yor. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(393,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(394,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(404,39): warning CS8601: Olas?? null ba??vuru atamas??. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Controllers\SystemController.cs(405,44): warning CS8602: Olas?? bir null ba??vurunun ba??vurma i??lemi. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(68,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(70,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Managers\SessionManager.cs(72,9): warning CS4014: Bu ??a??r?? beklenmedi??inden, ??a??r?? tamamlanmadan ge??erli y??ntemin y??r??t??lmesi devam eder. ??a??r??n??n sonucuna 'await' i??lecini eklemeyi d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(786,41): warning CS1998: Bu zaman uyumsuz y??ntemde 'await' i??le??leri yok ve zaman uyumlu ??al????acak. 'await' i??lecini kullanarak engelleyici olmayan API ??a??r??lar??n?? beklemeyi veya 'await Task.Run(...)' kullanarak bir arka plan i?? par??ac??????nda CPU ba??lant??l?? i?? yapmay?? d??????n??n. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\Redis\RedisManager.cs(889,54): warning CS8604: 'T? JsonSerializer.Deserialize<T>(string json, JsonSerializerOptions? options = null)' i??indeki 'json' parametresi i??in olas?? null ba??vuru ba????ms??z de??i??keni. [C:\dev\Barbaros\GameServer\BarbarosKs.WebAPI\BarbarosKs.WebAPI.csproj]
+    63 Uyar??
+    0 Hata
+
+Ge??en S??re 00:00:01.98
 </file>
 
 <file path="BarbarosKs.WebAPI/Constants/Default.json">
@@ -11866,14 +13295,72 @@ namespace BarbarosKs.WebAPI.Controllers
 
 <file path="BarbarosKs.WebAPI/Controllers/InventoryController.cs">
 using Microsoft.AspNetCore.Mvc;
+using BarbarosKs.Application.Interfaces;
+using BarbarosKs.Shared.DTOs;
+
 
 namespace BarbarosKs.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/inventory")]
-public class InventoryController
+public class InventoryController(IInventoryService inventoryService) : ControllerBase
 {
-    
+    [HttpPost("add")]
+    public async Task<IActionResult> AddItem([FromBody] AddItemRequestDto request)
+    {
+        var process = new AddItemProcess
+        {
+            ShipId = request.ShipId,
+            ItemCode = request.ItemCode,
+            Quantity = request.Quantity,
+            Source = request.Source,
+            Reason = request.Reason
+        };
+
+        var result = await inventoryService.AddItemDetailed(process);
+
+        if (!result.Success)
+        {
+            return BadRequest(result);
+        }
+
+        return Ok(result);
+    }
+
+}
+</file>
+
+<file path="BarbarosKs.WebAPI/Controllers/SyncController.cs">
+using BarbarosKs.Application.Interfaces;
+using BarbarosKs.Shared.DTOs;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Threading.Tasks;
+
+namespace BarbarosKs.WebAPI.Controllers;
+
+[ApiController]
+[Route("api/sync")]
+[Authorize(Policy = "IsServer")] // Sadece S2S Auth ile erişilebilir
+public class SyncController(
+    ISyncService syncService,
+    ILogger<SyncController> logger) : ControllerBase
+{
+    [HttpPost("batch")]
+    public async Task<IActionResult> BatchSync([FromBody] BatchSyncRequestDto request)
+    {
+        try
+        {
+            var count = await syncService.ProcessBatchSyncAsync(request);
+            return Ok(new { processed = count, message = "Batch sync completed successfully" });
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error executing batch sync");
+            return StatusCode(500, "Internal server error during sync");
+        }
+    }
 }
 </file>
 
@@ -12734,6 +14221,39 @@ public static class MmoMetrics
             description: "Oyuncu giriş işleminin tamamlanma süresi");
 
 
+}
+</file>
+
+<file path="BarbarosKs.WebAPI/Security/ServerApiKeyAuthHandler.cs">
+using Microsoft.AspNetCore.Authorization;
+
+namespace BarbarosKs.WebAPI.Security;
+
+public class ServerApiKeyRequirement : IAuthorizationRequirement { }
+
+public class ServerApiKeyAuthHandler(IConfiguration configuration) : AuthorizationHandler<ServerApiKeyRequirement>
+{
+    private readonly IConfiguration _configuration = configuration;
+
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ServerApiKeyRequirement requirement)
+    {
+        // Gelen isteğin Header'larını kontrol et
+        var httpContext = (context.Resource as HttpContext)!;
+        if (!httpContext.Request.Headers.TryGetValue("X-Server-Api-Key", out var apiKeyFromRequest))
+            return Task.CompletedTask;
+            
+        // appsettings'deki anahtarı al
+        var correctApiKey = _configuration["ServerApiKey"];
+
+        // Eğer istekteki anahtar ile bizim anahtarımız eşleşiyorsa, yetki ver.
+        if (!string.IsNullOrEmpty(correctApiKey) && apiKeyFromRequest.ToString() == correctApiKey)
+        {
+            context.Succeed(requirement);
+        }
+
+        // Eğer eşleşmiyorsa veya Header yoksa, yetki verme (metot bir şey yapmadan biter).
+        return Task.CompletedTask;
+    }
 }
 </file>
 
@@ -20187,6 +21707,22 @@ namespace BarbarosKs.Infrastructure.Data
 </Project>
 </file>
 
+<file path="BarbarosKs.Shared/DTOs/AchievementDto.cs">
+using System;
+
+namespace BarbarosKs.Shared.DTOs
+{
+    public class AchievementDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string? IconUrl { get; set; }
+        public DateTime UnlockedAt { get; set; }
+    }
+}
+</file>
+
 <file path="BarbarosKs.Shared/DTOs/ConnectionDto.cs">
 using System;
 
@@ -20220,6 +21756,115 @@ namespace BarbarosKs.Shared.DTOs
         public PlayerSessionDto? PlayerSession { get; set; }
         public ShipStatsDto? ShipStats { get; set; }
         public ShipData? ShipData { get; set; }
+    }
+}
+</file>
+
+<file path="BarbarosKs.Shared/DTOs/GlobalDto.cs">
+using System;
+using System.Collections.Generic;
+
+namespace BarbarosKs.Shared.DTOs
+{
+    public class ApiResponse<T>
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public T Data { get; set; } = default!;
+        public List<string> Errors { get; set; } = new List<string>();
+
+        // Başarılı response için static factory method
+        public static ApiResponse<T> SuccessResult(T data, string message = "İşlem başarılı")
+        {
+            return new ApiResponse<T>
+            {
+                Success = true,
+                Message = message,
+                Data = data,
+                Errors = new List<string>()
+            };
+        }
+
+        // Hata response için static factory method
+        public static ApiResponse<T> ErrorResult(string message, List<string>? errors = null)
+        {
+            return new ApiResponse<T>
+            {
+                Success = false,
+                Message = message,
+                Data = default!,
+                Errors = errors ?? new List<string>()
+            };
+        }
+
+        // Info response için static factory method
+        public static ApiResponse<T> InfoResult(string message, T data = default(T))
+        {
+            return new ApiResponse<T>
+            {
+                Success = true,
+                Message = message,
+                Data = data,
+                Errors = new List<string>()
+            };
+        }
+    }
+
+    /// <summary>
+    /// Data olmayan response'lar için
+    /// </summary>
+    public class ApiResponse : ApiResponse<object>
+    {
+        public static ApiResponse SuccessResult(string message = "İşlem başarılı")
+        {
+            return new ApiResponse
+            {
+                Success = true,
+                Message = message,
+                Data = null!,
+                Errors = new List<string>()
+            };
+        }
+
+        public new static ApiResponse ErrorResult(string message, List<string>? errors = null)
+        {
+            return new ApiResponse
+            {
+                Success = false,
+                Message = message,
+                Data = null!,
+                Errors = errors ?? new List<string>()
+            };
+        }
+
+        public static ApiResponse InfoResult(string message)
+        {
+            return new ApiResponse
+            {
+                Success = true,
+                Message = message,
+                Data = null!,
+                Errors = new List<string>()
+            };
+        }
+    }
+    
+
+    
+    
+}
+</file>
+
+<file path="BarbarosKs.Shared/DTOs/LogDto.cs">
+using System;
+
+namespace BarbarosKs.Shared.DTOs
+{
+    public class ShipLogDto
+    {
+        public Guid Id { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public DateTime Timestamp { get; set; }
     }
 }
 </file>
@@ -23111,6 +24756,8 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
         var shipId = addItem.ShipId;
         var itemCode = addItem.ItemCode;
         var quantity = addItem.Quantity;
+        var source = addItem.Source;
+        var reason = addItem.Reason;
 
         var response = new AddItemResponseDto
         {
@@ -23221,6 +24868,22 @@ public class InventoryService(GameDbContext context, ILogger<InventoryService> l
 
         // Değişiklikleri kaydet
         await context.SaveChangesAsync();
+
+        // Loglama işlemi
+        if (response.TotalAdded > 0)
+        {
+            var log = new ItemLog
+            {
+                ShipId = shipId,
+                ItemCode = itemCode,
+                Quantity = response.TotalAdded,
+                Source = string.IsNullOrEmpty(source) ? "Unknown" : source,
+                Reason = reason,
+                Timestamp = DateTime.UtcNow
+            };
+            await context.ItemLogs.AddAsync(log);
+            await context.SaveChangesAsync();
+        }
 
         // Response'u güncelle
         response.Success = true;
@@ -30302,106 +31965,6 @@ namespace BarbarosKs.Infrastructure.Services
 }
 </file>
 
-<file path="BarbarosKs.Shared/DTOs/CannonballDto.cs">
-using System;
-using BarbarosKs.Shared.Enums;
-
-namespace BarbarosKs.Shared.DTOs
-{
-    public class CannonballDto
-    {
-        public int Code { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public string IconName { get; set; } = string.Empty;
-        public int BaseDamage { get; set; }
-        public float RangeBonus { get; set; }
-        public float CriticalChanceBonus { get; set; }
-        public int PurchasePrice { get; set; }
-        public int SellPrice { get; set; }
-        public int RequiredLevel { get; set; }
-        public string Rarity { get; set; } = string.Empty; // Enum'ı string olarak göndermek en kolayıdır
-        public int MaxStackSize { get; set; }
-        public int Weight { get; set; }
-        public string SpecialEffectsJson { get; set; } = "{}";
-    }
-
-    /// <summary>
-    /// Ship'in cannonball envanteri DTO'su
-    /// </summary>
-    public class ShipCannonballInventoryDto
-    {
-        public int CannonballCode { get; set; } // Hangi gülle tipi olduğu
-        public int Quantity { get; set; } // Kaç tane olduğu
-    }
-
-    public class CannonballBonuses
-    {
-        /// <summary>
-        /// Güllenin temel hasarı. Geminin saldırı gücüne eklenir.
-        /// </summary>
-        public int DamageBonus { get; set; }
-
-        /// <summary>
-        /// Güllenin menzil bonusu.
-        /// </summary>
-        public float RangeBonus { get; set; }
-
-        /// <summary>
-        /// Güllenin isabet oranı bonusu.
-        /// </summary>
-        public float AccuracyBonus { get; set; }
-
-        /// <summary>
-        /// Güllenin kritik vuruş şansı bonusu.
-        /// </summary>
-        public float CriticalChanceBonus { get; set; }
-
-        /// <summary>
-        /// Güllenin kritik vuruş çarpanına eklediği bonus.
-        /// </summary>
-        public float CriticalMultiplierBonus { get; set; }
-    }
-    
-    public class ChangeCannonballRequestDto
-    {
-        public Guid ShipId { get; set; }
-        public int NewCannonballCode { get; set; }
-    }
-    public class PurchaseCannonballRequestDto
-    {
-        public Guid PlayerId { get; set; }
-        public int CannonballCode { get; set; }
-        public int Quantity { get; set; }
-    }
-
-    public class SetActiveCannonballRequestDto
-    {
-        public Guid PlayerId { get; set; }
-        public int CannonballCode { get; set; }
-    }
-
-    public class CreateCannonballTypeRequestDto
-    {
-        public int Code { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public int BaseDamage { get; set; } = 50;
-        public float RangeBonus { get; set; } = 0f;
-        public float AccuracyBonus { get; set; } = 0f;
-        public float CriticalChanceBonus { get; set; } = 0f;
-        public float SpeedMultiplier { get; set; } = 1f;
-        public int PurchasePrice { get; set; } = 100;
-        public int SellPrice { get; set; } = 50;
-        public int RequiredLevel { get; set; } = 1;
-        public ItemRarity Rarity { get; set; } = ItemRarity.Common;
-        public int MaxStackSize { get; set; } = 100;
-        public int Weight { get; set; } = 2;
-        public string SpecialEffectsJson { get; set; } = "{}";
-    }
-}
-</file>
-
 <file path="BarbarosKs.sln">
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BarbarosKs", "BarbarosKs\BarbarosKs.csproj", "{C4F3C6B8-D0CC-4816-812E-BAFB8B917C8C}"
@@ -31528,66 +33091,102 @@ namespace BarbarosKs.Infrastructure.Services
 }
 </file>
 
-<file path="BarbarosKs.Shared/DTOs/ShipDto.cs">
-// --- Dosya: ShipDtos.cs ---
-
+<file path="BarbarosKs.Shared/DTOs/CannonballDto.cs">
 using System;
 using BarbarosKs.Shared.Enums;
 
 namespace BarbarosKs.Shared.DTOs
 {
+    public class CannonballDto
+    {
+        public int Code { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string IconName { get; set; } = string.Empty;
+        public int BaseDamage { get; set; }
+        public float RangeBonus { get; set; }
+        public float CriticalChanceBonus { get; set; }
+        public int PurchasePrice { get; set; }
+        public int SellPrice { get; set; }
+        public int RequiredLevel { get; set; }
+        public string Rarity { get; set; } = string.Empty; // Enum'ı string olarak göndermek en kolayıdır
+        public int MaxStackSize { get; set; }
+        public int Weight { get; set; }
+        public string SpecialEffectsJson { get; set; } = "{}";
+    }
+
+    /// <summary>
+    /// Ship'in cannonball envanteri DTO'su
+    /// </summary>
+    public class ShipCannonballInventoryDto
+    {
+        public int CannonballCode { get; set; } // Hangi gülle tipi olduğu
+        public int Quantity { get; set; } // Kaç tane olduğu
+    }
+
+    public class CannonballBonuses
+    {
+        /// <summary>
+        /// Güllenin temel hasarı. Geminin saldırı gücüne eklenir.
+        /// </summary>
+        public int DamageBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin menzil bonusu.
+        /// </summary>
+        public float RangeBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin isabet oranı bonusu.
+        /// </summary>
+        public float AccuracyBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin kritik vuruş şansı bonusu.
+        /// </summary>
+        public float CriticalChanceBonus { get; set; }
+
+        /// <summary>
+        /// Güllenin kritik vuruş çarpanına eklediği bonus.
+        /// </summary>
+        public float CriticalMultiplierBonus { get; set; }
+    }
     
-    public class CreateShipRequestDto
-    {
-        public string ShipName { get; set; } = string.Empty;
-        public ShipType ShipType { get; set; }
-    }
-    /// <summary>
-    /// Bir geminin, liste görünümlerinde (örn: Gemi Seçim Ekranı) gösterilecek
-    /// özet bilgilerini içerir.
-    /// </summary>
-    public class PlayerShipListDto
+    public class ChangeCannonballRequestDto
     {
         public Guid ShipId { get; set; }
-        public string ShipName { get; set; } = string.Empty;
-        public ShipType ShipType { get; set; }
-        public int Level { get; set; }
-        public int CurrentHull { get; set; }
-        public int MaxHull { get; set; }
-        public bool IsActive { get; set; }
+        public int NewCannonballCode { get; set; }
+    }
+    public class PurchaseCannonballRequestDto
+    {
+        public Guid PlayerId { get; set; }
+        public int CannonballCode { get; set; }
+        public int Quantity { get; set; }
     }
 
-    /// <summary>
-    /// Bir geminin tüm detaylarını (istatistikler, envanter, mürettebat vb.) içeren zengin DTO.
-    /// Liman veya Hangar gibi detaylı bir görünümde kullanılır.
-    /// </summary>
-    public class ShipDetailDto // Özet DTO'dan kalıtım alarak kod tekrarını önler
+    public class SetActiveCannonballRequestDto
     {
-        public Guid ShipId { get; set; }
-        public string ShipName { get; set; } = string.Empty;
-        public int Level { get; set; }
-        public int Experience { get; set; }
-        public int RequiredExperienceForNextLevel { get; set; }
-        public ShipType ShipType { get; set; }
+        public Guid PlayerId { get; set; }
+        public int CannonballCode { get; set; }
+    }
 
-        // Anlık Durum
-        public int CurrentHull { get; set; }
-        public int MaxHull { get; set; }
-        public int CurrentVigor { get; set; }
-        public int MaxVigor { get; set; }
-
-        // Para
-        public int Gold { get; set; }
-        public int Silver { get; set; }
-
-        // Temel Savaş Statları (Ekipman ve bonuslar hariç)
-        public float AttackPower { get; set; }
-        public float Armor { get; set; }
-        public float Speed { get; set; }
-        public float Maneuverability { get; set; }
-        public float HitRate { get; set; }
-        public float CriticalHitChance { get; set; }
-        public float CriticalHitMultiplier { get; set; }
+    public class CreateCannonballTypeRequestDto
+    {
+        public int Code { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public int BaseDamage { get; set; } = 50;
+        public float RangeBonus { get; set; } = 0f;
+        public float AccuracyBonus { get; set; } = 0f;
+        public float CriticalChanceBonus { get; set; } = 0f;
+        public float SpeedMultiplier { get; set; } = 1f;
+        public int PurchasePrice { get; set; } = 100;
+        public int SellPrice { get; set; } = 50;
+        public int RequiredLevel { get; set; } = 1;
+        public ItemRarity Rarity { get; set; } = ItemRarity.Common;
+        public int MaxStackSize { get; set; } = 100;
+        public int Weight { get; set; } = 2;
+        public string SpecialEffectsJson { get; set; } = "{}";
     }
 }
 </file>
@@ -31900,26 +33499,67 @@ namespace BarbarosKs.GameServer.Handlers
 }
 </file>
 
-<file path="BarbarosKs.WebAPI/appsettings.json">
+<file path="BarbarosKs.Shared/DTOs/ShipDto.cs">
+// --- Dosya: ShipDtos.cs ---
+
+using System;
+using BarbarosKs.Shared.Enums;
+
+namespace BarbarosKs.Shared.DTOs
 {
-  "AllowedHosts": "*",
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
+    
+    public class CreateShipRequestDto
+    {
+        public string ShipName { get; set; } = string.Empty;
+        public ShipType ShipType { get; set; }
     }
-  },
-  "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=barbarosks",
-    "Redis": "localhost:6379"
-  },
-  "Jwt": {
-    "Key": "z$pL#8rV@y!bN*qE%sT&uW)z_C-F+JgNcRfUjXn2r5u8x/A?D(G+KbPeShVmYq3s",
-    "Issuer": "https://api.barbarosks.com",
-    "Audience": "https://game.barbarosks.com",
-    "ExpiryInDays": 7
-  },
-  "ServerApiKey": "BarbarosKs_SuperGizli_Sunucu_Anahtari_12345"
+    /// <summary>
+    /// Bir geminin, liste görünümlerinde (örn: Gemi Seçim Ekranı) gösterilecek
+    /// özet bilgilerini içerir.
+    /// </summary>
+    public class PlayerShipListDto
+    {
+        public Guid ShipId { get; set; }
+        public string ShipName { get; set; } = string.Empty;
+        public ShipType ShipType { get; set; }
+        public int Level { get; set; }
+        public int CurrentHull { get; set; }
+        public int MaxHull { get; set; }
+        public bool IsActive { get; set; }
+    }
+
+    /// <summary>
+    /// Bir geminin tüm detaylarını (istatistikler, envanter, mürettebat vb.) içeren zengin DTO.
+    /// Liman veya Hangar gibi detaylı bir görünümde kullanılır.
+    /// </summary>
+    public class ShipDetailDto // Özet DTO'dan kalıtım alarak kod tekrarını önler
+    {
+        public Guid ShipId { get; set; }
+        public string ShipName { get; set; } = string.Empty;
+        public int Level { get; set; }
+        public int Experience { get; set; }
+        public int RequiredExperienceForNextLevel { get; set; }
+        public ShipType ShipType { get; set; }
+
+        // Anlık Durum
+        public int CurrentHull { get; set; }
+        public int MaxHull { get; set; }
+        public int CurrentVigor { get; set; }
+        public int MaxVigor { get; set; }
+
+        // Para
+        public int Gold { get; set; }
+        public int Silver { get; set; }
+
+        // Temel Savaş Statları (Ekipman ve bonuslar hariç)
+        public float AttackPower { get; set; }
+        public float Armor { get; set; }
+        public float Speed { get; set; }
+        public float Maneuverability { get; set; }
+        public float HitRate { get; set; }
+        public float CriticalHitChance { get; set; }
+        public float CriticalHitMultiplier { get; set; }
+    }
 }
 </file>
 
@@ -32520,6 +34160,29 @@ namespace BarbarosKs.Infrastructure.Services
 }
 </file>
 
+<file path="BarbarosKs.WebAPI/appsettings.json">
+{
+  "AllowedHosts": "*",
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=barbarosks",
+    "Redis": "localhost:6379"
+  },
+  "Jwt": {
+    "Key": "z$pL#8rV@y!bN*qE%sT&uW)z_C-F+JgNcRfUjXn2r5u8x/A?D(G+KbPeShVmYq3s",
+    "Issuer": "https://api.barbarosks.com",
+    "Audience": "https://game.barbarosks.com",
+    "ExpiryInDays": 7
+  },
+  "ServerApiKey": "BarbarosKs_SuperGizli_Sunucu_Anahtari_12345"
+}
+</file>
+
 <file path="BarbarosKs.Application/Interfaces/IPlayerService.cs">
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs;
@@ -33078,6 +34741,7 @@ namespace BarbarosKs.Infrastructure.Data
     public class GameDbContext(DbContextOptions<GameDbContext> options) : DbContext(options)
     {
         // --- Veritabanı Tablolarımızı Temsil Eden DbSet'ler ---
+        public DbSet<ItemLog> ItemLogs { get; set; }
         public DbSet<Account> Accounts { get; set; }
         public DbSet<Player> Players { get; set; }
         public DbSet<Ship> Ships { get; set; }
@@ -33780,6 +35444,42 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("Items");
                 });
 
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("ItemLogs");
+                });
+
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Player", b =>
                 {
                     b.Property<Guid>("Id")
@@ -34458,6 +36158,25 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
                         .WithMany("Hold")
+                        .HasForeignKey("ShipId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Ship");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
+                {
+                    b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
+                        .WithMany()
                         .HasForeignKey("ShipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -35217,12 +36936,10 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddSingleton<IAuthorizationHandler, ServerSecretAuthHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, ServerApiKeyAuthHandler>();
 builder.Services.AddAuthorization(options =>
 {
-    // "IsServer" adında yeni bir politika oluşturuyoruz.
-    // Bu politika, ServerSecretRequirement'ı ve dolayısıyla ServerSecretAuthHandler'ı kullanır.
-    options.AddPolicy("IsServer", policy => policy.Requirements.Add(new ServerSecretRequirement()));
+    options.AddPolicy("IsServer", policy => policy.Requirements.Add(new ServerApiKeyRequirement()));
 });
 
 // CORS yapılandırması
@@ -35250,6 +36967,7 @@ builder.Services.AddScoped<ICannonballService, CannonballService>();
 builder.Services.AddScoped<ICrewService, CrewService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IItemService, ItemService>();
+builder.Services.AddScoped<ISyncService, SyncService>();
 
 // Redis Infrastructure
 builder.Services.AddSingleton<BarbarosKs.WebAPI.Redis.RedisManager>();

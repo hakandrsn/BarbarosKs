@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.Enums;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BarbarosKs.Infrastructure.Services
@@ -65,9 +66,9 @@ namespace BarbarosKs.Infrastructure.Services
                 _logger.LogDebug("Ship equipment bonusları hesaplanıyor. ShipId: {ShipId}", shipId);
 
                 // Ship'in equipment slot'larını getir
-                var equipmentSlots = await context.EquipmentSlots
+                var equipmentSlots = await context.ShipItems
                     .Include(e => e.Item)
-                    .Where(e => e.ShipId == shipId && e.Item != null)
+                    .Where(e => e.ShipId == shipId && e.Location == ItemLocation.Equipped && e.Item != null)
                     .ToListAsync();
 
                 if (!equipmentSlots.Any())
@@ -203,9 +204,9 @@ namespace BarbarosKs.Infrastructure.Services
                 using var scope = _scopeFactory.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-                var inventoryItems = await context.InventoryItems
+                var inventoryItems = await context.ShipItems
                     .Include(ii => ii.Item)
-                    .Where(ii => ii.ShipId == shipId)
+                    .Where(ii => ii.ShipId == shipId && ii.Location == ItemLocation.Hold)
                     .ToListAsync();
 
                 return inventoryItems.Select(MapToDto);
@@ -237,8 +238,8 @@ namespace BarbarosKs.Infrastructure.Services
                     return false;
                 }
 
-                var existingItem = await context.InventoryItems
-                    .FirstOrDefaultAsync(ii => ii.ShipId == shipId && ii.ItemCode == itemCode);
+                var existingItem = await context.ShipItems
+                    .FirstOrDefaultAsync(ii => ii.ShipId == shipId && ii.ItemCode == itemCode && ii.Location == ItemLocation.Hold);
 
                 if (existingItem != null)
                 {
@@ -246,8 +247,14 @@ namespace BarbarosKs.Infrastructure.Services
                 }
                 else
                 {
-                    var newInventoryItem = new InventoryItem(shipId, itemCode, quantity);
-                    await context.InventoryItems.AddAsync(newInventoryItem);
+                    var newInventoryItem = new ShipItem 
+                    { 
+                        ShipId = shipId, 
+                        ItemCode = itemCode, 
+                        Quantity = quantity,
+                        Location = ItemLocation.Hold
+                    };
+                    await context.ShipItems.AddAsync(newInventoryItem);
                 }
 
                 await context.SaveChangesAsync();
@@ -275,10 +282,10 @@ namespace BarbarosKs.Infrastructure.Services
                 using var scope = _scopeFactory.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-                var inventoryItem = await context.InventoryItems
-                    .FirstOrDefaultAsync(ii => ii.ShipId == shipId && ii.ItemCode == itemCode);
+                var inventoryItem = await context.ShipItems
+                    .FirstOrDefaultAsync(ii => ii.ShipId == shipId && ii.ItemCode == itemCode && ii.Location == ItemLocation.Hold);
 
-                if (inventoryItem == null || inventoryItem.RemoveQuantity(quantity) < 1)
+                if (inventoryItem == null || inventoryItem.Quantity < quantity)
                 {
                     _logger.LogWarning(
                         "Item çıkarılamadı. ShipId: {ShipId}, ItemCode: {ItemCode}, Quantity: {Quantity}",
@@ -286,9 +293,11 @@ namespace BarbarosKs.Infrastructure.Services
                     return false;
                 }
 
+                inventoryItem.RemoveQuantity(quantity);
+
                 if (inventoryItem.Quantity <= 0)
                 {
-                    context.InventoryItems.Remove(inventoryItem);
+                    context.ShipItems.Remove(inventoryItem);
                 }
 
                 await context.SaveChangesAsync();
@@ -308,7 +317,7 @@ namespace BarbarosKs.Infrastructure.Services
 
         #region Private Helper Methods
 
-        private static InventoryItemDto MapToDto(InventoryItem inventoryItem)
+        private static InventoryItemDto MapToDto(ShipItem inventoryItem)
         {
             var itemStats = GetCombatStatsFromProperties(inventoryItem.Item?.PropertiesJson);
 

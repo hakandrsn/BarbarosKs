@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using BarbarosKs.Shared.DTOs;
 using Microsoft.Extensions.Options;
 using BarbarosKs.WebAPI.Managers;
+using BarbarosKs.Domain.Entities;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -158,8 +159,18 @@ namespace BarbarosKs.WebAPI.Controllers
         /// </summary>
         /// <param name="shipId"></param>
         [HttpGet("inventory/{shipId:guid}/get-inventory")]
-        public async Task GetInventory(Guid shipId)
+        public async Task<ActionResult<ApiResponse<List<ShipItem>>>> GetInventory(Guid shipId)
         {
+             try
+            {
+                var inventory = await inventoryService.GetShipInventory(shipId);
+                return Ok(ApiResponse<List<ShipItem>>.SuccessResult(inventory, "Inventory retrieved"));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error getting inventory");
+                return StatusCode(500, ApiResponse<List<ShipItem>>.ErrorResult("Server error"));
+            }
         }
 
         [HttpPost("inventory/take-item")]
@@ -199,8 +210,22 @@ namespace BarbarosKs.WebAPI.Controllers
         /// </summary>
         /// <param name="equipItem"></param>
         [HttpPost("ship/equip-item")]
-        public async Task EquipItem(EquipItemProcess equipItem)
+        public async Task<ActionResult> EquipItem(EquipItemProcess equipItem)
         {
+            try
+            {
+                // Find item in Hold at specific slot
+                var item = await inventoryService.GetItemBySlot(equipItem.ShipId, Shared.Enums.ItemLocation.Hold, equipItem.InventorySlot);
+                if (item == null) return BadRequest(ApiResponse<object>.ErrorResult("Item not found in slot"));
+
+                await inventoryService.EquipItem(equipItem.ShipId, item.Id, (Shared.Enums.EquipmentSlotType)equipItem.EquipmentSlotType);
+                return Ok(ApiResponse<object>.SuccessResult(null, "Item equipped"));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error equipping item");
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Server error"));
+            }
         }
 
 
@@ -209,8 +234,18 @@ namespace BarbarosKs.WebAPI.Controllers
         /// </summary>
         /// <param name="equipItem"></param>
         [HttpPost("ship/unequip-item")]
-        public async Task UnEquipItem(UnequipItemProcess equipItem)
+        public async Task<ActionResult> UnEquipItem(UnequipItemProcess equipItem)
         {
+            try
+            {
+                await inventoryService.UnEquipItem(equipItem.ShipId, (Shared.Enums.EquipmentSlotType)equipItem.EquipmentSlotType);
+                return Ok(ApiResponse<object>.SuccessResult(null, "Item unequipped"));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error unequipping item");
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Server error"));
+            }
         }
 
         /// <summary>
@@ -218,8 +253,21 @@ namespace BarbarosKs.WebAPI.Controllers
         /// </summary>
         /// <param name="useItem"></param>
         [HttpPost("inventory/use-item")]
-        public async Task UseItem(InventoryProcess useItem)
+        public async Task<ActionResult> UseItem(InventoryProcess useItem)
         {
+            try
+            {
+                var item = await inventoryService.GetItemBySlot(useItem.ShipId, Shared.Enums.ItemLocation.Hold, useItem.InventorySlotId);
+                if (item == null) return BadRequest(ApiResponse<object>.ErrorResult("Item not found"));
+
+                await inventoryService.UseItem(item.Id);
+                return Ok(ApiResponse<object>.SuccessResult(null, "Item used"));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error using item");
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Server error"));
+            }
         }
 
         /// <summary>
@@ -227,8 +275,21 @@ namespace BarbarosKs.WebAPI.Controllers
         /// </summary>
         /// <param name="moveItem"></param>
         [HttpPost("inventory/move-item")]
-        public async Task MoveItem(MoveItemProcess moveItem)
+        public async Task<ActionResult> MoveItem(MoveItemProcess moveItem)
         {
+            try
+            {
+                var item = await inventoryService.GetItemBySlot(moveItem.ShipId, Shared.Enums.ItemLocation.Hold, moveItem.FromSlot);
+                if (item == null) return BadRequest(ApiResponse<object>.ErrorResult("Item not found"));
+
+                await inventoryService.MoveItem(item.Id, moveItem.ToSlot);
+                return Ok(ApiResponse<object>.SuccessResult(null, "Item moved"));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error moving item");
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Server error"));
+            }
         }
 
         /// <summary>
@@ -236,8 +297,29 @@ namespace BarbarosKs.WebAPI.Controllers
         /// </summary>
         /// <param name="dropItem"></param>
         [HttpPost("inventory/drop-item")]
-        public async Task DropItem(InventoryProcess dropItem)
+        public async Task<ActionResult> DropItem(InventoryProcess dropItem)
         {
+            try
+            {
+                var item = await inventoryService.GetItemBySlot(dropItem.ShipId, Shared.Enums.ItemLocation.Hold, dropItem.InventorySlotId);
+                if (item == null)
+                {
+                    // Try AmmoSlot
+                    item = await inventoryService.GetItemBySlot(dropItem.ShipId, Shared.Enums.ItemLocation.AmmoSlot, dropItem.InventorySlotId);
+                }
+
+                if (item == null) return BadRequest(ApiResponse<object>.ErrorResult("Item not found"));
+
+                // Drop all quantity? Or 1? DTO doesn't specify quantity. Assuming all or 1.
+                // For now, remove all.
+                await inventoryService.RemoveItem(item.Id, item.Quantity);
+                return Ok(ApiResponse<object>.SuccessResult(null, "Item dropped"));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error dropping item");
+                return StatusCode(500, ApiResponse<object>.ErrorResult("Server error"));
+            }
         }
 
 
