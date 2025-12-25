@@ -43,7 +43,7 @@ namespace BarbarosKs.Shared.DTOs
         public int? ActiveCannonballTypeId { get; set; } = null;
         public int ActiveCannonballCode { get; set; } = 0; // Unity için code
         public string ActiveCannonballTypeName { get; set; } = "None";
-        public int CannonballDamageBonus { get; set; } = 0;
+        public float CannonballDamageBonus { get; set; } = 0f;
         public float CannonballRangeBonus { get; set; } = 0f;
         public float CannonballAccuracyBonus { get; set; } = 0f;
         public float CannonballCriticalBonus { get; set; } = 0f;

@@ -1,34 +1,45 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using BarbarosKs.Application.Interfaces;
-using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.V2DTOs;
 
-
-namespace BarbarosKs.WebAPI.Controllers;
-
-[ApiController]
-[Route("api/inventory")]
-public class InventoryController(IInventoryService inventoryService) : ControllerBase
+namespace BarbarosKs.WebAPI.Controllers
 {
-    [HttpPost("add")]
-    public async Task<IActionResult> AddItem([FromBody] AddItemRequestDto request)
+    [ApiController]
+    [Route("api/inventory")]
+    public class InventoryController(IInventoryService inventoryService) : ControllerBase
     {
-        var process = new AddItemProcess
+        /// <summary>
+        /// Admin: Gemiye eşya/gülle ekler.
+        /// </summary>
+        [HttpPost("add-item")]
+        public async Task<IActionResult> AddItemToShip([FromBody] AddItemToShipRequestDto request)
         {
-            ShipId = request.ShipId,
-            ItemCode = request.ItemCode,
-            Quantity = request.Quantity,
-            Source = request.Source,
-            Reason = request.Reason
-        };
+            if (request.Quantity <= 0)
+                return BadRequest("Miktar 0'dan büyük olmalı.");
 
-        var result = await inventoryService.AddItemDetailed(process);
+            var addedAmount = await inventoryService.AddItemToShipAsync(request.ShipId, request.ItemCode, request.Quantity);
 
-        if (!result.Success)
-        {
-            return BadRequest(result);
+            if (addedAmount == 0)
+            {
+                return BadRequest("Eşya eklenemedi. Gemi bulunamadı, item kodu yanlış veya envanter dolu.");
+            }
+
+            if (addedAmount < request.Quantity)
+            {
+                return Ok(new 
+                { 
+                    Message = $"Kısmi ekleme yapıldı. Envanter doldu.", 
+                    Requested = request.Quantity, 
+                    Added = addedAmount 
+                });
+            }
+
+            return Ok(new 
+            { 
+                Message = "Eşya başarıyla eklendi.", 
+                ItemCode = request.ItemCode, 
+                AddedQuantity = addedAmount 
+            });
         }
-
-        return Ok(result);
     }
-
 }

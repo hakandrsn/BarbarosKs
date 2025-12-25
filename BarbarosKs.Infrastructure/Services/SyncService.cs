@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using BarbarosKs.Shared.V2Enums;
 
 namespace BarbarosKs.Infrastructure.Services;
 
@@ -54,7 +55,7 @@ public class SyncService(
                             var quantityUsed = ammo.Value;
 
                             // Stoktan düş (Unified Inventory)
-                            var shipAmmo = await context.ShipItems
+                            var shipAmmo = await context.InventoryItems
                                 .FirstOrDefaultAsync(sc => sc.ShipId == update.ShipId && sc.ItemCode == cannonballCode && sc.Location == ItemLocation.AmmoSlot);
 
                             if (shipAmmo != null)

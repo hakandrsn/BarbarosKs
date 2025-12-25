@@ -1,50 +1,25 @@
-using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.DTOs;
+using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2DTOs;
+using BarbarosKs.Shared.V2Enums;
 
 namespace BarbarosKs.Application.Interfaces
 {
-    /// <summary>
-    /// Item ile ilgili işlemleri tanımlar
-    /// </summary>
     public interface IItemService
     {
         /// <summary>
-        /// Item'ı Code ile getirir
+        /// Tüm aktif itemları getirir.
         /// </summary>
-        /// <param name="itemCode">Item code</param>
-        /// <returns>Item entity'si</returns>
-        Task<Item?> GetItemByCodeAsync(int itemCode);
+        Task<IEnumerable<ItemDto>> GetAllItemsAsync();
 
         /// <summary>
-        /// Ship'in equipment bonuslarını hesaplar
+        /// Belirli bir türdeki itemları getirir (Örn: Sadece Gülleler).
         /// </summary>
-        /// <param name="shipId">Ship ID</param>
-        /// <returns>Stats bonusları</returns>
-        Task<StatsBonusDto> GetShipEquipmentBonusesAsync(Guid shipId);
+        Task<IEnumerable<ItemDto>> GetItemsByTypeAsync(ItemType type);
 
         /// <summary>
-        /// Ship'in inventory item'larını getirir
+        /// Tek bir item detayını getirir.
         /// </summary>
-        /// <param name="shipId">Ship ID</param>
-        /// <returns>Inventory item listesi</returns>
-        Task<IEnumerable<InventoryItemDto>> GetShipInventoryItemsAsync(Guid shipId);
-
-        /// <summary>
-        /// Ship'e item ekler
-        /// </summary>
-        /// <param name="shipId">Ship ID</param>
-        /// <param name="itemCode">Item code</param>
-        /// <param name="quantity">Miktar</param>
-        /// <returns>İşlem başarılı mı</returns>
-        Task<bool> AddItemToShipAsync(Guid shipId, int itemCode, int quantity = 1);
-
-        /// <summary>
-        /// Ship'ten item çıkarır
-        /// </summary>
-        /// <param name="shipId">Ship ID</param>
-        /// <param name="itemCode">Item code</param>
-        /// <param name="quantity">Miktar</param>
-        /// <returns>İşlem başarılı mı</returns>
-        Task<bool> RemoveItemFromShipAsync(Guid shipId, int itemCode, int quantity = 1);
+        Task<ItemDto?> GetItemByCodeAsync(int code);
     }
-} 
+}

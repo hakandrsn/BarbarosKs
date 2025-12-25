@@ -436,7 +436,7 @@ namespace BarbarosKs.WebAPI.Controllers
         {
             try
             {
-                var duplicates = await _context.ShipItems
+                var duplicates = await _context.InventoryItems
                     .GroupBy(x => new { x.ShipId, x.Location, x.SlotIndex })
                     .Where(g => g.Count() > 1)
                     .Select(g => new { Key = g.Key, Items = g.ToList() })
@@ -445,11 +445,11 @@ namespace BarbarosKs.WebAPI.Controllers
                 int deletedCount = 0;
                 foreach (var group in duplicates)
                 {
-                    // Keep the one with the highest quantity, or the first one created (if we had creation date, but we don't, so just pick one)
+                    // Keep the one with the highest quantity, or the first one created
                     var keep = group.Items.OrderByDescending(x => x.Quantity).First();
                     var remove = group.Items.Where(x => x.Id != keep.Id).ToList();
 
-                    _context.ShipItems.RemoveRange(remove);
+                    _context.InventoryItems.RemoveRange(remove);
                     deletedCount += remove.Count;
                 }
 

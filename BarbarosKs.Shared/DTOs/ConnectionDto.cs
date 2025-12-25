@@ -9,6 +9,8 @@ namespace BarbarosKs.Shared.DTOs
     // Connection Requests
     public class ConnectionRequestDto
     {
+        // Example ShipId for testing 
+        [System.ComponentModel.DefaultValue("65fac332-49c9-4ec0-999d-26e8d58b7be2")] 
         public Guid ShipId { get; set; }
         public string? PreferredRegion { get; set; }
     }

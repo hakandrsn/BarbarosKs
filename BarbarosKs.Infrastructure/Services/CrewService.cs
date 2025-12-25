@@ -3,6 +3,7 @@ using BarbarosKs.Domain.Entities;
 using BarbarosKs.Infrastructure.Data;
 using BarbarosKs.Shared.DTOs;
 using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -290,316 +291,13 @@ namespace BarbarosKs.Infrastructure.Services
 
         #endregion
 
-        #region Active Crew Management (Slot System)
-
-        public async Task<Dictionary<CrewRole, CrewDto?>> GetActiveCrewSlotsAsync(Guid shipId)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var activeCrew = await context.Ships
-                    .Where(s => s.Id == shipId)
-                    .SelectMany(s => s.Crew)
-                    .Where(c => c.IsActive)
-                    .ToListAsync();
-
-                var result = new Dictionary<CrewRole, CrewDto?>();
-
-                foreach (CrewRole role in Enum.GetValues(typeof(CrewRole)).Cast<CrewRole>())
-                {
-                    var crewMember = activeCrew.FirstOrDefault(c => c.Role == role);
-                    result[role] = crewMember == null ? null : MapCrewToDto(crewMember);
-                }
-
-                return result;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving active crew slots for ship {ShipId}", shipId);
-                throw;
-            }
-        }
-
-        public async Task<bool> AssignCrewToSlotAsync(Guid shipId, CrewRole role, int crewTypeId)
-        {
-            // TODO: Future implementation for slot system
-            _logger.LogInformation("Crew slot assignment placeholder");
-            await Task.CompletedTask;
-            return true;
-        }
-
-        public async Task<bool> UnassignCrewFromSlotAsync(Guid shipId, CrewRole role)
-        {
-            // TODO: Future implementation for slot system
-            _logger.LogInformation("Crew slot unassignment placeholder");
-            await Task.CompletedTask;
-            return true;
-        }
-
-        public async Task<bool> ClearAllCrewSlotsAsync(Guid shipId)
-        {
-            // TODO: Future implementation for slot system
-            _logger.LogInformation("Clear all crew slots placeholder");
-            await Task.CompletedTask;
-            return true;
-        }
-
-        public async Task<Shared.DTOs.CrewDto> GetTotalCrewBonusesAsync(Guid shipId)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var ship = await context.Ships
-                    .Include(s => s.Crew)
-                    .FirstOrDefaultAsync(s => s.Id == shipId);
-
-                if (ship == null)
-                {
-                    return new Shared.DTOs.CrewDto();
-                }
-
-                var activeCrew = ship.GetActiveCrew().ToList();
-                var crewDto = new Shared.DTOs.CrewDto
-                {
-                    TotalActiveCrew = activeCrew.Count,
-                    CrewCountByRole = new Dictionary<CrewRole, int>(),
-                    TotalMonthlySalary = activeCrew.Sum(c => c.Salary),
-                    AverageTier = activeCrew.Any() ? (float)activeCrew.Average(c => c.Level) : 1.0f,
-                    AverageEfficiency =
-                        activeCrew.Any() ? (float)activeCrew.Average(c => c.CalculateEfficiency()) : 1.0f
-                };
-
-                // Role sayıları ve bonuslar
-                foreach (CrewRole role in Enum.GetValues(typeof(CrewRole)).Cast<CrewRole>())
-                {
-                    crewDto.CrewCountByRole[role] = activeCrew.Count(c => c.Role == role);
-                }
-
-                // Bonusları topla
-                foreach (var crew in activeCrew)
-                {
-                    var bonuses = crew.GetEffectiveBonuses();
-                    if (bonuses != null)
-                    {
-                        crewDto.TotalAttackPower += bonuses.AttackPower;
-                        crewDto.TotalArmor += bonuses.Armor;
-                        crewDto.TotalSpeed += bonuses.Speed;
-                        crewDto.TotalManeuverability += bonuses.Maneuverability;
-                        crewDto.TotalHitRate += bonuses.HitRate;
-                        crewDto.TotalCriticalHitChance += bonuses.CriticalHitChance;
-                        crewDto.TotalCriticalHitMultiplier += bonuses.CriticalHitMultiplier;
-                        crewDto.TotalHealingPower += bonuses.HealingPower;
-                        crewDto.TotalMaxHull += bonuses.MaxHull;
-                        crewDto.TotalTradeCapacity += bonuses.TradeCapacity;
-                    }
-                }
-
-                return crewDto;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating crew bonuses for ship {ShipId}", shipId);
-                throw;
-            }
-        }
-
-        #endregion
-
-        #region Crew Hire System
-
-        public async Task<bool> HireCrewAsync(Guid shipId, HireCrewRequestDto request)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var ship = await context.Ships.FindAsync(shipId);
-                var crewType = await context.CrewTypes.FindAsync(request.CrewTypeId);
-
-                if (ship == null || crewType == null || !crewType.IsActive)
-                {
-                    return false;
-                }
-
-                var totalCost = await CalculateHireCostAsync(request.CrewTypeId, request.Quantity);
-
-                if (ship.Gold < totalCost)
-                {
-                    return false;
-                }
-
-                var result = await AddCrewToShipAsync(shipId, request.CrewTypeId, request.Quantity);
-
-                if (result)
-                {
-                    ship.TrySpendGold(totalCost);
-                    await context.SaveChangesAsync();
-                }
-
-                return result;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error hiring crew for ship {ShipId}", shipId);
-                return false;
-            }
-        }
-
-        public async Task<int> CalculateHireCostAsync(int crewTypeId, int quantity = 1)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var crewType = await context.CrewTypes.FindAsync(crewTypeId);
-                return crewType?.HireCost * quantity ?? 0;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating hire cost for crew type {CrewTypeId}", crewTypeId);
-                return 0;
-            }
-        }
-
-        public async Task<bool> FireCrewAsync(Guid shipId, int crewTypeId, int quantity = 1)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var fireValue = await CalculateFireValueAsync(crewTypeId, quantity);
-                var result = await RemoveCrewFromShipAsync(shipId, crewTypeId, quantity);
-
-                if (result && fireValue > 0)
-                {
-                    var ship = await context.Ships.FindAsync(shipId);
-                    if (ship != null)
-                    {
-                        ship.AddGoldToShip(fireValue);
-                        await context.SaveChangesAsync();
-                    }
-                }
-
-                return result;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error firing crew from ship {ShipId}", shipId);
-                return false;
-            }
-        }
-
-        public async Task<int> CalculateFireValueAsync(int crewTypeId, int quantity = 1)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var crewType = await context.CrewTypes.FindAsync(crewTypeId);
-                return (crewType?.HireCost * quantity / 2) ?? 0;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating fire value for crew type {CrewTypeId}", crewTypeId);
-                return 0;
-            }
-        }
-
-        #endregion
-
-        #region GameServer Support
-
-        public async Task<IEnumerable<CrewDto>> GetCombatReadyCrewAsync(Guid shipId)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var crew = await context.Ships
-                    .Where(s => s.Id == shipId)
-                    .SelectMany(s => s.Crew)
-                    .Where(c => c.IsActive && c.CanWork())
-                    .ToListAsync();
-
-                return crew.Select(MapCrewToDto);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving combat ready crew for ship {ShipId}", shipId);
-                throw;
-            }
-        }
-
-        public async Task<bool> CanHireMoreCrewAsync(Guid shipId, int additionalCrew = 1)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var ship = await context.Ships
-                    .Include(s => s.Crew)
-                    .FirstOrDefaultAsync(s => s.Id == shipId);
-
-                if (ship == null) return false;
-
-                var currentCrewCount = ship.GetTotalCrewCount();
-                var maxCrewCapacity = CalculateMaxCrewCapacity(ship.Level, ship.Type);
-
-                return (currentCrewCount + additionalCrew) <= maxCrewCapacity;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error checking crew capacity for ship {ShipId}", shipId);
-                return false;
-            }
-        }
-
-        public async Task<int> CalculateTotalMonthlySalaryAsync(Guid shipId)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                var crewInventory = await GetShipCrewInventoryAsync(shipId);
-                var totalSalary = 0;
-
-                foreach (var inventory in crewInventory)
-                {
-                    if (inventory.CrewType != null)
-                    {
-                        totalSalary += inventory.CrewType.MonthlySalary * inventory.Quantity;
-                    }
-                }
-
-                return totalSalary;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating total monthly salary for ship {ShipId}", shipId);
-                return 0;
-            }
-        }
-
-        #endregion
 
         #region Private Helper Methods
 
         private static CrewTypeDto MapToDto(CrewType crewType)
         {
-            return new CrewTypeDto
+            var dto = new CrewTypeDto
             {
-                Id = crewType.Id,
                 Code = crewType.Code,
                 Name = crewType.Name,
                 Description = crewType.Description,
@@ -609,16 +307,23 @@ namespace BarbarosKs.Infrastructure.Services
                 HireCost = crewType.HireCost,
                 MonthlySalary = crewType.MonthlySalary,
                 RequiredLevel = crewType.RequiredLevel,
-                MaxSlots = crewType.MaxSlots,
-                InventoryStackSize = crewType.InventoryStackSize,
-                PropertiesJson = crewType.PropertiesJson,
-                RoleDisplayName = crewType.GetRoleDisplayName(),
-                RarityDisplayName = crewType.GetRarityDisplayName(),
-                FullDescription = crewType.GetFullDescription(),
-                CreatedAt = crewType.CreatedAt,
-                UpdatedAt = crewType.UpdatedAt,
-                IsActive = crewType.IsActive
+                Stats = new CrewStatsDto() // Default
             };
+
+            if (!string.IsNullOrEmpty(crewType.PropertiesJson))
+            {
+                try
+                {
+                     var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                     var stats = System.Text.Json.JsonSerializer.Deserialize<CrewStatsDto>(crewType.PropertiesJson, options);
+                     if (stats != null) dto.Stats = stats;
+                }
+                catch
+                {
+                    // Ignore json error
+                }
+            }
+            return dto;
         }
 
         private static ShipCrewInventoryDto MapToDto(ShipCrewInventory inventory)
@@ -626,27 +331,21 @@ namespace BarbarosKs.Infrastructure.Services
             return new ShipCrewInventoryDto
             {
                 Id = inventory.Id,
-                ShipId = inventory.ShipId,
-                CrewTypeId = inventory.CrewTypeId,
-                Quantity = inventory.Quantity,
-                CrewType = inventory.CrewType == null ? null : MapToDto(inventory.CrewType),
-                CanBeUsed = inventory.CanBeUsed(),
-                AvailableQuantity = inventory.GetAvailableQuantity(),
-                DisplayInfo = inventory.GetDisplayInfo(),
-                FillRatio = inventory.GetFillRatio(),
-                RemainingSpace = inventory.GetRemainingSpace(),
-                CreatedAt = inventory.CreatedAt,
-                UpdatedAt = inventory.UpdatedAt
+                // ShipId removed from DTO ? No, let's check. DTO has Id, CrewTypeCode, Quantity.
+                // We need to map Code from CrewType. If CrewType is null, we might have issue.
+                // Assuming CrewType is included.
+                CrewTypeCode = inventory.CrewType?.Code ?? 0, 
+                Quantity = inventory.Quantity
             };
         }
 
+        /*
         private static CrewDto MapCrewToDto(ShipCrew crew)
         {
-            return new CrewDto
-            {
-                TotalAttackPower = crew.Fatigue
-            };
+            // Removed
+             return null;
         }
+        */
 
         private static int CalculateMaxCrewCapacity(int shipLevel, ShipType shipType)
         {

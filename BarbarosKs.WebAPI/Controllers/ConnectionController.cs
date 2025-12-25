@@ -9,6 +9,8 @@ using System.Diagnostics;
 using BarbarosKs.WebAPI.Metrics;
 using Microsoft.AspNetCore.Authorization;
 using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2DTOs;
+using BarbarosKs.Shared.V2Enums;
 
 namespace BarbarosKs.WebAPI.Controllers
 {
@@ -22,8 +24,7 @@ namespace BarbarosKs.WebAPI.Controllers
         GameDbContext context,
         RedisManager redisManager, // Direkt RedisManager'a da ihtiyacımız var.
         AmmoManager ammoManager,
-        SessionManager sessionManager,
-        ShipStatsManager shipStatsManager) : ControllerBase
+        SessionManager sessionManager) : ControllerBase
     {
         [HttpPost("request")]
         [Authorize]
@@ -72,7 +73,6 @@ namespace BarbarosKs.WebAPI.Controllers
                 }
 
                 // ⚡ ADIM 2: YENİ GEMİ İÇİN VERİLERİ OLUŞTUR
-                var shipStats = await shipStatsManager.GetRealTimeStatsAsync(ship.Id);
                 // ShipData (position/rotation/state) - Redis-first, fallback DB
                 var shipStateKey = RedisKeyManager.GetShipStateKey(ship.Id);
                 var shipData = await redisManager.GetAsync<ShipData>(shipStateKey);
@@ -98,12 +98,17 @@ namespace BarbarosKs.WebAPI.Controllers
                         RotationW = ship.RotationW,
                         ActiveCannonballCode = ship.ActiveCannonballCode,
                         Cannonballs = ship.Inventory
-                            .Where(i => i.Location == ItemLocation.AmmoSlot && i.Quantity > 0)
-                            .Select(c => new ShipCannonballInventoryDto
-                            {
-                                CannonballCode = c.ItemCode,
-                                Quantity = c.Quantity
-                            }).ToList()
+                           .Where(i => i.Location == ItemLocation.AmmoSlot && i.Quantity > 0) 
+                           .Select(i => new InventoryDto
+                           {
+                               ItemCode = i.ItemCode,
+                               Quantity = i.Quantity,
+                               Item = i.Item != null ? new ItemDto 
+                               { 
+                                   Code = i.Item.Code, 
+                                   Name = i.Item.Name 
+                               } : null
+                           }).ToList()
                     };
                     await redisManager.SetAsync(shipStateKey, shipData, TimeSpan.FromHours(24));
                 }
@@ -129,7 +134,7 @@ namespace BarbarosKs.WebAPI.Controllers
                     SessionId = sessionData.PlayerId.ToString(),
                     PlayerSession = sessionData,
                     ShipData = shipData,
-                    ShipStats = shipStats,
+                    ShipStats = null,
                     ConnectionTime = totalStopwatch.ElapsedMilliseconds
                 };
 

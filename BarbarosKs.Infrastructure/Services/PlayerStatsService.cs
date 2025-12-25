@@ -29,89 +29,6 @@ namespace BarbarosKs.Infrastructure.Services
         }
 
         /// <summary>
-        /// Oyuncunun tüm stat'larını hesaplayıp Redis'e yazar (Login sırasında çağrılır)
-        /// </summary>
-        public async Task<PlayerCalculatedStatsDto> CalculateAndCachePlayerStats(Guid playerId, Guid shipId)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-                _logger.LogInformation("📊 Player stats hesaplanıyor: PlayerId={PlayerId}, ShipId={ShipId}", playerId, shipId);
-                
-                // Gemi ve inventory'sini DB'den al (Unified Inventory)
-                var ship = await context.Ships
-                    .Include(s => s.Inventory)
-                        .ThenInclude(i => i.Item)
-                    .Include(s => s.Crew)
-                    .FirstOrDefaultAsync(s => s.Id == shipId && s.PlayerId == playerId);
-
-                if (ship == null)
-                {
-                    throw new InvalidOperationException($"Ship not found: ShipId={shipId}, PlayerId={playerId}");
-                }
-
-                // Cannonball bonusları hesapla
-                var cannonballBonuses = ship.GetCannonballBonuses();
-                var activeCannonball = ship.GetActiveCannonball();
-                var activeCannonballType = activeCannonball?.Item; // Item property'si artık Item entity'sini tutuyor
-
-                // Tüm stat'ları hesapla
-                var calculatedStats = new PlayerCalculatedStatsDto
-                {
-                    PlayerId = playerId,
-                    ShipId = shipId,
-                    LastCalculated = DateTime.UtcNow,
-                    
-                    // Base stats
-                    AttackPower = ship.GetTotalAttackPower(),
-                    AttackRate = ship.GetTotalAttackRate(), // YENİ: Hesaplanmış saldırı hızı
-                    Cooldown = ship.GetTotalCooldown(),
-                    Armor = ship.GetTotalArmor(),
-                    Speed = ship.GetTotalSpeed(),
-                    Maneuverability = ship.GetTotalManeuverability(),
-                    HitRate = ship.GetTotalHitRate(),
-                    CriticalHitChance = ship.GetTotalCriticalHitChance(),
-                    
-                    // Other stats
-                    MaxHull = ship.GetTotalMaxHull(),
-                    MaxVigor = ship.GetTotalMaxVigor(),
-                    TradeCapacity = ship.GetTotalTradeCapacity(),
-                    ExplorationRange = ship.GetTotalExplorationRange(),
-                    Range = ship.GetTotalRange(), // Gülle bonusları dahil
-
-                    // Cannonball Stats (YENİ SİSTEM - CODE BASED)
-                    ActiveCannonballTypeId = ship.ActiveCannonballCode,
-                    ActiveCannonballCode = activeCannonballType?.Code ?? 0, // Unity için code
-                    ActiveCannonballTypeName = activeCannonballType?.Name ?? "None",
-                    CannonballDamageBonus = cannonballBonuses.DamageBonus,
-                    CannonballRangeBonus = cannonballBonuses.RangeBonus,
-                    CannonballAccuracyBonus = cannonballBonuses.AccuracyBonus,
-                    CannonballCriticalBonus = cannonballBonuses.CriticalChanceBonus,
-                    HasCannonballs = ship.CanFire(),
-                    TotalDamageWithCannonball = ship.GetTotalAttackPower() + cannonballBonuses.DamageBonus,
-
-                    // Unity Prefab Paths (client için) - Code'dan generate edilir
-                    // CannonballIconPath = activeCannonballType?.IconPath ?? string.Empty
-                };
-
-                // Redis'e kaydet
-                await SaveStatsToRedisAsync(calculatedStats);
-
-                _logger.LogInformation("✅ Player stats hesaplandı ve Redis'e kaydedildi: PlayerId={PlayerId}, AttackPower={AttackPower}, ActiveCannonball={ActiveCannonball}, HasCannonballs={HasCannonballs}", 
-                    playerId, calculatedStats.AttackPower, calculatedStats.ActiveCannonballTypeName, calculatedStats.HasCannonballs);
-
-                return calculatedStats;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "❌ Player stats hesaplama hatası: PlayerId={PlayerId}, ShipId={ShipId}", playerId, shipId);
-                throw;
-            }
-        }
-
-        /// <summary>
         /// Redis'ten oyuncu stat'larını hızlı okur (Oyun sırasında sürekli çağrılır)
         /// </summary>
         public async Task<PlayerCalculatedStatsDto?> GetCachedPlayerStats(Guid playerId, Guid shipId)
@@ -154,7 +71,6 @@ namespace BarbarosKs.Infrastructure.Services
                 await InvalidatePlayerStats(playerId, shipId);
                 
                 // Yeniden hesapla ve cache'le
-                await CalculateAndCachePlayerStats(playerId, shipId);
                 
                 _logger.LogInformation("✅ Player stats güncellendi: PlayerId={PlayerId}, ShipId={ShipId}", playerId, shipId);
             }

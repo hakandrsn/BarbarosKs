@@ -14,80 +14,123 @@ using StackExchange.Redis;
 using Serilog;
 using OpenTelemetry.Metrics;
 
+// --- 1. Başlatma ve Loglama ---
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateBootstrapLogger();
 
-Log.Information("Starting web host");
+Log.Information("Starting web host...");
+
+// Claim mapping temizliği (uid, sub gibi alanların ismini korumak için)
+System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// default values
+// --- 2. Konfigürasyonlar ---
 builder.Configuration.AddJsonFile("Constants/Default.json", optional: false, reloadOnChange: true);
 builder.Services.Configure<GameSettings>(builder.Configuration);
 
+// Serilog Entegrasyonu
 builder.Host.UseSerilog((context, services, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
     .ReadFrom.Services(services)
     .Enrich.FromLogContext());
 
-// --- Metrikler için OpenTelemetry Yapılandırması ---
+// OpenTelemetry Metrikleri
 builder.Services.AddOpenTelemetry()
     .WithMetrics(meterProviderBuilder =>
     {
         meterProviderBuilder
-            // ASP.NET Core ve HttpClient'tan gelen standart metrikleri yakala
             .AddAspNetCoreInstrumentation()
             .AddHttpClientInstrumentation()
-            // Kendi özel metriklerimizi eklemek için kaynak (Meter) belirtiyoruz
             .AddMeter("BarbarosKs.WebAPI.Metrics")
-            // Metrikleri Prometheus formatında sunmak için exporter ekliyoruz
             .AddPrometheusExporter();
     });
 
+// --- 3. Veritabanı ve Redis ---
+// PostgreSQL Bağlantısı
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<GameDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
-// Add Redis configuration
+// Redis Cache (IDistributedCache)
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
 });
 
-// Add Redis connection multiplexer (with fallback for development)
+// Redis ConnectionMultiplexer (Custom kullanımlar için)
 builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
 {
     var configuration = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
-    try 
+    try
     {
         return ConnectionMultiplexer.Connect(configuration + ",abortConnect=false");
     }
     catch (Exception ex)
     {
         var logger = sp.GetService<ILogger<Program>>();
-        logger?.LogWarning("Redis connection failed: {Error}. Using in-memory cache as fallback.", ex.Message);
-        
-        // Fallback: Redis bağlantısı yapılamazsa null döndür
-        // PlayerStatsService'de buna göre fallback davranış sergileyebiliriz
-        throw new InvalidOperationException("Redis sunucusu çalışmıyor. Lütfen Redis'i başlatın veya geliştirme modunda çalışın.");
+        logger?.LogWarning("Redis connection failed: {Error}. Using in-memory cache as fallback if possible.",
+            ex.Message);
+
+        if (!builder.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException("CRITICAL: Redis sunucusu çalışmıyor ve Production ortamındasınız.");
+        }
+
+        throw; // Development ortamında da Redis'in çalıştığından emin olmak için hatayı fırlatıyoruz.
     }
 });
 
-// Add services to the container.
+// Memory Cache (Auth Rate Limiting vb. için)
+builder.Services.AddMemoryCache();
+
+// --- 4. Servisler ve Bağımlılıklar (DI) ---
 builder.Services.AddControllers();
 
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// Factory'ler
+builder.Services.AddScoped<BarbarosKs.Infrastructure.Factories.ShipFactory>();
+
+// Temel Servisler (Scoped: Her istek için yeniden oluşturulur)
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IPlayerService, PlayerService>();
+builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
+builder.Services.AddScoped<IItemService, ItemService>();
+builder.Services.AddScoped<IInventoryService, InventoryService>();
+
+// Eski Servisler
+builder.Services.AddScoped<ICrewService, CrewService>();
+builder.Services.AddScoped<ISyncService, SyncService>();
+
+// --- Manager'lar (ÖNEMLİ DÜZELTME) ---
+// Veritabanı kullanan manager'lar SCOPED olmalı, yoksa hata alırsın.
+builder.Services.AddScoped<SpawnManager>();
+builder.Services.AddScoped<CombatManager>();
+builder.Services.AddScoped<AmmoManager>();
+
+// Sadece hafızada (RAM) tüm oyuncular için ortak veri tutanlar SINGLETON olabilir
+builder.Services.AddSingleton<BarbarosKs.WebAPI.Redis.RedisManager>();
+builder.Services.AddSingleton<WorldStateManager>();
+builder.Services.AddSingleton<ActiveCannonballManager>();
+builder.Services.AddSingleton<SessionManager>();
+builder.Services.AddSingleton<AbilityManager>();
+
+// --- 5. Swagger / OpenAPI ---
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "Barbaros Korsan Simulator API", Version = "v1" });
 
-    // JWT için Swagger yapılandırması
+    // GÜNCELLENMİŞ JWT AYARI: Artık "Bearer " yazmana gerek yok, sadece token yapıştır.
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
         Name = "Authorization",
+        Type = SecuritySchemeType.Http, // Http olarak değiştirdik
+        Scheme = "Bearer",
+        BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
+        Description = "Token'ınızı doğrudan buraya yapıştırın. (Bearer öneki otomatik eklenir)"
     });
 
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -101,12 +144,12 @@ builder.Services.AddSwaggerGen(c =>
                     Id = "Bearer"
                 }
             },
-            []
+            Array.Empty<string>()
         }
     });
 });
 
-// JWT kimlik doğrulama yapılandırması
+// --- 6. Auth & Güvenlik ---
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -132,107 +175,39 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("IsServer", policy => policy.Requirements.Add(new ServerApiKeyRequirement()));
 });
 
-// CORS yapılandırması
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
-    {
-        policy.AllowAnyOrigin()
-            .AllowAnyMethod()
-            .AllowAnyHeader();
-    });
+    options.AddPolicy("AllowAll", policy => { policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader(); });
 });
 
-// Veritabanı bağlantısı
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-builder.Services.AddDbContext<GameDbContext>(options =>
-    options.UseNpgsql(connectionString));
-
-// Servis kayıtları - Bu kısım app.Build() öncesinde olmalı!
-builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<ITokenService, TokenService>();
-builder.Services.AddScoped<IPlayerService, PlayerService>();
-builder.Services.AddScoped<IPlayerStatsService, PlayerStatsService>();
-builder.Services.AddScoped<ICannonballService, CannonballService>();
-builder.Services.AddScoped<ICrewService, CrewService>();
-builder.Services.AddScoped<IInventoryService, InventoryService>();
-builder.Services.AddScoped<IItemService, ItemService>();
-builder.Services.AddScoped<ISyncService, SyncService>();
-
-// Redis Infrastructure
-builder.Services.AddSingleton<BarbarosKs.WebAPI.Redis.RedisManager>();
-
-// Manager'ları kaydet
-builder.Services.AddSingleton<ShipStatsManager>();
-builder.Services.AddSingleton<CombatManager>();
-builder.Services.AddSingleton<AmmoManager>();
-builder.Services.AddSingleton<WorldStateManager>();
-builder.Services.AddSingleton<AbilityManager>();
-builder.Services.AddSingleton<ActiveCannonballManager>();
-builder.Services.AddSingleton<SessionManager>();
-builder.Services.AddSingleton<SpawnManager>();
-
-// App'i build et - Bu satırdan sonra servisleri ekleyemezsiniz!
+// --- 7. Uygulamayı Derleme ve Çalıştırma ---
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// app.UseHttpsRedirection();
 app.MapPrometheusScrapingEndpoint();
-
 app.UseCors("AllowAll");
-
 app.UseSerilogRequestLogging();
 
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseAuthentication(); // Önce kimlik
+app.UseAuthorization(); // Sonra yetki
 
 app.MapControllers();
 
-// Database seeding
-using (var scope = app.Services.CreateScope())
+try
 {
-    var context = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-    
-    // Apply migrations
-    await context.Database.MigrateAsync();
-    
-    // Cache cannonball types to Redis (API başlangıcında)
-    try
-    {
-        var ammoManager = scope.ServiceProvider.GetRequiredService<AmmoManager>();
-        await ammoManager.CacheAllCannonballTypesAsync();
-        logger.LogInformation("✅ Cannonball types cached to Redis successfully");
-    }
-    catch (Exception ex)
-    {
-        logger.LogError(ex, "❌ Failed to cache cannonball types to Redis");
-    }
-    
-    // Seed servers for connection management
-    await ServerSeeder.SeedAsync(context, logger);
-    
-    // Seed cannonballs to Items table (Unified Inventory)
-    await ItemSeeder.SeedCannonballs(context);
-    
-    // Seed cannonball types
-    // await CannonballSeeder.SeedCannonballTypesAsync(context, logger);
-    // await RoleSeeder.SeedRolesAsync(context, logger);
-    //
-    // // Seed all game items
-    // await ItemSeeder.SeedItemsAsync(context);
-    //
-    // // Seed all crafting recipes
-    // await RecipeSeeder.SeedRecipesAsync(context);
-    //
-    // // Seed crew types
-    // await CrewSeeder.SeedCrewTypesAsync(context);
+    Log.Information("Application Starting Up...");
+    app.Run();
 }
-
-app.Run();
+catch (Exception ex)
+{
+    Log.Fatal(ex, "The application failed to start correctly.");
+}
+finally
+{
+    Log.CloseAndFlush();
+}

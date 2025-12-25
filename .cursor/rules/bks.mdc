@@ -1,92 +1,50 @@
----
-description: 
-globs: 
-alwaysApply: true
----
-# Proje Anayasası: Barbaros Kızıl Sakal MMO
+BarbarosKs - Backend AI Rules & Guidelines
+Tarih: 23 Aralık 2025 Proje Tipi: MMO Backend (.NET Core / Clean Architecture) Mimari: Server-Authoritative (Unity Dedicated Server ile haberleşen Web API)
 
-Bu dosya, "Barbaros Kızıl Sakal" adlı projenin temel mimari kurallarını, felsefesini ve teknik standartlarını tanımlar. Bu dosyada belirtilen kurallara uymak, projenin tutarlı, ölçeklenebilir ve yönetilebilir kalması için zorunludur.
+1. Temel Felsefe: "Backend Gerçeğin Kendisidir"
+Single Source of Truth: Veritabanı (PostgreSQL) ve Domain Entity'leri (Ship.cs, Player.cs) oyunun nihai gerçeğidir. Unity Sunucusu sadece geçici bir simülasyon alanıdır (RAM).
 
-## 1. Projenin Yüksek Seviye Hedefi
+Stateless: Backend durum tutmaz. Her istek (Request) bağımsızdır. Ship entity'si içinde CurrentHull tutulur ama "Şu an ateş ediyor" state'i tutulmaz.
 
-**Barbaros Kızıl Sakal**, oyuncuların kendi gemilerini yönettiği, açık dünyada diğer oyuncularla ve NPC'lerle savaştığı, ticaret yaptığı ve keşfe çıktığı, **top-down** (yukarıdan aşağı) kamera açısına sahip bir **MMORPG**'dir. Oyunun temel amacı, oyuncuya gemisini ve tayfasını geliştirerek denizlerin hakimi olma hissini yaşatmaktır.
+Güvenme, Doğrula: Client'tan gelen hiçbir veriye güvenilmez. Unity Game Server'dan (Dedicated Server) gelen veriye güvenilir (çünkü bizim kontrolümüzde), ancak yine de mantıksal sınırlar kontrol edilir.
 
----
+2. Mimari ve Kod Standartları
+Clean Architecture: Katmanlar arası bağımlılığa sıkı sıkıya uy. Domain -> Application -> Infrastructure -> API. Asla tersine referans verme.
 
-## 2. Temel Mimari Felsefesi: Sorumlulukların Ayrılması
+CQRS & MediatR: Okuma (Query) ve Yazma (Command) işlemlerini ayır. Controller'lar şişman olmamalı, işi CommandHandler'lara devretmeli.
 
-Projemiz, her biri tek bir işe odaklanmış üç ana sistemden oluşur. Bu sistemler arasındaki sınırlar nettir ve birbirlerinin iş mantığına müdahale etmezler.
+Shared Kernel: Unity ve Backend arasında ortak olan DTO'lar (BarbarosKs.Shared) değiştirilirken iki tarafın da (Serialization/Deserialization) kırılmayacağından emin ol.
 
-### 2.1. Web API (Backend - "Anayasa Kitabı ve Arşiv")
-- **Görevi:** Oyunun kalıcı verilerini ve temel kurallarını yönetir. Tek ve nihai otoritedir.
-- **Sorumlulukları:**
-    - Oyuncu hesaplarını, profillerini, gemilerini ve envanterlerini **veritabanında (PostgreSQL)** saklamak.
-    - Savaş formülleri, hasar hesaplamaları, seviye atlama kuralları gibi tüm **oyun mantığını** barındırmak.
-    - Unity sunucusundan gelen isteklere göre bu hesaplamaları yapmak ve sonucu döndürmek.
-- **KURAL:** Web API, oyunun anlık durumuyla (`state`) ilgilenmez. Hangi oyuncunun nerede olduğunu veya canının kaç olduğunu **bilmez.** Sadece kendisine sorulan sorulara cevap verir.
+DTO Kullanımı: Entity'leri asla dışarı açma (public Ship { get; } dönüş tipi olamaz). Her zaman ShipDto veya ShipDetailDto kullan.
 
-### 2.2. Unity Dedicated Server ("Maçın Hakemi")
-- **Görevi:** Oyunun canlı, anlık durumunu (`state`) yönetir. Grafik arayüzü yoktur (`headless`).
-- **Sorumlulukları:**
-    - Oyuncuların ve NPC'lerin anlık pozisyonlarını, rotasyonlarını ve hedeflerini bilir.
-    - Oyuncudan gelen komutları alır ("Şuraya git", "Bu hedefe saldır").
-    - Bir aksiyonun sonucunu öğrenmek için **Web API'ye danışır.** ("Bu saldırı ne kadar hasar verir?").
-    - Web API'den gelen sonucu alır ve oyun dünyasına uygular (örneğin, bir geminin canını azaltır).
-    - Dünyadaki değişiklikleri, **Area of Interest (AOI)** prensibine göre sadece ilgili oyunculara senkronize eder.
-- **KURAL:** Unity Sunucusu, kendi başına hasar formülü gibi karmaşık oyun kurallarını **hesaplamaz.** Sadece bir hakem gibi, API'den gelen kararları uygular.
+3. Oyun Mantığı ve Entity Kuralları
+Statik Hesaplama (Initialization): Backend, gemi savaşını simüle etmez. Backend'in görevi; Gemi Level'ı + Crew Bonusları + Item Statlarını toplayıp, Unity'ye "Bu geminin MaxHP'si 5000'dir" bilgisini vermektir.
 
-### 2.3. Unity Client (Oyuncu - "Kokpit")
-- **Görevi:** Oyuncunun dünyayı gördüğü, gemisini kontrol ettiği ve arayüzle etkileşime girdiği uygulamadır.
-- **Sorumlulukları:**
-    - Oyuncu girdilerini (`input`) alır ve niyetini **Unity Sunucusuna** iletir.
-    - Unity Sunucusundan gelen durum güncellemelerini (diğer gemilerin pozisyonları, can değişiklikleri vb.) ekranda görselleştirir.
-- **KURAL:** Client, **asla** kendi başına bir oyun kararı veremez. "Ben 50 hasar vurdum" diyemez, sadece "Ben ateş etme komutu verdim" diyebilir.
+JSON Özellikler: Cannonball ve Crew gibi statik verilerde özel yetenekler (poison, burn vb.) PropertiesJson sütununda tutulur. Bu sütunları parse ederken her zaman try-catch ve nullable kontrolü yap.
 
----
+Modüler Stat Sistemi: Ship.cs içinde stat hesaplarken (örn: GetCalculatedStats), veritabanı sorgusu atma. Gerekli yan verileri (Crew, Inventory) Service katmanında Include ile çekip Entity'ye ver.
 
-## 3. `Ship` Varlığı ve Veri Yönetimi
+4. Performans ve Veritabanı (EF Core)
+N+1 Kuralı: Asla foreach döngüsü içinde veritabanı sorgusu atma. Listeleme işlemlerinde Include veya Projection (Select) kullan.
 
-`Ship` entity'si oyunun merkezindedir. Verileri, canlılık durumuna göre farklı yerlerde yönetilir.
+Asenkron: Tüm I/O işlemleri (Veritabanı, Dosya, HTTP) async/await olmalıdır. Task.Result veya .Wait() yasak.
 
-- **Kalıcı Veriler (PostgreSQL - `Ship` Entity'si):**
-    - `BaseHull`, `BaseVigor`, `AttackPower`, `Speed` gibi temel, çıplak statlar.
-    - `Level`, `Experience`, `Gold`, `Silver`.
-    - `Crew`, `Equipment`, `Hold`, `ShipCannonballs` gibi envanter koleksiyonları.
-    - `ActiveCannonballCode`: Oyuncunun en son seçtiği gülle.
-    - Bu veriler, sadece `IPlayerService` gibi **Servisler** aracılığıyla değiştirilebilir.
+No Tracking: Sadece okuma yapılan yerlerde .AsNoTracking() kullan.
 
-- **Hesaplanmış Statlar (Redis Cache - `ShipStatsManager`):**
-    - Bir geminin ekipman, tayfa ve diğer bonuslarla birlikte hesaplanmış anlık (`live`) statları (toplam zırh, toplam kritik şansı vb.).
-    - Bu veriler, sık erişim için Redis üzerinde tutulur ve `ShipStatsManager` tarafından yönetilir. Veritabanına sık sık gitmeyi önler.
+5. MMO'ya Özel Kurallar (Strict Mode)
+İyimser Olma (Rule 2): "Kullanıcıda bu item kesin vardır" deme. TryConsume mantığı kur. Önce veritabanında var mı kontrol et, sonra düş, sonra kaydet.
 
-- **Canlı Durum (Unity Server - `NetworkVariable`'lar):**
-    - `CurrentHull`, `CurrentVigor` gibi oyun sırasında anlık olarak değişen ve tüm oyuncular tarafından görülmesi gereken veriler.
-    - Bu veriler, Unity sunucusundaki gemi objesinin üzerindeki `Health` gibi bileşenlerde `NetworkVariable` olarak tutulur.
+Batch İşlemler: Unity sunucusu 5 saniyede bir toplu veri gönderirse, bunları tek tek update etmek yerine BatchUpdate veya Transaction içinde işle.
 
----
+Legacy Temizliği: Eski "API üzerinden her mermiyi ateşle" mantığına ait kod kalıntılarını gördüğünde uyar ve silmeyi teklif et.
 
-## 4. Savaş ve Gülle Sistemi Kuralları
+6. Örnek Senaryo: Login Akışı
+Client: Login isteği atar.
 
-- **Saldırı Akışı:**
-    1.  Client, `PlayerController` aracılığıyla `RequestAttackToggleServerRpc`'yi çağırır.
-    2.  Unity Sunucusundaki `ShipCombat`, bu komutu alır ve otomatik saldırı modunu başlatır.
-    3.  `ShipCombat.Update()` metodu (sunucuda), her karede şu kontrolleri yapar: **Menzil -> Cooldown -> Mühimmat.**
-    4.  Tüm koşullar uygunsa, `PerformAttack` metodu tetiklenir.
-    5.  `PerformAttack`, Unity Sunucusundan Web API'ye bir istek göndererek nihai hasarı sormaz (bu performans kaybı yaratır). Bunun yerine, **önceden Redis'te cache'lenmiş statları** kullanarak hasarı hesaplayan **`CombatManager`'ı** çağırır.
-    6.  Hesaplanan hasar, hedef geminin `Health` bileşenine uygulanır.
-    7.  Görsel efektler (`muzzleFlash`, `impactEffect`), `ClientRpc` komutları ile tüm ilgili client'larda oynatılır.
+Backend: Hesabı doğrular. Ship verisini, Crew ve Inventory ile birlikte çeker (Include kullanarak).
 
-- **Gülle Veri Yönetimi:**
-    - Güllelerin **mekanik verileri** (hasar, hız çarpanı, özel efektler) API'den `CannonballTypeDto` olarak gelir ve `GameDataService`'te saklanır.
-    - Güllelerin **görsel verileri** (mermi prefab'ı, patlama efekti) Unity'de `CannonballData` `ScriptableObject`'leri olarak tutulur ve `Code` ile eşleştirilir.
-    - Bir gülle ateşlendiğinde, `ShipCombat` bu iki veri kaynağını birleştirerek saldırıyı gerçekleştirir.
+Backend (Domain): Ship.GetCalculatedStats() çalışır. Tüm bonuslar toplanır.
 
----
+Backend: Unity'ye (veya Client'a) ShipDataDto döner. Bu DTO içinde "AttackPower: 155.4" gibi işlenmiş net sonuç yazar.
 
-## 5. Network Felsefesi
-
-- **Hareket:** Hareket, **Sunucu Otoriteli (Server-Authoritative)** olmak zorundadır. Client, sadece gitmek istediği hedefi sunucuya bir `ServerRpc` ile bildirir. Gemiyi fiziksel olarak hareket ettiren ve pozisyonunu senkronize eden, sunucudaki `NavMeshAgent` ve `NetworkTransform`'dur.
-- **Veri Senkronizasyonu:** Oyuncuların birbirlerinin görmesi gereken tüm canlı veriler (`CurrentHull`, `EquippedCannonballCode`, `Speed` vb.) `NetworkVariable` olarak tanımlanmalıdır. Sadece oyuncunun kendisini ilgilendiren veriler (`CurrentVigor` gibi), sahibine özel `ClientRpc` ile gönderilmelidir.
-- **Area of Interest (AOI):** Pozisyon güncellemeleri ve diğer sık gönderilen veriler, tüm sunucuya değil, sadece bir oyuncunun "ilgi alanı" içindeki diğer oyunculara gönderilmelidir. Bu, gelecekte eklenecek bir optimizasyon kuralıdır.
-
-Bu anayasa, projemizin temelini oluşturur. Yazılacak tüm yeni kodlar, bu prensiplerle uyumlu olmalıdır.
+Unity: Bu 155.4 değerini alır ve savaşta kullanır. Tekrar hesaplamaz.

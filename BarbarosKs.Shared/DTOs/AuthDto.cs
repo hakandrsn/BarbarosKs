@@ -35,7 +35,10 @@ namespace BarbarosKs.Shared.DTOs
 
     public class LoginRequestDto
     {
+        [System.ComponentModel.DefaultValue("abysmall@abysmall.com")]
         public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DefaultValue("abysmall")]
         public string Password { get; set; } = string.Empty;
     }
     

@@ -36,7 +36,7 @@ public class GatewayController(
 
         if (!combatResult.IsSuccess || combatResult.DamageResult == null)
         {
-            return BadRequest(ApiResponse<AttackResponseDto>.ErrorResult($"Saldırı başarısız: {combatResult.Message}"));
+            return BadRequest(ApiResponse<AttackResponseDto>.ErrorResult($"Saldırı başarısız: {combatResult.Message ?? "Unknown"}"));
         }
 
         var response = new AttackResponseDto

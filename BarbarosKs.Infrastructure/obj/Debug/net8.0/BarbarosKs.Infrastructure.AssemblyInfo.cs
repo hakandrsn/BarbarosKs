@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BarbarosKs.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0fe0eea0e05718ee89671f44fdc2533a967cef80")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+25fe6e375392959b1c7cb5608ac64e775f8c4a99")]
 [assembly: System.Reflection.AssemblyProductAttribute("BarbarosKs.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BarbarosKs.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

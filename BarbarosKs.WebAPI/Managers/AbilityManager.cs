@@ -16,8 +16,7 @@ namespace BarbarosKs.WebAPI.Managers
         private readonly ConcurrentDictionary<string, AbilityDefinition> _abilityDefinitions = new();
 
         public AbilityManager(
-            ILogger<AbilityManager> logger,
-            ShipStatsManager statsManager)
+            ILogger<AbilityManager> logger)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 

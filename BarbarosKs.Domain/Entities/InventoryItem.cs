@@ -1,13 +1,16 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
+using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2Enums;
+
 namespace BarbarosKs.Domain.Entities;
 
 public class InventoryItem
 {
-    private InventoryItem()
+    public InventoryItem()
     {
-    } // EF Core için
+    } // Public for object initialization
 
     public InventoryItem(Guid shipId, int itemCode, int quantity)
     {
@@ -25,6 +28,12 @@ public class InventoryItem
     [ForeignKey(nameof(ShipId))] public Ship Ship { get; private set; } = null!;
 
     public int Quantity { get; set; }
+    
+    // --- Phase 9: Unified Inventory Fields ---
+    public int SlotIndex { get; set; } // Envanterdeki sırası (Grid)
+    public bool IsEquipped { get; set; }
+    public ItemLocation Location { get; set; } = ItemLocation.Hold; // Hold, Equipped, AmmoSlot, Bank
+    public EquipmentSlotType? EquippedSlot { get; set; } // Eğer giyiliyse hangi slotta?
 
     [MaxLength(2000)] public string? PropertiesJson { get; private set; }
 
@@ -77,4 +86,13 @@ public class InventoryItem
     /// Bu stack'in boş olup olmadığını kontrol eder
     /// </summary>
     public bool IsEmpty => Quantity <= 0;
+
+    /// <summary>
+    /// Miktarı doğrudan ayarlar (Admin/Sync için)
+    /// </summary>
+    public void SetQuantity(int quantity)
+    {
+        if (quantity < 0) quantity = 0;
+        Quantity = quantity;
+    }
 }

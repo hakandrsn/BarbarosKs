@@ -28,7 +28,7 @@ namespace BarbarosKs.Application.Features
         {
             public bool Success { get; set; }
             public string Message { get; set; } = string.Empty;
-            public Dictionary<CrewRole, CrewDto?> UpdatedSlots { get; set; } = new();
+            public Dictionary<CrewRole, CrewTypeDto?> UpdatedSlots { get; set; } = new();
         }
 
         /// <summary>
@@ -49,8 +49,8 @@ namespace BarbarosKs.Application.Features
         {
             public bool Success { get; set; }
             public IEnumerable<ShipCrewInventoryDto> CrewInventory { get; set; } = new List<ShipCrewInventoryDto>();
-            public Dictionary<CrewRole, CrewDto?> ActiveSlots { get; set; } = new();
-            public Shared.DTOs.CrewDto TotalBonuses { get; set; } = new();
+            public Dictionary<CrewRole, CrewTypeDto?> ActiveSlots { get; set; } = new();
+            public Shared.DTOs.CrewTypeDto TotalBonuses { get; set; } = new();
             public string Message { get; set; } = string.Empty;
         }
 
@@ -93,7 +93,7 @@ namespace BarbarosKs.Application.Features
         public class EvaluateCrewForCombatResponse
         {
             public bool Success { get; set; }
-            public Shared.DTOs.CrewDto CurrentBonuses { get; set; } = new();
+            public Shared.DTOs.CrewTypeDto CurrentBonuses { get; set; } = new();
             public Dictionary<CrewRole, List<CrewTypeDto>> AvailableUpgrades { get; set; } = new();
             public int CombatReadiness { get; set; } = 0; // 0-100 arası
             public string[] Recommendations { get; set; } = Array.Empty<string>();
@@ -109,12 +109,12 @@ namespace BarbarosKs.Application.Features
         public static (bool IsValid, string ErrorMessage) ValidateCrewAssignment(
             CrewRole targetRole, 
             CrewTypeDto crewType,
-            Dictionary<CrewRole, CrewDto?> currentSlots)
+            Dictionary<CrewRole, CrewTypeDto?> currentSlots)
         {
             // Role uyumu kontrolü
             if (crewType.Role != targetRole)
             {
-                return (false, $"Bu crew {crewType.RoleDisplayName} pozisyonunda çalışır, {targetRole} pozisyonunda değil.");
+                return (false, $"Bu crew {crewType.Role} pozisyonunda çalışır, {targetRole} pozisyonunda değil.");
             }
 
             // Slot boş mu kontrolü
@@ -164,23 +164,19 @@ namespace BarbarosKs.Application.Features
         /// <summary>
         /// Crew'ların toplam combat effectiveness'ini hesaplar
         /// </summary>
-        public static int CalculateCombatReadiness(Shared.DTOs.CrewDto crewBonuses)
+        public static int CalculateCombatReadiness(Shared.DTOs.CrewStatsDto crewBonuses)
         {
             var score = 0;
 
             // Temel bonuslar (40 puan)
-            score += Math.Min((int)(crewBonuses.TotalAttackPower * 2), 15);
-            score += Math.Min((int)(crewBonuses.TotalArmor * 2), 10);
-            score += Math.Min((int)(crewBonuses.TotalHitRate), 15);
+            score += Math.Min((int)(crewBonuses.attackPower * 2), 15);
+            score += Math.Min((int)(crewBonuses.armor * 2), 10);
+            score += Math.Min((int)(crewBonuses.hitRate), 15);
 
             // Taktiksel bonuslar (30 puan)
-            score += Math.Min((int)(crewBonuses.TotalSpeed), 10);
-            score += Math.Min((int)(crewBonuses.TotalManeuverability), 10);
-            score += Math.Min((int)(crewBonuses.TotalCriticalHitChance * 2), 10);
-
-            // Crew kalitesi (30 puan)
-            score += Math.Min((int)(crewBonuses.AverageTier * 5), 15);
-            score += Math.Min((int)(crewBonuses.AverageEfficiency * 15), 15);
+            score += Math.Min((int)(crewBonuses.speed), 10);
+            score += Math.Min((int)(crewBonuses.maneuverability), 10);
+            score += Math.Min((int)(crewBonuses.criticalHitChance * 2), 10);
 
             return Math.Min(score, 100);
         }
@@ -189,7 +185,7 @@ namespace BarbarosKs.Application.Features
         /// Crew gelişim önerileri oluşturur
         /// </summary>
         public static string[] GenerateCrewRecommendations(
-            Dictionary<CrewRole, CrewDto?> currentSlots,
+            Dictionary<CrewRole, CrewTypeDto?> currentSlots,
             Dictionary<CrewRole, List<CrewTypeDto>> availableUpgrades)
         {
             var recommendations = new List<string>();

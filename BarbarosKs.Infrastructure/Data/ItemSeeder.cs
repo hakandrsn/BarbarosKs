@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BarbarosKs.Domain.Entities;
 using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BarbarosKs.Infrastructure.Data;
@@ -49,24 +50,7 @@ public static class ItemSeeder
                 { "accuracyBonus", data.AccuracyBonus },
                 { "criticalChanceBonus", data.CriticalChanceBonus }
             };
-
-            var item = Item.CreateCannonball(
-                data.Name,
-                data.Description,
-                data.BaseDamage,
-                data.MaxStackSize,
-                (ItemRarity)data.Rarity,
-                data.Weight
-            );
-
-            // Update specific fields that might differ from factory defaults
-            item.UpdateCode(data.Code);
-            item.UpdatePrices(data.SellPrice, data.PurchasePrice);
             
-            // Set merged properties
-            item.SetProperties(properties);
-
-            await context.Items.AddAsync(item);
         }
 
         await context.SaveChangesAsync();

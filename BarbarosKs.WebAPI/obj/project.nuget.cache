@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "OgCENbJu3J8=",
+  "dgSpecHash": "wuSAaCc/IKw=",
   "success": true,
-  "projectFilePath": "C:\\dev\\Barbaros\\GameServer\\BarbarosKs.WebAPI\\BarbarosKs.WebAPI.csproj",
+  "projectFilePath": "C:\\Users\\hakan\\Desktop\\projects\\GameServer\\BarbarosKs.WebAPI\\BarbarosKs.WebAPI.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\hakan\\.nuget\\packages\\bcrypt.net-next\\4.0.3\\bcrypt.net-next.4.0.3.nupkg.sha512",
     "C:\\Users\\hakan\\.nuget\\packages\\humanizer.core\\2.14.1\\humanizer.core.2.14.1.nupkg.sha512",

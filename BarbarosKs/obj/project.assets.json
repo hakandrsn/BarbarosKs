@@ -356,11 +356,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\dev\\Barbaros\\GameServer\\BarbarosKs\\BarbarosKs.csproj",
+      "projectUniqueName": "C:\\Users\\hakan\\Desktop\\projects\\GameServer\\BarbarosKs\\BarbarosKs.csproj",
       "projectName": "BarbarosKs",
-      "projectPath": "C:\\dev\\Barbaros\\GameServer\\BarbarosKs\\BarbarosKs.csproj",
+      "projectPath": "C:\\Users\\hakan\\Desktop\\projects\\GameServer\\BarbarosKs\\BarbarosKs.csproj",
       "packagesPath": "C:\\Users\\hakan\\.nuget\\packages\\",
-      "outputPath": "C:\\dev\\Barbaros\\GameServer\\BarbarosKs\\obj\\",
+      "outputPath": "C:\\Users\\hakan\\Desktop\\projects\\GameServer\\BarbarosKs\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\hakan\\AppData\\Roaming\\NuGet\\NuGet.Config"

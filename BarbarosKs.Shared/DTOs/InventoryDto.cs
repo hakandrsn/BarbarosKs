@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2DTOs;
 
 namespace BarbarosKs.Shared.DTOs
 {
-    public class InventoryItemDto
+    public class InventoryDto
     {
         public int ItemCode { get; set; }
         public int Quantity { get; set; }
@@ -53,15 +54,14 @@ namespace BarbarosKs.Shared.DTOs
     {
         public bool Success { get; set; }
         public string Message { get; set; } = string.Empty;
-        public InventoryItemDto? Item { get; set; }
+        public InventoryDto? Item { get; set; }
         public int NewQuantity { get; set; }
         public string Reason { get; set; } = string.Empty;
         public int TotalRequested { get; set; }
         public int TotalAdded { get; set; }
-        public int RemainingNotAdded { get; set; }
-        public int StacksCreated { get; set; }
-        public int StacksUpdated { get; set; }
-        public List<InventoryItemDto> CreatedStacks { get; set; } = new List<InventoryItemDto>();
-        public List<InventoryItemDto> UpdatedStacks { get; set; } = new List<InventoryItemDto>();
+        public int AddedToStack { get; set; }
+        public int CreatedNewStack { get; set; }
+        public List<InventoryDto> CreatedStacks { get; set; } = new List<InventoryDto>();
+        public List<InventoryDto> UpdatedStacks { get; set; } = new List<InventoryDto>();
     }
 }

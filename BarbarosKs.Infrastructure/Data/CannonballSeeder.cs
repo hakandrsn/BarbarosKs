@@ -28,41 +28,7 @@ namespace BarbarosKs.Infrastructure.Data
                     logger.LogInformation("✅ Cannonball tipleri zaten mevcut ({Count} adet), seed atlanıyor", existingCannonballs.Count);
                     return;
                 }
-
-                var cannonballTypes = new List<Cannonballs>
-                {
-                    // Yaygın Gülleler (Common - 120001-120099)
-                    Cannonballs.CreateStoneCannonball(),
-                    Cannonballs.CreateIronCannonball(),
-
-                    // Nadir Gülleler (Rare - 121001-121099)
-                    Cannonballs.CreateArmorPiercing(),
-                    Cannonballs.CreateChainShot(),
-                    Cannonballs.CreatePoisonBall(),
-                    Cannonballs.CreateFireBall(),
-                    Cannonballs.CreateIceBall(),
-                    Cannonballs.CreateShockBall(),
-                    Cannonballs.CreateMysticBall(),
-                    Cannonballs.CreateLightBall(),
-                    Cannonballs.CreateDarkBall(),
-
-                    // Efsane Gülleler (Epic - 122001-122099)
-                    Cannonballs.CreateSpikedBall(),
-                    Cannonballs.CreateDevastatingBall(),
-                    Cannonballs.CreateShrapnelBall()
-                };
-
-                context.Cannonballs.AddRange(cannonballTypes);
-                await context.SaveChangesAsync();
-
-                logger.LogInformation("✅ {Count} adet cannonball tipi başarıyla seed edildi!", cannonballTypes.Count);
-
-                // Log details for verification
-                foreach (var cannonball in cannonballTypes)
-                {
-                    logger.LogDebug("📦 Cannonball: {Name} (Code: {Code}, Damage: {Damage}, Price: {Price})", 
-                        cannonball.Name, cannonball.Code, cannonball.BaseDamage, cannonball.PurchasePrice);
-                }
+                
             }
             catch (Exception ex)
             {
@@ -109,23 +75,8 @@ namespace BarbarosKs.Infrastructure.Data
                     var cannonballType = await context.Cannonballs
                         .FirstOrDefaultAsync(ct => ct.Code == cannonballTypeCode);
 
-                    if (cannonballType != null)
-                    {
-                        ship.AddCannonballs(cannonballType.Code, quantity);
-                        logger.LogDebug("📦 Test cannonball eklendi: {Name} x{Quantity}", cannonballType.Name, quantity);
-                    }
                 }
-
-                // İlk cannonball'ı aktif yap
-                var firstCannonball = ship.GetAvailableCannonballs().FirstOrDefault();
-                if (firstCannonball != null)
-                {
-                    ship.SetActiveCannonball(firstCannonball.ItemCode);
-                    logger.LogInformation("🎯 Aktif cannonball ayarlandı: {CannonballName}", firstCannonball.Item?.Name);
-                }
-
-                await context.SaveChangesAsync();
-                logger.LogInformation("✅ Test cannonball'ları başarıyla eklendi!");
+               
             }
             catch (Exception ex)
             {

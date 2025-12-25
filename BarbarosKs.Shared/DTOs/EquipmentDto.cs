@@ -1,5 +1,6 @@
 ﻿using System;
 using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2DTOs;
 
 namespace BarbarosKs.Shared.DTOs
 {

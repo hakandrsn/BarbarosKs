@@ -13,7 +13,7 @@ namespace BarbarosKs.Infrastructure.Data
         public DbSet<Item> Items { get; set; }
         
         // Unified Inventory
-        public DbSet<ShipItem> ShipItems { get; set; }
+        public DbSet<InventoryItem> InventoryItems { get; set; }
 
         public DbSet<Recipe> Recipes { get; set; }
         public DbSet<RecipeIngredient> RecipeIngredients { get; set; } // Eklendi
@@ -95,7 +95,7 @@ namespace BarbarosKs.Infrastructure.Data
                 .OnDelete(DeleteBehavior.Cascade);
 
             // Constraint: Same slot in same location cannot have multiple items
-            modelBuilder.Entity<ShipItem>()
+            modelBuilder.Entity<InventoryItem>()
                 .HasIndex(x => new { x.ShipId, x.Location, x.SlotIndex })
                 .IsUnique();
 
@@ -191,12 +191,6 @@ namespace BarbarosKs.Infrastructure.Data
                 entity.Property(sci => sci.Quantity).IsRequired();
                 entity.Property(sci => sci.CreatedAt).IsRequired();
                 entity.Property(sci => sci.UpdatedAt).IsRequired();
-
-                // Foreign key relationships
-                entity.HasOne(sci => sci.Ship)
-                    .WithMany(s => s.CrewInventory)
-                    .HasForeignKey(sci => sci.ShipId)
-                    .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(sci => sci.CrewType)
                     .WithMany()
