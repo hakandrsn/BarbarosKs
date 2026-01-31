@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
-using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2Enums;
+
 namespace BarbarosKs.Domain.Entities
 {
     /// <summary>
@@ -36,6 +37,8 @@ namespace BarbarosKs.Domain.Entities
 
         [MaxLength(255)] public string? AvatarUrl { get; private set; }
         [MaxLength(100)] public string? StatusMessage { get; private set; }
+        [MaxLength(50)] public string? Title { get; private set; }
+        public int Reputation { get; private set; }
 
         #region Para Birimleri
 
@@ -61,7 +64,7 @@ namespace BarbarosKs.Domain.Entities
 
         public ICollection<Ship> Ships { get; private set; } = new List<Ship>();
 
-        public Guid? ActiveShipId { get; private set; }
+        public Guid? ActiveShipId { get; set; }
         [ForeignKey(nameof(ActiveShipId))] public Ship? ActiveShip { get; private set; }
 
         #endregion
@@ -144,45 +147,6 @@ namespace BarbarosKs.Domain.Entities
         #endregion
 
         #region Gemi Yönetimi
-
-        /// <summary>
-        /// Oyuncuya yeni bir gemi ekler.
-        /// </summary>
-        /// <param name="name">Geminin adı.</param>
-        /// <param name="type">Geminin tipi (örn: "Sloop", "Galleon"). Bu tip, geminin başlangıç statlarını belirler.</param>
-        /// <returns>Oluşturulan yeni Ship nesnesi.</returns>
-        public Ship AddShip(string name, ShipType type)
-        {
-            if (Ships.Count >= MaxShipsAllowed)
-                throw new InvalidOperationException($"En fazla {MaxShipsAllowed} gemiye sahip olunabilir.");
-
-            var newShip = new Ship(name, type, this.Id);
-            Ships.Add(newShip);
-
-            UpdatedAt = DateTime.UtcNow;
-            return newShip;
-        }
-
-        /// <summary>
-        /// Oyuncunun filosundan bir gemiyi kaldırır.
-        /// </summary>
-        public void RemoveShip(Guid shipId)
-        {
-            var shipToRemove = Ships.FirstOrDefault(s => s.Id == shipId);
-            if (shipToRemove == null)
-                throw new InvalidOperationException("Oyuncu bu gemiye sahip değil.");
-
-            // Eğer silinen gemi aktif gemi ise, aktif gemi seçimini kaldır.
-            if (ActiveShipId == shipId)
-            {
-                ActiveShipId = null;
-                ActiveShip = null;
-            }
-
-            Ships.Remove(shipToRemove);
-            UpdatedAt = DateTime.UtcNow;
-        }
-
         /// <summary>
         /// Belirtilen gemiyi oyuncunun aktif gemisi olarak ayarlar.
         /// </summary>

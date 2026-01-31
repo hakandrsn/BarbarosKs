@@ -46,6 +46,10 @@ namespace BarbarosKs.Domain.Entities
         public int FailedLoginAttempts { get; private set; }
         public DateTime? LockoutEndDate { get; private set; }
 
+        public bool IsBanned { get; private set; }
+        public string? BanReason { get; private set; }
+        public int Pearls { get; private set; } // Account-wide Premium Currency
+
         public string? VerificationToken { get; private set; }
         public DateTime? VerificationTokenExpiry { get; private set; }
         public string? ResetPasswordToken { get; private set; }
@@ -160,7 +164,37 @@ namespace BarbarosKs.Domain.Entities
             PasswordHash = newPasswordHash;
             ResetPasswordToken = null;
             ResetPasswordTokenExpiry = null;
+            ResetPasswordTokenExpiry = null;
             UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void Ban(string reason)
+        {
+            IsBanned = true;
+            BanReason = reason;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void Unban()
+        {
+            IsBanned = false;
+            BanReason = null;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public void AddPearls(int amount)
+        {
+            if (amount < 0) throw new ArgumentException("Amount must be positive");
+            Pearls += amount;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        public bool TrySpendPearls(int amount)
+        {
+            if (amount <= 0 || Pearls < amount) return false;
+            Pearls -= amount;
+            UpdatedAt = DateTime.UtcNow;
+            return true;
         }
         
         private static bool IsValidEmail(string email)

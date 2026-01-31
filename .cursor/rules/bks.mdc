@@ -1,8 +1,50 @@
----
-description: 
-globs: 
-alwaysApply: true
----
-**KURAL** İçerikleri her zaman ingilizce oluştur yorum satırlarını her zaman türkçe yaz
-**KURAL** design patterne uygun işlemler yap
-**KURAL** Shared prpojesi için netstander2.1 versiyonuna uyumlu kodlar yaz.
+BarbarosKs - Backend AI Rules & Guidelines
+Tarih: 23 Aralık 2025 Proje Tipi: MMO Backend (.NET Core / Clean Architecture) Mimari: Server-Authoritative (Unity Dedicated Server ile haberleşen Web API)
+
+1. Temel Felsefe: "Backend Gerçeğin Kendisidir"
+Single Source of Truth: Veritabanı (PostgreSQL) ve Domain Entity'leri (Ship.cs, Player.cs) oyunun nihai gerçeğidir. Unity Sunucusu sadece geçici bir simülasyon alanıdır (RAM).
+
+Stateless: Backend durum tutmaz. Her istek (Request) bağımsızdır. Ship entity'si içinde CurrentHull tutulur ama "Şu an ateş ediyor" state'i tutulmaz.
+
+Güvenme, Doğrula: Client'tan gelen hiçbir veriye güvenilmez. Unity Game Server'dan (Dedicated Server) gelen veriye güvenilir (çünkü bizim kontrolümüzde), ancak yine de mantıksal sınırlar kontrol edilir.
+
+2. Mimari ve Kod Standartları
+Clean Architecture: Katmanlar arası bağımlılığa sıkı sıkıya uy. Domain -> Application -> Infrastructure -> API. Asla tersine referans verme.
+
+CQRS & MediatR: Okuma (Query) ve Yazma (Command) işlemlerini ayır. Controller'lar şişman olmamalı, işi CommandHandler'lara devretmeli.
+
+Shared Kernel: Unity ve Backend arasında ortak olan DTO'lar (BarbarosKs.Shared) değiştirilirken iki tarafın da (Serialization/Deserialization) kırılmayacağından emin ol.
+
+DTO Kullanımı: Entity'leri asla dışarı açma (public Ship { get; } dönüş tipi olamaz). Her zaman ShipDto veya ShipDetailDto kullan.
+
+3. Oyun Mantığı ve Entity Kuralları
+Statik Hesaplama (Initialization): Backend, gemi savaşını simüle etmez. Backend'in görevi; Gemi Level'ı + Crew Bonusları + Item Statlarını toplayıp, Unity'ye "Bu geminin MaxHP'si 5000'dir" bilgisini vermektir.
+
+JSON Özellikler: Cannonball ve Crew gibi statik verilerde özel yetenekler (poison, burn vb.) PropertiesJson sütununda tutulur. Bu sütunları parse ederken her zaman try-catch ve nullable kontrolü yap.
+
+Modüler Stat Sistemi: Ship.cs içinde stat hesaplarken (örn: GetCalculatedStats), veritabanı sorgusu atma. Gerekli yan verileri (Crew, Inventory) Service katmanında Include ile çekip Entity'ye ver.
+
+4. Performans ve Veritabanı (EF Core)
+N+1 Kuralı: Asla foreach döngüsü içinde veritabanı sorgusu atma. Listeleme işlemlerinde Include veya Projection (Select) kullan.
+
+Asenkron: Tüm I/O işlemleri (Veritabanı, Dosya, HTTP) async/await olmalıdır. Task.Result veya .Wait() yasak.
+
+No Tracking: Sadece okuma yapılan yerlerde .AsNoTracking() kullan.
+
+5. MMO'ya Özel Kurallar (Strict Mode)
+İyimser Olma (Rule 2): "Kullanıcıda bu item kesin vardır" deme. TryConsume mantığı kur. Önce veritabanında var mı kontrol et, sonra düş, sonra kaydet.
+
+Batch İşlemler: Unity sunucusu 5 saniyede bir toplu veri gönderirse, bunları tek tek update etmek yerine BatchUpdate veya Transaction içinde işle.
+
+Legacy Temizliği: Eski "API üzerinden her mermiyi ateşle" mantığına ait kod kalıntılarını gördüğünde uyar ve silmeyi teklif et.
+
+6. Örnek Senaryo: Login Akışı
+Client: Login isteği atar.
+
+Backend: Hesabı doğrular. Ship verisini, Crew ve Inventory ile birlikte çeker (Include kullanarak).
+
+Backend (Domain): Ship.GetCalculatedStats() çalışır. Tüm bonuslar toplanır.
+
+Backend: Unity'ye (veya Client'a) ShipDataDto döner. Bu DTO içinde "AttackPower: 155.4" gibi işlenmiş net sonuç yazar.
+
+Unity: Bu 155.4 değerini alır ve savaşta kullanır. Tekrar hesaplamaz.

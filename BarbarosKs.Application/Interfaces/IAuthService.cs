@@ -20,7 +20,7 @@ namespace BarbarosKs.Application.Interfaces
         /// </summary>
         /// <param name="request">Kullanıcı adı, e-posta ve şifre içeren kayıt isteği DTO'su.</param>
         /// <returns>Oluşturulan hesabın temel bilgilerini içeren AccountDto veya hata durumunda null.</returns>
-        Task<AccountDto?> RegisterAsync(RegisterRequestDto request);
+        Task<RegisterResponseDto?> RegisterAsync(RegisterRequestDto request);
 
         /// <summary>
         /// Kullanıcının e-posta ve şifresini doğrular ve başarılı olursa, token ve karakter seçim verilerini döndürür.
@@ -34,6 +34,6 @@ namespace BarbarosKs.Application.Interfaces
         /// </summary>
         /// <param name="request">Eski token ve refresh token içeren DTO.</param>
         /// <returns>Yeni token'ları içeren bir kimlik doğrulama yanıtı.</returns>
-        Task<AuthResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request);
+        Task<RefreshTokenResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request);
     }
 }

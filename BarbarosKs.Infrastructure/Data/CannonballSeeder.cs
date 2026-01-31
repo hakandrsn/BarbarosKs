@@ -21,48 +21,14 @@ namespace BarbarosKs.Infrastructure.Data
                 logger.LogInformation("🔄 Cannonball seed işlemi başlatılıyor...");
 
                 // Var olan cannonball'ları kontrol et
-                var existingCannonballs = await context.CannonballTypes.ToListAsync();
+                var existingCannonballs = await context.Cannonballs.ToListAsync();
                 
                 if (existingCannonballs.Count != 0)
                 {
                     logger.LogInformation("✅ Cannonball tipleri zaten mevcut ({Count} adet), seed atlanıyor", existingCannonballs.Count);
                     return;
                 }
-
-                var cannonballTypes = new List<CannonballType>
-                {
-                    // Yaygın Gülleler (Common - 120001-120099)
-                    CannonballType.CreateStoneCannonball(),
-                    CannonballType.CreateIronCannonball(),
-
-                    // Nadir Gülleler (Rare - 121001-121099)
-                    CannonballType.CreateArmorPiercing(),
-                    CannonballType.CreateChainShot(),
-                    CannonballType.CreatePoisonBall(),
-                    CannonballType.CreateFireBall(),
-                    CannonballType.CreateIceBall(),
-                    CannonballType.CreateShockBall(),
-                    CannonballType.CreateMysticBall(),
-                    CannonballType.CreateLightBall(),
-                    CannonballType.CreateDarkBall(),
-
-                    // Efsane Gülleler (Epic - 122001-122099)
-                    CannonballType.CreateSpikedBall(),
-                    CannonballType.CreateDevastatingBall(),
-                    CannonballType.CreateShrapnelBall()
-                };
-
-                context.CannonballTypes.AddRange(cannonballTypes);
-                await context.SaveChangesAsync();
-
-                logger.LogInformation("✅ {Count} adet cannonball tipi başarıyla seed edildi!", cannonballTypes.Count);
-
-                // Log details for verification
-                foreach (var cannonball in cannonballTypes)
-                {
-                    logger.LogDebug("📦 Cannonball: {Name} (Code: {Code}, Damage: {Damage}, Price: {Price})", 
-                        cannonball.Name, cannonball.Code, cannonball.BaseDamage, cannonball.PurchasePrice);
-                }
+                
             }
             catch (Exception ex)
             {
@@ -82,7 +48,8 @@ namespace BarbarosKs.Infrastructure.Data
                 logger.LogInformation("🔄 Test cannonball'ları ship'e ekleniyor: {ShipId}", shipId);
 
                 var ship = await context.Ships
-                    .Include(s => s.CannonballInventory)
+                    .Include(s => s.Inventory)
+                    .ThenInclude(i => i.Item)
                     .FirstOrDefaultAsync(s => s.Id == shipId);
 
                 if (ship == null)
@@ -105,26 +72,11 @@ namespace BarbarosKs.Infrastructure.Data
 
                 foreach (var (cannonballTypeCode, quantity) in testCannonballs)
                 {
-                    var cannonballType = await context.CannonballTypes
+                    var cannonballType = await context.Cannonballs
                         .FirstOrDefaultAsync(ct => ct.Code == cannonballTypeCode);
 
-                    if (cannonballType != null)
-                    {
-                        ship.AddCannonballs(cannonballType.Id, quantity);
-                        logger.LogDebug("📦 Test cannonball eklendi: {Name} x{Quantity}", cannonballType.Name, quantity);
-                    }
                 }
-
-                // İlk cannonball'ı aktif yap
-                var firstCannonball = ship.GetAvailableCannonballs().FirstOrDefault();
-                if (firstCannonball != null)
-                {
-                    ship.SetActiveCannonball(firstCannonball.CannonballTypeId);
-                    logger.LogInformation("🎯 Aktif cannonball ayarlandı: {CannonballName}", firstCannonball.CannonballType?.Name);
-                }
-
-                await context.SaveChangesAsync();
-                logger.LogInformation("✅ Test cannonball'ları başarıyla eklendi!");
+               
             }
             catch (Exception ex)
             {
@@ -133,4 +85,4 @@ namespace BarbarosKs.Infrastructure.Data
             }
         }
     }
-} 
+}

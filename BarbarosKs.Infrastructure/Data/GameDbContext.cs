@@ -3,19 +3,18 @@ using BarbarosKs.Domain.Entities;
 
 namespace BarbarosKs.Infrastructure.Data
 {
-    public class GameDbContext : DbContext
+    public class GameDbContext(DbContextOptions<GameDbContext> options) : DbContext(options)
     {
-        public GameDbContext(DbContextOptions<GameDbContext> options) : base(options)
-        {
-        }
-
         // --- Veritabanı Tablolarımızı Temsil Eden DbSet'ler ---
+        public DbSet<ItemLog> ItemLogs { get; set; }
         public DbSet<Account> Accounts { get; set; }
         public DbSet<Player> Players { get; set; }
         public DbSet<Ship> Ships { get; set; }
         public DbSet<Item> Items { get; set; }
+        
+        // Unified Inventory
         public DbSet<InventoryItem> InventoryItems { get; set; }
-        public DbSet<EquipmentSlot> EquipmentSlots { get; set; }
+
         public DbSet<Recipe> Recipes { get; set; }
         public DbSet<RecipeIngredient> RecipeIngredients { get; set; } // Eklendi
         public DbSet<Role> Roles { get; set; }
@@ -27,12 +26,14 @@ namespace BarbarosKs.Infrastructure.Data
         public DbSet<PlayerAchievement> PlayerAchievements { get; set; }
 
         // Cannonball System
-        public DbSet<CannonballType> CannonballTypes { get; set; }
-        public DbSet<ShipCannonballInventory> ShipCannonballInventory { get; set; }
-        
+        public DbSet<Cannonballs> Cannonballs { get; set; }
+
         // Crew System
         public DbSet<CrewType> CrewTypes { get; set; }
         public DbSet<ShipCrewInventory> ShipCrewInventories { get; set; }
+
+        // Server Management
+        public DbSet<Server> Servers { get; set; }
 
         /// <summary>
         /// Bu metot, veritabanı modeli oluşturulurken EF Core tarafından çağrılır.
@@ -51,10 +52,14 @@ namespace BarbarosKs.Infrastructure.Data
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.PlayerId));
             modelBuilder.Entity<Ship>(e => e.HasIndex(s => s.Name).IsUnique());
 
-            modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Code).IsUnique());
             modelBuilder.Entity<Item>(e => e.HasIndex(i => i.Name).IsUnique());
 
-            modelBuilder.Entity<InventoryItem>(e => e.HasIndex(i => new { i.ShipId, i.ItemId }).IsUnique());
+            // Server Management indexes
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.Name).IsUnique());
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => new { s.HostName, s.Port }).IsUnique());
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.IsActive));
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.IsHealthy));
+            modelBuilder.Entity<Server>(e => e.HasIndex(s => s.Region));
 
             // ===================================================================
             // === İLİŞKİ TANIMLAMALARI (RELATIONSHIPS) ===
@@ -82,12 +87,17 @@ namespace BarbarosKs.Infrastructure.Data
                 .IsRequired(false) // <-- YENİ EKLENEN SATIR: Bu alanın boş olabileceğini belirtiyoruz.
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // Ship <=> Hold/Inventory (Bire Çok)
+            // Ship <=> Inventory (Bire Çok) - Unified Inventory
             modelBuilder.Entity<Ship>()
-                .HasMany(s => s.Hold)
+                .HasMany(s => s.Inventory)
                 .WithOne(i => i.Ship)
                 .HasForeignKey(i => i.ShipId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Constraint: Same slot in same location cannot have multiple items
+            modelBuilder.Entity<InventoryItem>()
+                .HasIndex(x => new { x.ShipId, x.Location, x.SlotIndex })
+                .IsUnique();
 
             // Player <=> Friends (Çoka Çok - Ara Tablo ile)
             modelBuilder.Entity<PlayerFriend>(e =>
@@ -139,7 +149,7 @@ namespace BarbarosKs.Infrastructure.Data
             });
 
             // CannonballType configurations
-            modelBuilder.Entity<CannonballType>(entity =>
+            modelBuilder.Entity<Cannonballs>(entity =>
             {
                 entity.HasKey(ct => ct.Id);
                 entity.Property(ct => ct.Code).IsRequired();
@@ -153,27 +163,6 @@ namespace BarbarosKs.Infrastructure.Data
                 entity.HasIndex(ct => ct.Name).IsUnique();
             });
 
-            // ShipCannonballInventory configurations
-            modelBuilder.Entity<ShipCannonballInventory>(entity =>
-            {
-                entity.HasKey(sci => sci.Id);
-                entity.Property(sci => sci.Quantity).IsRequired();
-
-                // Foreign key relationships
-                entity.HasOne(sci => sci.Ship)
-                    .WithMany(s => s.CannonballInventory)
-                    .HasForeignKey(sci => sci.ShipId)
-                    .OnDelete(DeleteBehavior.Cascade);
-
-                entity.HasOne(sci => sci.CannonballType)
-                    .WithMany()
-                    .HasForeignKey(sci => sci.CannonballTypeId)
-                    .OnDelete(DeleteBehavior.Restrict); // Cannonball tipi silinirse inventory'de kalması için
-
-                // Composite unique index - Bir ship'te aynı cannonball tipinden sadece bir kayıt olsun
-                entity.HasIndex(sci => new { sci.ShipId, sci.CannonballTypeId }).IsUnique();
-            });
-
             // CrewType configurations
             modelBuilder.Entity<CrewType>(entity =>
             {
@@ -184,13 +173,13 @@ namespace BarbarosKs.Infrastructure.Data
                 entity.Property(ct => ct.Role).IsRequired();
                 entity.Property(ct => ct.Tier).IsRequired();
                 entity.Property(ct => ct.Rarity).IsRequired();
-                
+
                 // Code field için unique index
                 entity.HasIndex(ct => ct.Code).IsUnique();
-                
+
                 // Name field için unique index (aynı isimde crew olmasın)
                 entity.HasIndex(ct => ct.Name).IsUnique();
-                
+
                 // Role ve Tier kombinasyonu için index (performance için)
                 entity.HasIndex(ct => new { ct.Role, ct.Tier });
             });
@@ -202,12 +191,6 @@ namespace BarbarosKs.Infrastructure.Data
                 entity.Property(sci => sci.Quantity).IsRequired();
                 entity.Property(sci => sci.CreatedAt).IsRequired();
                 entity.Property(sci => sci.UpdatedAt).IsRequired();
-
-                // Foreign key relationships
-                entity.HasOne(sci => sci.Ship)
-                    .WithMany(s => s.CrewInventory)
-                    .HasForeignKey(sci => sci.ShipId)
-                    .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasOne(sci => sci.CrewType)
                     .WithMany()

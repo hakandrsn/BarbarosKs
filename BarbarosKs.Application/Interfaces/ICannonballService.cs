@@ -13,27 +13,27 @@ namespace BarbarosKs.Application.Interfaces
         /// <summary>
         /// Tüm cannonball tiplerini getirir
         /// </summary>
-        Task<IEnumerable<CannonballTypeDto>> GetAllCannonballTypesAsync();
+        Task<IEnumerable<CannonballDto>> GetAllCannonballTypesAsync();
 
         /// <summary>
         /// Aktif cannonball tiplerini getirir
         /// </summary>
-        Task<IEnumerable<CannonballTypeDto>> GetActiveCannonballTypesAsync();
+        Task<IEnumerable<CannonballDto>> GetActiveCannonballTypesAsync();
 
         /// <summary>
         /// ID'ye göre cannonball tipi getirir
         /// </summary>
-        Task<CannonballTypeDto?> GetCannonballTypeByIdAsync(int id);
+        Task<CannonballDto?> GetCannonballTypeByIdAsync(int id);
 
         /// <summary>
         /// Yeni cannonball tipi oluşturur (Admin)
         /// </summary>
-        Task<CannonballTypeDto?> CreateCannonballTypeAsync(CreateCannonballTypeRequestDto request);
+        Task<CannonballDto?> CreateCannonballTypeAsync(CreateCannonballTypeRequestDto request);
 
         /// <summary>
         /// Cannonball tipini günceller (Admin)
         /// </summary>
-        Task<CannonballTypeDto?> UpdateCannonballTypeAsync(int id, CreateCannonballTypeRequestDto request);
+        Task<CannonballDto?> UpdateCannonballTypeAsync(int id, CreateCannonballTypeRequestDto request);
 
         /// <summary>
         /// Cannonball tipini siler (Admin)

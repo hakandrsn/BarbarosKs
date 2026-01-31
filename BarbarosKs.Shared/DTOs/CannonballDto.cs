@@ -1,159 +1,115 @@
 using System;
-using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2Enums;
 
 namespace BarbarosKs.Shared.DTOs
 {
     /// <summary>
-    /// Cannonball tipi DTO'su
+    /// Güllelerin temel tanım verisi (GameDataService ve API için)
     /// </summary>
-    public class CannonballTypeDto
-    {
-        public int Id { get; set; }
-        public int Code { get; set; } // Unity prefab eşleştirme için unique code
-        public string Name { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        
-        // Unity Prefab Bilgileri (Code'dan otomatik)
-        public string PrefabPath { get; set; } = string.Empty;
-        public string ProjectilePrefabPath { get; set; } = string.Empty;
-        public string IconPath { get; set; } = string.Empty;
-        
-        // Combat Stats
-        public int BaseDamage { get; set; } = 50;
-        public float RangeBonus { get; set; } = 0f;
-        public float AccuracyBonus { get; set; } = 0f;
-        public float CriticalChanceBonus { get; set; } = 0f;
-        public float SpeedMultiplier { get; set; } = 1f;
-        
-        // Economics
-        public int PurchasePrice { get; set; } = 100;
-        public int SellPrice { get; set; } = 50;
-        
-        // Requirements
-        public int RequiredLevel { get; set; } = 1;
-        public ItemRarity Rarity { get; set; } = ItemRarity.Common;
-        
-        // Stacking
-        public int MaxStackSize { get; set; } = 100;
-        public int Weight { get; set; } = 2;
-        
-        // Special Effects
-        public string SpecialEffectsJson { get; set; } = "{}";
-        
-        // Metadata
-        public bool IsActive { get; set; } = true;
-        public DateTime CreatedAt { get; set; }
-        public DateTime UpdatedAt { get; set; }
-        
-        // Computed Properties
-        public string Category => ItemCategoryCode.GetCategoryName(Code);
-    }
-
-    /// <summary>
-    /// Oyuncunun sahip olduğu gülle verisi DTO'su
-    /// </summary>
-    public class PlayerCannonballDto
-    {
-        public Guid Id { get; set; }
-        public Guid PlayerId { get; set; }
-        public int CannonballTypeId { get; set; }
-        public int Quantity { get; set; } = 0;
-        public bool IsEquipped { get; set; } = false;
-        public DateTime AcquiredAt { get; set; }
-        public DateTime UpdatedAt { get; set; }
-        
-        // Navigation Property - Gülle tipi bilgileri
-        public CannonballTypeDto? CannonballType { get; set; }
-        
-        // Computed Properties
-        public string Name => CannonballType?.Name ?? "Unknown";
-        public string Description => CannonballType?.Description ?? "";
-        public int BaseDamage => CannonballType?.BaseDamage ?? 0;
-        public int PurchasePrice => CannonballType?.PurchasePrice ?? 0;
-        public int Code => CannonballType?.Code ?? 0;
-        public bool HasCannonballs => Quantity > 0;
-        public bool CanEquip => HasCannonballs && !IsEquipped;
-        
-        // Unity Integration
-        public string PrefabPath => CannonballType?.PrefabPath ?? "";
-        public string ProjectilePrefabPath => CannonballType?.ProjectilePrefabPath ?? "";
-        public string IconPath => CannonballType?.IconPath ?? "";
-    }
-
-    /// <summary>
-    /// Ship'in cannonball envanteri DTO'su
-    /// </summary>
-    public class ShipCannonballInventoryDto
-    {
-        public Guid Id { get; set; }
-        public Guid ShipId { get; set; }
-        public int CannonballTypeId { get; set; }
-        public int Quantity { get; set; } = 0;
-        public DateTime CreatedAt { get; set; }
-        public DateTime UpdatedAt { get; set; }
-        
-        // Navigation Property
-        public CannonballTypeDto? CannonballType { get; set; }
-        
-        // Computed Properties
-        public bool HasCannonballs => Quantity > 0;
-        public bool IsFull => CannonballType != null && Quantity >= CannonballType.MaxStackSize;
-        public int AvailableSpace => CannonballType?.MaxStackSize - Quantity ?? 0;
-        public int Code => CannonballType?.Code ?? 0; // Unity için code
-    }
-
-    /// <summary>
-    /// Cannonball satın alma isteği DTO'su
-    /// </summary>
-    public class PurchaseCannonballRequestDto
-    {
-        public int CannonballTypeId { get; set; }
-        public int Quantity { get; set; } = 1;
-    }
-
-    /// <summary>
-    /// Aktif cannonball değiştirme isteği DTO'su
-    /// </summary>
-    public class SetActiveCannonballRequestDto
-    {
-        public int CannonballTypeId { get; set; }
-    }
-
-    /// <summary>
-    /// Cannonball oluşturma/güncelleme isteği DTO'su (Admin)
-    /// </summary>
-    public class CreateCannonballTypeRequestDto
-    {
-        public int Code { get; set; } // Unity prefab code
-        public string Name { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public int BaseDamage { get; set; } = 50;
-        public float RangeBonus { get; set; } = 0f;
-        public float AccuracyBonus { get; set; } = 0f;
-        public float CriticalChanceBonus { get; set; } = 0f;
-        public float SpeedMultiplier { get; set; } = 1f;
-        public int PurchasePrice { get; set; } = 100;
-        public int SellPrice { get; set; } = 50;
-        public int RequiredLevel { get; set; } = 1;
-        public ItemRarity Rarity { get; set; } = ItemRarity.Common;
-        public int MaxStackSize { get; set; } = 100;
-        public int Weight { get; set; } = 2;
-        public string SpecialEffectsJson { get; set; } = "{}";
-    }
-
-    /// <summary>
-    /// Network için hafif cannonball data (sadece gerekli bilgiler)
-    /// </summary>
-    public class CannonballNetworkDto
+    public class CannonballDto
     {
         public int Code { get; set; }
         public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string IconName { get; set; } = string.Empty;
+        
+        // --- Combat Stats (CSV ile uyumlu) ---
+        public int BaseDamage { get; set; }
+        public float Speed { get; set; }        // Mermi hızı
+        public float Range { get; set; }        // Menzil
+        public float Cooldown { get; set; }     // Atış sıklığı
+        public int MaxStackSize { get; set; }
+        
+        // --- Economics ---
+        public int PurchasePrice { get; set; }
+        public int SellPrice { get; set; }
+        public int RequiredLevel { get; set; }
+        public ItemRarity Rarity { get; set; }
+        
+        // --- Abilities ---
+        public CannonballAbilityParams AbilityParams { get; set; }
+    }
+
+    /// <summary>
+    /// CSV'deki JSON params alanını karşılar.
+    /// </summary>
+    public class CannonballAbilityParams
+    {
+        public string impactEffect { get; set; }
+        public string trailEffect { get; set; }
+        
+        // Özel Efekt Değişkenleri (Nullable çünkü her gülle hepsine sahip değil)
+        public int? armorPiercing { get; set; }    // Zırh Delici
+        public int? sailDamage { get; set; }       // Zincir
+        public int? crewDamage { get; set; }       // Zincir
+        public int? poisonDamage { get; set; }     // Zehir
+        public float? poisonDuration { get; set; }
+        public int? burnDamage { get; set; }       // Alev
+        public float? burnDuration { get; set; }
+        public int? slowEffect { get; set; }       // Buz
+        public float? slowDuration { get; set; }
+        public int? chainTargets { get; set; }     // Şok (Sektirme)
+        public int? chainDamage { get; set; }
+        public int? manaDrain { get; set; }        // Mistik
+        public int? magicDamage { get; set; }
+        public int? holyDamage { get; set; }       // Işık
+        public int? blindEffect { get; set; }
+        public int? lifeDrain { get; set; }        // Karanlık
+        public int? curseEffect { get; set; }
+        public int? bleedDamage { get; set; }      // Çivili
+        public float? bleedDuration { get; set; }
+        public int? areaDamage { get; set; }       // Mahvedici
+        public float? areaRadius { get; set; }
+        public int? fragments { get; set; }        // Şarapnel
+        public float? spreadRadius { get; set; }
+    }
+
+    /// <summary>
+    /// Gemi üzerindeki mermi envanteri
+    /// </summary>
+    public class ShipCannonballInventoryDto
+    {
+        public int CannonballCode { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    // --- REQUEST DTOs ---
+
+    public class PurchaseCannonballRequestDto
+    {
+        public Guid PlayerId { get; set; }
+        public int CannonballCode { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    public class SetActiveCannonballRequestDto
+    {
+        public Guid ShipId { get; set; }
+        public int CannonballCode { get; set; }
+    }
+
+    public class CreateCannonballTypeRequestDto
+    {
+        public int Code { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
         public int BaseDamage { get; set; }
         public float RangeBonus { get; set; }
-        public float AccuracyBonus { get; set; }
+        public int PurchasePrice { get; set; }
+        public int SellPrice { get; set; }
+        public int RequiredLevel { get; set; }
+        public ItemRarity Rarity { get; set; }
+        public int MaxStackSize { get; set; }
+        public int Weight { get; set; }
+        public string SpecialEffectsJson { get; set; } = string.Empty;
         public float CriticalChanceBonus { get; set; }
-        public string PrefabPath { get; set; } = string.Empty;
-        public string ProjectilePrefabPath { get; set; } = string.Empty;
-        public string IconPath { get; set; } = string.Empty;
     }
-} 
+
+
+
+    public class ChangeCannonballRequestDto
+    {
+        public Guid ShipId { get; set; }
+        public int NewCannonballCode { get; set; }
+    }
+}

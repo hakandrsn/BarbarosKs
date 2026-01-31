@@ -4,7 +4,7 @@ namespace BarbarosKs.Shared.Enums
     /// Item kategorilerinin code prefix'lerini tanımlar
     /// Unity prefab'larıyla eşleştirme için kullanılır
     /// </summary>
-    public static class ItemCategoryCode
+    public class ItemCategoryCode
     {
         // Cannonball Categories - 12xxxx
         public const int CANNONBALL_STANDARD = 120000;

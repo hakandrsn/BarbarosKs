@@ -1,124 +1,86 @@
-// --- Dosya: ShipDtos.cs ---
-
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using BarbarosKs.Shared.Enums;
+using BarbarosKs.Shared.V2Enums;
 
 namespace BarbarosKs.Shared.DTOs
 {
-    /// <summary>
-    /// Bir geminin, liste görünümlerinde (örn: Gemi Seçim Ekranı) gösterilecek
-    /// özet bilgilerini içerir.
-    /// </summary>
-    public class ShipSummaryDto
+    // --- CREATE & LIST DTOs ---
+
+    public class CreateShipRequestDto
     {
-        public Guid Id { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public ShipType Type { get; set; }
+        public string ShipName { get; set; } = string.Empty;
+        public ShipType ShipType { get; set; }
+    }
+
+    public class PlayerShipListDto
+    {
+        public Guid ShipId { get; set; }
+        public string ShipName { get; set; } = string.Empty;
+        public ShipType ShipType { get; set; }
         public int Level { get; set; }
         public int CurrentHull { get; set; }
         public int MaxHull { get; set; }
         public bool IsActive { get; set; }
     }
 
+    // --- GAMEPLAY DATA DTOs ---
+
     /// <summary>
-    /// Bir geminin tüm detaylarını (istatistikler, envanter, mürettebat vb.) içeren zengin DTO.
-    /// Liman veya Hangar gibi detaylı bir görünümde kullanılır.
+    /// Oyuncu oyuna girerken (Login/Spawn) gönderilen tam paket.
+    /// Client bu veriyi alıp RAM'e (Session) yazar.
     /// </summary>
-    public class ShipDetailDto : ShipSummaryDto // Özet DTO'dan kalıtım alarak kod tekrarını önler
+    public class ShipData
     {
-        // Position
-        public float PositionX { get;  set; }
-        public float PositionY { get;  set; }
+        public Guid ShipId { get; set; }
+        public string ShipName { get; set; } = string.Empty;
+        public ShipType ShipType { get; set; }
+        public int Level { get; set; }
+        public long Experience { get; set; }
+        public DateTime LastActivity { get; set; }
+        public bool IsDocked { get; set; }
+        public bool IsSinking { get; set; }
+        
+        // Transform
+        public float PositionX { get; set; }
+        public float PositionY { get; set; }
+        public float PositionZ { get; set; }
+        public float RotationX { get; set; }
+        public float RotationY { get; set; }
+        public float RotationZ { get; set; }
+        public float RotationW { get; set; }
 
-        public float PositionZ { get;  set; }
-
-        // Rotation
-        public float RotationX { get;  set; }
-        public float RotationY { get;  set; }
-        public float RotationZ { get;  set; }
-        public float RotationW { get;  set; }
-
-        // Temel statlar
-        public int CurrentVigor { get;  set; } // Yetenek Enerjisi (Mana)
-        public int MaxVigor { get;  set; } // Yetenek Enerjisi (Mana)
-
-        // --- SAVAŞ STATLARı ---
-        public float AttackPower { get;  set; } // Normal saldırı gücü
-        public float Armor { get;  set; } // Zırh (gelen hasarı azaltma oranı %)
-        public float Speed { get;  set; } // Hız
-        public float Maneuverability { get;  set; } // Manevra Kabiliyeti
-        public float CannonPower { get;  set; } // Normal top gücü (çarpan)
-        public float HitRate { get;  set; } // Normal top isabet oranı (%)
-        public float CriticalHitChance { get;  set; } // Normal top kritik vuruş şansı (%)
-        public float CriticalHitDamage { get;  set; } // Normal top kritik vuruş hasarı (çarpan)
-        public float SkillPower { get;  set; } // Yetenek gücü (çarpan)
-        public float SkillCooldownReduction { get;  set; } // Yetenek bekleme süresi azaltma (%)
-        public float DodgeChance { get;  set; } // Kaçınma şansı (%)
-
-        // --- ŞİFA TOPU STATLARı ---
-        public float HealingPower { get;  set; } // Şifa gücü (temel şifa miktarı)
-        public float HealingCannonPower { get;  set; } // Şifa topu gücü (çarpan)
-        public float HealingHitRate { get;  set; } // Şifa topu isabet oranı (%)
-        public float HealingCriticalChance { get;  set; } // Şifa topu kritik şansı (%)
-        public float HealingCriticalMultiplier { get;  set; } // Şifa topu kritik çarpanı
-        public float HealingRange { get;  set; } // Şifa topu menzili
-
-        // --- TİCARET VE KEŞİF STATLARı ---
-        public int TradeCapacity { get; set; } // Ticaret Kapasitesi
-        public float ExplorationRange { get; set; } // Keşif Menzili
-
-        // --- İLERLEME (PROGRESSION) ---
-        public int Experience { get; set; } = 0;
-        public int RequiredExperienceForNextLevel { get; set; }
-        // --- GEMİYE ÖZEL PARA BİRİMİ ---
+        // Resources
+        public int CurrentHull { get; set; }
+        public int MaxHull { get; set; }
+        public int CurrentVigor { get; set; }
+        public int MaxVigor { get; set; }
         public int Gold { get; set; }
         public int Silver { get; set; }
 
-        // --- DURUM ---
-        public bool IsInCombat { get; set; } = false;
-        public bool IsDocked { get; set; } = true; // Limanda mı?
-
-        // --- AMBAR (HOLD) SİSTEMİ ---
-        public int MaxHoldWeight { get; set; } = 100; // Kg
-        public List<InventoryItemDto> Hold { get; set; } = new List<InventoryItemDto>();
-
-
-        // --- GÜLLE SİSTEMİ ---
-        public string? ActiveCannonballType { get;  set; } // Aktif olarak seçili gülle tipi (ItemId gibi)
-
-        public DateTime CreatedAt { get;  set; }
-
-        // Savaş İstatistikleri
-        public int Victories { get; set; }
-
-        public int Defeats { get; set; }
+        // Combat
+        public int? ActiveCannonballCode { get; set; }
         
-        // --- TAYFA İLİŞKİSİ ---
-        public List<ShipCrewDto> Crew { get;  set; } = new List<ShipCrewDto>();
-        public List<EquipmentSlotDto> Equipment { get;  set; } = new List<EquipmentSlotDto>();
-        
+        // Lists
+        public ICollection<InventoryDto> Cannonballs { get; set; } = new List<InventoryDto>();
+        public List<int> ActiveCrewCodes { get; set; } = new List<int>(); // Client'ın hesaplama yapması için gerekli crew listesi
     }
 
     /// <summary>
-    /// Gerçek zamanlı oyun sunucusunda, bir geminin diğer oyuncular tarafından
-    /// görülmesi için gereken minimum veriyi içerir.
+    /// Redis veya Anlık Sunucu Durumu için hafif DTO
     /// </summary>
-    public class InGameShipDto
+    public class ShipCombatStateDto
     {
-        public Guid Id { get; set; }
+        public Guid ShipId { get; set; }
         public Guid PlayerId { get; set; }
-        public string ShipName { get; set; } = string.Empty;
-        public string PlayerUsername { get; set; } = string.Empty;
-
         public int CurrentHull { get; set; }
         public int MaxHull { get; set; }
-
-        public Vector3 Position { get; set; }
-        public Quaternion Rotation { get; set; }
-
         public bool IsInCombat { get; set; }
-        // ... bayrak, renk gibi görsel veriler ...
+        public DateTime LastActivity { get; set; }
+
+        public void ApplyDamage(int damage)
+        {
+            CurrentHull = Math.Max(0, CurrentHull - damage);
+        }
     }
 }

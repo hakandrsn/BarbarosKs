@@ -13,17 +13,15 @@ public class CrewProperties
     [JsonPropertyName("armor")] public float Armor { get; set; } = 0f;
     [JsonPropertyName("speed")] public float Speed { get; set; } = 0f;
     [JsonPropertyName("maneuverability")] public float Maneuverability { get; set; } = 0f;
-    [JsonPropertyName("cannonPower")] public float CannonPower { get; set; } = 0f;
     [JsonPropertyName("hitRate")] public float HitRate { get; set; } = 0f;
     [JsonPropertyName("criticalHitChance")] public float CriticalHitChance { get; set; } = 0f;
-    [JsonPropertyName("criticalHitDamage")] public float CriticalHitDamage { get; set; } = 0f;
+    [JsonPropertyName("criticalHitMultiplier")] public float CriticalHitMultiplier { get; set; } = 0f;
     [JsonPropertyName("skillPower")] public float SkillPower { get; set; } = 0f;
     [JsonPropertyName("skillCooldownReduction")] public float SkillCooldownReduction { get; set; } = 0f;
     [JsonPropertyName("dodgeChance")] public float DodgeChance { get; set; } = 0f;
 
     // --- ŞİFA BONUSLARI ---
     [JsonPropertyName("healingPower")] public float HealingPower { get; set; } = 0f;
-    [JsonPropertyName("healingCannonPower")] public float HealingCannonPower { get; set; } = 0f;
     [JsonPropertyName("healingHitRate")] public float HealingHitRate { get; set; } = 0f;
     [JsonPropertyName("healingCriticalChance")] public float HealingCriticalChance { get; set; } = 0f;
     [JsonPropertyName("healingCriticalMultiplier")] public float HealingCriticalMultiplier { get; set; } = 0f;
@@ -44,10 +42,9 @@ public class CrewProperties
     /// </summary>
     public float CalculateTotalBonus()
     {
-        return AttackPower + Armor + Speed + Maneuverability + CannonPower + 
-               HitRate + CriticalHitChance + CriticalHitDamage + SkillPower + 
-               SkillCooldownReduction + DodgeChance + HealingPower + 
-               HealingCannonPower + HealingHitRate + HealingCriticalChance + 
+        return AttackPower + Armor + Speed + Maneuverability + 
+               HitRate + CriticalHitChance + CriticalHitMultiplier + SkillPower + 
+               SkillCooldownReduction + DodgeChance + HealingPower + HealingHitRate + HealingCriticalChance + 
                HealingCriticalMultiplier + HealingRange + MaxHull + MaxVigor + 
                TradeCapacity + ExplorationRange + AbilityValue;
     }
@@ -63,16 +60,14 @@ public class CrewProperties
         if (Armor > 0) descriptions.Add($"Zırh: +{Armor}");
         if (Speed > 0) descriptions.Add($"Hız: +{Speed}");
         if (Maneuverability > 0) descriptions.Add($"Manevra: +{Maneuverability}");
-        if (CannonPower > 0) descriptions.Add($"Top Gücü: +{CannonPower}");
         if (HitRate > 0) descriptions.Add($"İsabet Oranı: +{HitRate}%");
         if (CriticalHitChance > 0) descriptions.Add($"Kritik Şansı: +{CriticalHitChance}%");
-        if (CriticalHitDamage > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitDamage}");
+        if (CriticalHitMultiplier > 0) descriptions.Add($"Kritik Hasarı: +{CriticalHitMultiplier}");
         if (SkillPower > 0) descriptions.Add($"Yetenek Gücü: +{SkillPower}");
         if (SkillCooldownReduction > 0) descriptions.Add($"Yetenek Hızı: +{SkillCooldownReduction}%");
         if (DodgeChance > 0) descriptions.Add($"Kaçınma: +{DodgeChance}%");
         
         if (HealingPower > 0) descriptions.Add($"Şifa Gücü: +{HealingPower}");
-        if (HealingCannonPower > 0) descriptions.Add($"Şifa Top Gücü: +{HealingCannonPower}");
         if (HealingHitRate > 0) descriptions.Add($"Şifa İsabeti: +{HealingHitRate}%");
         if (HealingCriticalChance > 0) descriptions.Add($"Şifa Kritiği: +{HealingCriticalChance}%");
         if (HealingCriticalMultiplier > 0) descriptions.Add($"Şifa Kritik Çarpanı: +{HealingCriticalMultiplier}");
@@ -121,7 +116,6 @@ public class CrewProperties
                 break;
 
             case CrewRole.Gunner:
-                properties.CannonPower = 0.1f + (level * 0.02f);
                 properties.HitRate = 5f + levelMultiplier;
                 properties.CriticalHitChance = 1f + (level * 0.3f);
                 properties.SpecialAbility = "Topçuluk";
@@ -137,7 +131,6 @@ public class CrewProperties
 
             case CrewRole.Doctor:
                 properties.HealingPower = 3f + levelMultiplier;
-                properties.HealingCannonPower = 0.1f + (level * 0.02f);
                 properties.HealingHitRate = 5f + levelMultiplier;
                 properties.SpecialAbility = "Tıp";
                 properties.AbilityValue = 12f + (level * 4f);

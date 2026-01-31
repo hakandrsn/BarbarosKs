@@ -43,6 +43,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BanReason")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -53,6 +56,9 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.Property<int>("FailedLoginAttempts")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsBanned")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsEmailVerified")
                         .HasColumnType("boolean");
@@ -69,6 +75,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("Pearls")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("PlayerId")
                         .HasColumnType("uuid");
@@ -164,7 +173,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("Achievements");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.CannonballType", b =>
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Cannonballs", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -181,10 +190,16 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("Code")
                         .HasColumnType("integer");
 
+                    b.Property<float>("Cooldown")
+                        .HasColumnType("real");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<float>("CriticalChanceBonus")
+                        .HasColumnType("real");
+
+                    b.Property<float>("CriticalHitMultiplierBonus")
                         .HasColumnType("real");
 
                     b.Property<string>("Description")
@@ -192,7 +207,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<string>("IconPath")
+                    b.Property<string>("IconName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -207,16 +222,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
-
-                    b.Property<string>("PrefabPath")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("ProjectilePrefabPath")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
 
                     b.Property<int>("PurchasePrice")
                         .HasColumnType("integer");
@@ -235,10 +240,10 @@ namespace BarbarosKs.Infrastructure.Migrations
 
                     b.Property<string>("SpecialEffectsJson")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
-                    b.Property<float>("SpeedMultiplier")
+                    b.Property<float>("Speed")
                         .HasColumnType("real");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -255,7 +260,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("CannonballTypes");
+                    b.ToTable("Cannonballs");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.CrewType", b =>
@@ -298,6 +303,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<string>("PropertiesJson")
+                        .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
@@ -329,44 +335,27 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("CrewTypes");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("ItemId")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ShipId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("SlotType")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ItemId");
-
-                    b.HasIndex("ShipId");
-
-                    b.ToTable("EquipmentSlots");
-                });
-
             modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int>("ItemId")
+                    b.Property<int?>("EquippedSlot")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsEquipped")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Location")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PropertiesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -374,11 +363,14 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<Guid>("ShipId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("SlotIndex")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ItemId");
+                    b.HasIndex("ItemCode");
 
-                    b.HasIndex("ShipId", "ItemId")
+                    b.HasIndex("ShipId", "Location", "SlotIndex")
                         .IsUnique();
 
                     b.ToTable("InventoryItems");
@@ -386,16 +378,10 @@ namespace BarbarosKs.Infrastructure.Migrations
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Item", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
                     b.Property<int>("Code")
                         .HasColumnType("integer");
 
-                    b.Property<int>("CooldownSeconds")
+                    b.Property<int>("BuyPrice")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
@@ -406,36 +392,16 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<int>("Durability")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("EquipmentSlot")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("ExpirationDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Icon")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                    b.Property<string>("IconName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("IsConsumable")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsQuestItem")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("IsTradable")
                         .HasColumnType("boolean");
-
-                    b.Property<bool>("IsUnique")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("MaxDurability")
-                        .HasColumnType("integer");
 
                     b.Property<int>("MaxStackSize")
                         .HasColumnType("integer");
@@ -446,8 +412,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<string>("PropertiesJson")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                        .IsRequired()
+                        .HasColumnType("jsonb");
 
                     b.Property<int>("Rarity")
                         .HasColumnType("integer");
@@ -455,9 +421,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("RequiredLevel")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Sprite")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                    b.Property<int>("SellPrice")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Type")
                         .HasColumnType("integer");
@@ -465,27 +430,51 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("UsageLimit")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("VendorBuyPrice")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("VendorSellPrice")
-                        .HasColumnType("integer");
-
                     b.Property<int>("Weight")
                         .HasColumnType("integer");
 
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
+                    b.HasKey("Code");
 
                     b.HasIndex("Name")
                         .IsUnique();
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemCode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ShipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemCode");
+
+                    b.HasIndex("ShipId");
+
+                    b.ToTable("ItemLogs");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Player", b =>
@@ -519,9 +508,16 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<int>("Pearls")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Reputation")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StatusMessage")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -716,25 +712,100 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.ToTable("Roles");
                 });
 
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.Server", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<int>("CurrentPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("CurrentPlayers");
+
+                    b.Property<string>("HostName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("HostName");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsHealthy")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IsHealthy");
+
+                    b.Property<DateTime?>("LastHeartbeat")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("LastHeartbeat");
+
+                    b.Property<int>("MaxPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("MaxPlayers");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Name");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer")
+                        .HasColumnName("Port");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("Region");
+
+                    b.Property<string>("ServerType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("ServerType");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UpdatedAt");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("IsHealthy");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Region");
+
+                    b.HasIndex("HostName", "Port")
+                        .IsUnique();
+
+                    b.ToTable("Servers");
+                });
+
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Ship", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int?>("ActiveCannonballTypeId")
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ActiveCannonballCode")
                         .HasColumnType("integer");
 
                     b.Property<float>("Armor")
                         .HasColumnType("real");
 
                     b.Property<float>("AttackPower")
-                        .HasColumnType("real");
-
-                    b.Property<float>("AttackRate")
-                        .HasColumnType("real");
-
-                    b.Property<float>("CannonPower")
                         .HasColumnType("real");
 
                     b.Property<float>("Cooldown")
@@ -746,7 +817,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("CriticalHitChance")
                         .HasColumnType("real");
 
-                    b.Property<float>("CriticalHitDamage")
+                    b.Property<float>("CriticalHitMultiplier")
                         .HasColumnType("real");
 
                     b.Property<int>("CurrentHull")
@@ -761,17 +832,14 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("DodgeChance")
                         .HasColumnType("real");
 
-                    b.Property<int>("Experience")
-                        .HasColumnType("integer");
+                    b.Property<long>("Experience")
+                        .HasColumnType("bigint");
 
                     b.Property<float>("ExplorationRange")
                         .HasColumnType("real");
 
                     b.Property<int>("Gold")
                         .HasColumnType("integer");
-
-                    b.Property<float>("HealingCannonPower")
-                        .HasColumnType("real");
 
                     b.Property<float>("HealingCriticalChance")
                         .HasColumnType("real");
@@ -791,6 +859,9 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("HitRate")
                         .HasColumnType("real");
 
+                    b.Property<int>("InventoryLength")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -806,8 +877,8 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("Maneuverability")
                         .HasColumnType("real");
 
-                    b.Property<int>("MaxHoldWeight")
-                        .HasColumnType("integer");
+                    b.Property<float>("MaxHoldWeight")
+                        .HasColumnType("real");
 
                     b.Property<int>("MaxHull")
                         .HasColumnType("integer");
@@ -859,6 +930,12 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Property<float>("Speed")
                         .HasColumnType("real");
 
+                    b.Property<int>("TotalDamageDealt")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TotalDamageTaken")
+                        .HasColumnType("integer");
+
                     b.Property<int>("TradeCapacity")
                         .HasColumnType("integer");
 
@@ -879,37 +956,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.HasIndex("PlayerId");
 
                     b.ToTable("Ships");
-                });
-
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballInventory", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("CannonballTypeId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ShipId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CannonballTypeId");
-
-                    b.HasIndex("ShipId", "CannonballTypeId")
-                        .IsUnique();
-
-                    b.ToTable("ShipCannonballInventory");
                 });
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
@@ -1060,16 +1106,16 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Account");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.EquipmentSlot", b =>
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemId")
+                        .HasForeignKey("ItemCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("Equipment")
+                        .WithMany("Inventory")
                         .HasForeignKey("ShipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1079,16 +1125,16 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Ship");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.InventoryItem", b =>
+            modelBuilder.Entity("BarbarosKs.Domain.Entities.ItemLog", b =>
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Item", "Item")
                         .WithMany()
-                        .HasForeignKey("ItemId")
+                        .HasForeignKey("ItemCode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("Hold")
+                        .WithMany()
                         .HasForeignKey("ShipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1214,25 +1260,6 @@ namespace BarbarosKs.Infrastructure.Migrations
                     b.Navigation("Player");
                 });
 
-            modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCannonballInventory", b =>
-                {
-                    b.HasOne("BarbarosKs.Domain.Entities.CannonballType", "CannonballType")
-                        .WithMany()
-                        .HasForeignKey("CannonballTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("CannonballInventory")
-                        .HasForeignKey("ShipId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("CannonballType");
-
-                    b.Navigation("Ship");
-                });
-
             modelBuilder.Entity("BarbarosKs.Domain.Entities.ShipCrew", b =>
                 {
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
@@ -1253,7 +1280,7 @@ namespace BarbarosKs.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("BarbarosKs.Domain.Entities.Ship", "Ship")
-                        .WithMany("CrewInventory")
+                        .WithMany()
                         .HasForeignKey("ShipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1304,15 +1331,9 @@ namespace BarbarosKs.Infrastructure.Migrations
 
             modelBuilder.Entity("BarbarosKs.Domain.Entities.Ship", b =>
                 {
-                    b.Navigation("CannonballInventory");
-
                     b.Navigation("Crew");
 
-                    b.Navigation("CrewInventory");
-
-                    b.Navigation("Equipment");
-
-                    b.Navigation("Hold");
+                    b.Navigation("Inventory");
                 });
 #pragma warning restore 612, 618
         }

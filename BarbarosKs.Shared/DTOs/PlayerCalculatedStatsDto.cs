@@ -18,7 +18,6 @@ namespace BarbarosKs.Shared.DTOs
         public float Cooldown { get; set; }
         public float Speed { get; set; }
         public float Maneuverability { get; set; }
-        public float CannonPower { get; set; }
         public float HitRate { get; set; }
         public float CriticalHitChance { get; set; }
         public float CriticalHitDamage { get; set; }
@@ -28,7 +27,6 @@ namespace BarbarosKs.Shared.DTOs
         
         // Healing Stats
         public float HealingPower { get; set; }
-        public float HealingCannonPower { get; set; }
         public float HealingHitRate { get; set; }
         public float HealingCriticalChance { get; set; }
         public float HealingCriticalMultiplier { get; set; }
@@ -45,7 +43,7 @@ namespace BarbarosKs.Shared.DTOs
         public int? ActiveCannonballTypeId { get; set; } = null;
         public int ActiveCannonballCode { get; set; } = 0; // Unity için code
         public string ActiveCannonballTypeName { get; set; } = "None";
-        public int CannonballDamageBonus { get; set; } = 0;
+        public float CannonballDamageBonus { get; set; } = 0f;
         public float CannonballRangeBonus { get; set; } = 0f;
         public float CannonballAccuracyBonus { get; set; } = 0f;
         public float CannonballCriticalBonus { get; set; } = 0f;

@@ -8,11 +8,6 @@ namespace BarbarosKs.Application.Interfaces
     public interface IPlayerStatsService
     {
         /// <summary>
-        /// Oyuncunun tüm stat'larını hesaplayıp Redis'e yazar (Login sırasında çağrılır)
-        /// </summary>
-        Task<PlayerCalculatedStatsDto> CalculateAndCachePlayerStats(Guid playerId, Guid shipId);
-
-        /// <summary>
         /// Redis'ten oyuncu stat'larını hızlı okur (Oyun sırasında sürekli çağrılır)
         /// </summary>
         Task<PlayerCalculatedStatsDto?> GetCachedPlayerStats(Guid playerId, Guid shipId);

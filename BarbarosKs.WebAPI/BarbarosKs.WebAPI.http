@@ -56,7 +56,6 @@ Content-Type: application/json
   "armor": 30,
   "speed": 70,
   "maneuverability": 60,
-  "cannonPower": 55,
   "hitRate": 75,
   "criticalHitChance": 18,
   "criticalHitDamage": 200,
