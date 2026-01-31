@@ -1,208 +1,90 @@
-# BarbarosKs MMO Game Server
+🛡️ BarbarosKs: MMO Backend API
+BarbarosKs, Unity ile geliştirilen MMO oyunları için tasarlanmış; veri tutarlılığı, kimlik doğrulama ve oyun içi ekonomiyi yöneten RESTful Backend çözümüdür.
 
-**Modern .NET 8.0 ile geliştirilmiş tam özellikli MMO oyun sunucusu**
+Bu proje, oyunun "gerçek zamanlı fizik" (GameServer) katmanını değil; oyunun kalıcı veri katmanını (Persistence Layer) ve iş mantığını (Business Logic) oluşturur.
 
-BarbarosKs, Clean Architecture prensiplerine uygun olarak tasarlanmış, gerçek zamanlı multiplayer oyun deneyimi sunan kapsamlı bir MMO sunucu çözümüdür.
+🚀 Mevcut Durum: Unity Client entegrasyonuna hazır, ölçeklenebilir .NET 8 mimarisi.
 
-## 📚 Dokümantasyon
+🏗️ Mimari Yaklaşım (Architecture)
+Proje, bağımlılıkları minimize etmek ve test edilebilirliği artırmak için Clean Architecture (Onion Architecture) prensiplerine sıkı sıkıya bağlı kalınarak geliştirilmiştir.
 
-### Proje Dokümantasyonu
-- [📋 Proje Genel Bakış](Docs/00-Project-Overview.md) - Mimari ve genel bilgiler
-- [🌐 Web API Dokümantasyonu](Docs/01-BarbarosKs-WebAPI.md) - REST API servisi
-- [🎮 Game Server Dokümantasyonu](Docs/02-BarbarosKs-GameServer.md) - Gerçek zamanlı oyun sunucusu
-- [🏗️ Domain Dokümantasyonu](Docs/03-BarbarosKs-Domain.md) - Business logic katmanı
-- [⚙️ Application Dokümantasyonu](Docs/04-BarbarosKs-Application.md) - Use cases ve CQRS
-- [🔧 Infrastructure Dokümantasyonu](Docs/05-BarbarosKs-Infrastructure.md) - Data access katmanı
-- [📦 Shared DTOs Dokümantasyonu](Docs/06-BarbarosKs-Shared-DTOs.md) - Paylaşılan veri modelleri
-- [🖥️ Ana Proje Dokümantasyonu](Docs/07-BarbarosKs-Main.md) - Konsol uygulaması
+Katmanlar
+🌐 WebAPI (Presentation): Unity istemcisinin konuştuğu REST endpoint'leri.
 
-### Hızlı Başlangıç Kılavuzu
+🧠 Application (Core): CQRS (Command Query Responsibility Segregation) pattern kullanılarak yazılan iş kuralları. Tüm akış MediatR üzerinden yönetilir.
 
-Bu kılavuz, BarbarosKs MMO projesini tek bir komut noktasından yönetmek için hazırlanmıştır. Proje, bir Game Server ve Web API bileşenlerinden oluşmaktadır.
+📦 Domain (Core): Veritabanından bağımsız saf varlıklar (Entities) ve kurallar.
 
-## Kurulum Gereksinimleri
+🔧 Infrastructure: Veritabanı erişimi (EF Core), dış servisler ve implementasyonlar.
 
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [PostgreSQL](https://www.postgresql.org/download/) (WebAPI veritabanı için)
+🛠️ Teknoloji Yığını (Tech Stack)
+Core: .NET 8.0
 
-## Hızlı Başlangıç
+Database: PostgreSQL (Entity Framework Core ile Code-First yaklaşımı)
 
-### Windows İçin
+Pattern: CQRS & Mediator Pattern (MediatR kütüphanesi)
 
-Projeyi başlatmak için PowerShell veya Command Prompt kullanabilirsiniz:
+Auth: JWT (JSON Web Token) based Authentication
 
-```powershell
-# Tüm servisleri başlatmak için
-.\BarbarosKsManager.ps1 start
+Validation: FluentValidation
 
-# Durumu kontrol etmek için
-.\BarbarosKsManager.ps1 status
+Documentation: Swagger / OpenAPI
 
-# Tüm servisleri durdurmak için
-.\BarbarosKsManager.ps1 stop
-```
+Mapper: AutoMapper
 
-### Linux/macOS İçin
+🔌 Unity Entegrasyonu Nasıl Çalışır?
+Bu backend, Unity tarafındaki "Game Manager" ile şu senaryolarda konuşur:
 
-```bash
-# Script'i çalıştırılabilir yapmak
-chmod +x ./BarbarosKsManager.sh
+Login/Register: Oyuncu kimlik doğrulaması ve Token alımı.
 
-# Tüm servisleri başlatmak için
-./BarbarosKsManager.sh start
+Inventory Sync: Oyun açıldığında veya eşya kazanıldığında envanterin veritabanı ile eşitlenmesi.
 
-# Durumu kontrol etmek için
-./BarbarosKsManager.sh status
+Economy: Market alışverişleri ve para birimi işlemlerinin güvenli (server-side) doğrulanması.
 
-# Tüm servisleri durdurmak için
-./BarbarosKsManager.sh stop
-```
+Leaderboards: Oyuncu istatistiklerinin çekilmesi.
 
-## Detaylı Kullanım
+(Not: Gerçek zamanlı pozisyon senkronizasyonu ve fizik işlemleri Unity tarafındaki Network katmanında yönetilmektedir.)
 
-### Windows PowerShell
+🚀 Kurulum (Getting Started)
+Backend servisini yerel ortamda ayağa kaldırmak için:
 
-```powershell
-# Syntax
-.\BarbarosKsManager.ps1 [Command] [Service] [-NoBrowser]
+1. Gereksinimler
+.NET 8.0 SDK
 
-# Sadece Game Server'ı başlatmak için
-.\BarbarosKsManager.ps1 start gameserver
+PostgreSQL Server
 
-# Sadece Web API'yi başlatmak için
-.\BarbarosKsManager.ps1 start webapi
+2. Yapılandırma (Configuration)
+BarbarosKs.WebAPI altındaki appsettings.json dosyasını kendi ortamınıza göre düzenleyin.
 
-# Tarayıcı açılmadan başlatmak için
-.\BarbarosKsManager.ps1 start -NoBrowser
+⚠️ Güvenlik Uyarısı: Prodüksiyon ortamında veya public repolarda ConnectionString ve Secret Key değerlerini asla açık bırakmayın. Environment Variables veya User Secrets kullanın.
 
-# Yeniden başlatmak için
-.\BarbarosKsManager.ps1 restart
-```
-
-### Linux/macOS Bash
-
-```bash
-# Syntax
-./BarbarosKsManager.sh [Command] [Service] [nobrowser]
-
-# Sadece Game Server'ı başlatmak için
-./BarbarosKsManager.sh start gameserver
-
-# Sadece Web API'yi başlatmak için
-./BarbarosKsManager.sh start webapi
-
-# Tarayıcı açılmadan başlatmak için
-./BarbarosKsManager.sh start all nobrowser
-
-# Yeniden başlatmak için
-./BarbarosKsManager.sh restart
-```
-
-## Komutlar
-
-- `start`: Servisleri başlatır
-- `stop`: Servisleri durdurur
-- `restart`: Servisleri yeniden başlatır
-- `status`: Servislerin çalışma durumunu gösterir
-
-## Servis Parametreleri
-
-- `all`: Hem Game Server hem de Web API (varsayılan)
-- `gameserver`: Sadece Game Server
-- `webapi`: Sadece Web API
-
-## Yapılandırma
-
-### Web API Yapılandırması
-
-Web API ayarları `BarbarosKs.WebAPI/appsettings.json` dosyasında bulunmaktadır:
-
-```json
+JSON
 {
-  "AllowedHosts": "*",
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
-  },
   "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=barbaros;Username=postgres;Password=barbarosks"
+    "DefaultConnection": "Server=localhost;Database=barbarosdb;User Id=postgres;Password=YOUR_SECURE_PASSWORD;"
   },
-  "Urls": "https://localhost:5001;http://localhost:5000",
-  "Jwt": {
-    "Key": "N7yCpESgqvxc6h9DrWe8VLbw2jG3fJKB4QZTmRsH5nUzAtPaY",
-    "Issuer": "barbarosks-api",
-    "Audience": "barbarosks-client",
-    "ExpiryInDays": 7
+  "JwtSettings": {
+    "Secret": "YOUR_SUPER_SECRET_KEY_MIN_32_CHARS",
+    "Issuer": "BarbarosKsBackend",
+    "Audience": "UnityClient"
   }
 }
-```
+3. Veritabanı Migrasyonu
+Terminali BarbarosKs.WebAPI dizininde açın ve veritabanını oluşturun:
 
-### Game Server Yapılandırması
+Bash
+dotnet ef database update
+4. Başlatma
+Bash
+dotnet run
+API, https://localhost:5001/swagger adresinde dökümantasyonuyla birlikte açılacaktır.
 
-Game Server ayarları `BarbarosKs.GameServer/appsettings.json` dosyasında bulunmaktadır:
-
-```json
-{
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.Hosting.Lifetime": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
-  },
-  "WebApi": {
-    "BaseUrl": "http://localhost:5001"
-  },
-  "Server": {
-    "Port": 8081,
-    "MaxPlayers": 100,
-    "TickRate": 20
-  }
-}
-```
-
-## Erişim Noktaları
-
-- Web API Swagger Arayüzü: http://localhost:5000/swagger
-- Game Server Port: 8081
-
-## Log Dosyaları
-
-Linux/macOS'ta çalıştırdığınızda, log dosyaları şu konumlarda oluşturulur:
-
-- Web API Logs: `BarbarosKs.WebAPI/webapi.log`
-- Game Server Logs: `BarbarosKs.GameServer/gameserver.log`
-
-## Hata Giderme
-
-1. **Port Çakışması**: Eğer belirtilen portlar başka uygulamalar tarafından kullanılıyorsa, ilgili appsettings.json dosyalarında portları değiştirin.
-
-2. **Veritabanı Bağlantısı**: PostgreSQL'in çalıştığından ve veritabanının oluşturulduğundan emin olun.
-
-3. **Süreç Hala Çalışıyor**: Eğer bir hata nedeniyle süreçler düzgün kapatılmadıysa:
-
-   Windows için:
-   ```powershell
-   Get-Process -Name dotnet | Where-Object { $_.CommandLine -like "*BarbarosKs*" } | Stop-Process -Force
-   ```
-
-   Linux/macOS için:
-   ```bash
-   pkill -f "dotnet.*BarbarosKs"
-   ```
-
-## Geliştirme
-
-Projenin farklı bileşenlerini anlamak için solution yapısı:
-
-- **BarbarosKs.WebAPI**: Kullanıcı yönetimi, veri depolama ve oyun sunucusu ile etkileşim için RESTful API sağlar.
-- **BarbarosKs.GameServer**: MMO oyun sunucusu, gerçek zamanlı oyun mantığını ve oyuncu iletişimini yönetir.
-- **BarbarosKs.Domain**: İş modelleri ve temel varlıklar.
-- **BarbarosKs.Application**: İş mantığı ve servis katmanı.
-- **BarbarosKs.Infrastructure**: Veritabanı erişimi ve harici servis entegrasyonları.
-
-## Lisans
-
-Tüm hakları saklıdır © BarbarosKs MMO Projesi
+📂 Proje Yapısı
+Bash
+src/
+├── BarbarosKs.Domain/          # Entities, Enums, Interfaces
+├── BarbarosKs.Application/     # CQRS Handlers, DTOs, Validators
+├── BarbarosKs.Infrastructure/  # EF Core Context, Repositories
+└── BarbarosKs.WebAPI/          # Controllers, Middlewares
+👨‍💻 Geliştirici
+Hakan Dursun - Backend Architect LinkedIn | GitHub
